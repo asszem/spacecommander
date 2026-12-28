@@ -1,0 +1,134 @@
+@media (max-height: 820px) {
+  header {
+    height: 58px;
+  }
+  main {
+    padding-block: 10px;
+  }
+  #legend {
+    padding: 8px 0;
+  }
+  .bar {
+    padding-block: 6px;
+  }
+  #setup {
+    padding: 22px;
+  }
+  #intel {
+    padding: 12px;
+  }
+  footer {
+    padding-block: 6px;
+  }
+  #inspection {
+    margin-top: 8px;
+  }
+}
+@media (max-width: 1150px) {
+  #status,
+  #volume,
+  #full {
+    display: none;
+  }
+  header,
+  #transport {
+    gap: 5px;
+  }
+  .brand {
+    font-size: 16px;
+  }
+  button {
+    padding: 6px;
+  }
+  main {
+    gap: 8px;
+  }
+}
+@media (max-width: 930px) {
+  main {
+    display: flex;
+    flex-direction: column;
+  }
+  #map {
+    flex: 1;
+  }
+  body:not(.playing) main {
+    overflow: auto;
+  }
+  body:not(.playing) #map {
+    flex: none;
+    height: 42vh;
+  }
+  body:not(.playing) aside {
+    overflow: visible;
+  }
+  .playing aside {
+    position: absolute;
+    top: 100px;
+    right: 2vw;
+    bottom: 130px;
+    width: min(92vw, 400px);
+    display: none;
+    box-shadow: 0 0 20px #000b;
+  }
+  .playing aside.open,
+  .playing #drawer {
+    display: block;
+  }
+  header {
+    flex-wrap: wrap;
+    height: auto;
+    padding: 5px;
+  }
+  #transport {
+    order: 3;
+    justify-content: center;
+    width: 100%;
+  }
+  .brand svg {
+    width: 24px;
+    height: 28px;
+  }
+  #legend {
+    gap: 5px;
+    font-size: 12px;
+  }
+  #mapInfo {
+    display: none;
+  }
+  footer > .row {
+    gap: 5px;
+  }
+  #scope {
+    max-width: 100px;
+    overflow: hidden;
+  }
+  #terminal {
+    flex: 2;
+  }
+  output {
+    font-size: 11px;
+  }
+  #command {
+    font-size: 16px;
+  }
+}
+#quick button,
+#scope {
+  flex-shrink: 0;
+}
+#quick {
+  min-width: 0;
+}
+@media (max-width: 930px) {
+  #scope {
+    font-size: 10px;
+  }
+  .playing .space {
+    display: flex;
+    align-items: center;
+  }
+  #setup {
+    padding: 18px;
+  }
+}

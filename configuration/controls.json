@@ -1,0 +1,33 @@
+{
+  "fleet": ["a", "p", "s", "d"],
+  "ship": ["a", "p", "s", "d", "l", "h"],
+  "keys": {
+    "control": "c",
+    "whole": "f",
+    "previous": "[",
+    "next": "]",
+    "group": "g",
+    "recall": "q",
+    "auto": "r",
+    "pause": " ",
+    "step": ".",
+    "slower": "-",
+    "faster": "=",
+    "console": "/",
+    "help": "?"
+  },
+  "aliases": {
+    "ff": "focus",
+    "ph": "phalanx",
+    "sk": "skirmish",
+    "pr": "preserve",
+    "lh": "hunter",
+    "bat": "battery",
+    "fin": "finisher",
+    "wd": "withdraw",
+    "life": "lifeline",
+    "rc": "recharge"
+  },
+  "prefixMs": 1800,
+  "$comments": { "fleet": "Doctrine keys in catalog order", "ship": "Tactic keys in catalog order" }
+}

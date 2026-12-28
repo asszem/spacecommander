@@ -1,0 +1,29 @@
+{
+  "doctrines": {
+    "focus": ["Focus Fire", "Concentrate on a vulnerable rival."],
+    "phalanx": ["Phalanx", "Stay linked for pooled attacks."],
+    "skirmish": ["Skirmish", "Spread out and seek safer lanes."],
+    "preserve": ["Preserve", "Recover energy and protect allies."]
+  },
+  "tactics": {
+    "hunter": ["Line Hunter", "Move into a clear firing lane."],
+    "battery": ["Battery", "Link up and fund volleys."],
+    "finisher": ["Finisher", "Prioritize lethal shots."],
+    "withdraw": ["Withdraw", "Evade incoming fire."],
+    "lifeline": ["Lifeline", "Transfer energy to endangered allies."],
+    "recharge": ["Recharge", "Rest to rebuild reserves."]
+  },
+  "range": 5,
+  "dwell": 4,
+  "stall": 7,
+  "preferenceBonus": 9,
+  "variation": 0.14,
+  "increment": 0.04,
+  "adaptive": false,
+  "$comments": {
+    "range": "Preferred engagement radius in cells before pursuit",
+    "dwell": "Minimum autonomous doctrine duration in ticks",
+    "stall": "Quiet ticks before forced pursuit",
+    "increment": "Learning step on 0–1 scale"
+  }
+}

@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>Fleet tactics</title>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg width="37" height="40" viewBox="0 0 40 40" fill="#67e4ff" aria-hidden="true">
+          <path d="M20 1 38 34 20 24 2 34Z M20 11 13 24 20 20 27 24Z" fill-rule="evenodd" />
+          <path d="M12 32 20 28 28 32 20 37Z" /></svg
+        ><strong id="title"></strong>
+      </div>
+      <span id="status"></span>
+      <div id="transport" hidden>
+        <span id="tick"></span>
+        <button id="pause" data-cmd="pause">Pause</button><button id="step" data-cmd="step">Step</button>
+        <input id="speed" type="range" min=".25" max="4" step=".25" value="1" aria-label="Simulation speed" />
+        <button id="rate" title="Reset speed" data-cmd="speed 1">1×</button>
+      </div>
+      <div class="spacer"></div>
+      <button id="sound">Sound on</button
+      ><input id="volume" type="range" min="0" max="1" step=".05" aria-label="Effects volume" />
+      <button id="full" title="Fullscreen" aria-label="Fullscreen">⛶</button>
+      <button id="help">Field manual <kbd>?</kbd></button>
+    </header>
+    <main>
+      <section id="map">
+        <div class="bar">
+          <span class="eyebrow"><b>⌖</b> Tactical map</span><span id="mapInfo"></span>
+          <div class="spacer"></div>
+          <button id="guide" aria-pressed="false">Directions</button><button id="drawer">Intel</button>
+        </div>
+        <div class="space">
+          <canvas aria-label="Hex arena. Select a fleet and use brackets to inspect ships."></canvas>
+          <div id="compass" hidden>E ↗ NE ↖ NW · W ↙ SW ↘ SE</div>
+        </div>
+        <div id="legend"></div>
+      </section>
+      <aside id="panel">
+        <form id="setup">
+          <div class="eyebrow accent">01 &nbsp; / &nbsp; Preflight</div>
+          <h1>Battle setup</h1>
+          <p>Watch the fleets clash or take command.</p>
+          <div class="pair">
+            <label>Fleets<input id="players" type="number" min="2" max="6" required /></label
+            ><label>Ships per fleet<input id="ships" type="number" min="1" max="10" required /></label>
+          </div>
+          <label for="seed">Battle seed</label>
+          <div class="row">
+            <input
+              id="seed"
+              required
+              pattern="[a-zA-Z0-9_\-]{1,32}"
+              title="1–32 letters, numbers, underscores or hyphens"
+            /><button id="shuffle" type="button" title="Random seed" aria-label="Random seed">↻</button>
+          </div>
+          <label>Command<select id="commander"></select></label>
+          <details id="advanced">
+            <summary>Advanced settings</summary>
+            <div class="pair">
+              <label>Initial energy<input id="energy" type="number" min="1" max="100" required /></label
+              ><label>Tick limit<input id="limit" type="number" min="1" max="5000" required /></label>
+            </div>
+            <label
+              >Laser surplus<select id="surplus">
+                <option value="pierce">Pierce</option>
+                <option value="refund">Refund</option>
+              </select></label
+            >
+            <label
+              >Learning<select id="adaptive">
+                <option value="fixed">Fixed</option>
+                <option value="adaptive">Adaptive</option>
+              </select></label
+            >
+            <div id="presets"></div>
+          </details>
+          <div id="error" role="alert"></div>
+          <button id="start" class="primary" autofocus>Start battle <span>→</span></button>
+        </form>
+        <section id="intel" hidden>
+          <div id="roster"></div>
+          <div id="inspection"></div>
+          <details id="analysis">
+            <summary>Decision analysis</summary>
+            <div id="scores"></div>
+          </details>
+          <div id="events"></div>
+        </section>
+        <section id="results" hidden></section>
+      </aside>
+    </main>
+    <footer hidden>
+      <div class="row">
+        <strong class="eyebrow" id="scope"></strong>
+        <div id="quick"></div>
+      </div>
+      <div class="row">
+        <div id="terminal">
+          <span>❯</span
+          ><input
+            id="command"
+            aria-label="Command"
+            placeholder="Type a command  /"
+            autocomplete="off"
+            spellcheck="false"
+            aria-controls="suggestions"
+            aria-expanded="false"
+            role="combobox"
+          />
+          <div id="suggestions" hidden></div>
+        </div>
+        <b id="prefix"></b><output id="echo"></output>
+      </div>
+    </footer>
+    <dialog id="manual">
+      <button id="close">Close ×</button>
+      <article></article>
+    </dialog>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

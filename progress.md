@@ -1,0 +1,12 @@
+Original prompt: Read bootstrap.md carefully and execute the project bootstrap according to its instructions. Review the requirements and architecture before implementation. Identify potential contradictions or significant design risks, then proceed through the implementation stages. Follow the applicable AGENTS.md instructions.
+
+- [x] Foundation and picking
+- [x] Simulation and scenario fixtures
+- [x] AI and unattended matches
+- [x] Playback and sound
+- [x] Console, setup, results and replay
+- [x] Profile experiments and release checks
+
+Settlement tests separated idle decisions from surviving rest credits. Early matrix runs exposed mirrored two-point exchanges and long-lane opening losses. Added seeded caution, a reserve check and preferred range. Inspected full 1× screenshot sequence, fixed narrow button overlap and frozen resize. Browser checks run against dist under /arena/.
+
+Clean offline npm ci, typecheck, lint, 15 tests, production build and Chromium checks passed. Inspected 1366×768, 1920×1080, 390×844, 60-ship and paused frames. Browser instrumented oscillator starts and mute. Audio quality was not auditioned. Hidden state was simulated. See docs/experiments.md for the matrix, comparison and next design question.

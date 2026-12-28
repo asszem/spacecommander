@@ -1,0 +1,18 @@
+# Rules and decision log · v1
+
+The simulation owns cells and integer energy. The board uses axial q east and r southeast, with odd rows offset right. Deployment grows connected groups near perimeter anchors with a seeded rotation. The renderer fits a regular grid inside the available pixels.
+
+1. The first tick has one interval of lead time for opening orders. Later orders target the next undecided tick. Ownership and IDs are captured on submission. At execution each order checks the submitting fleet against living targets. Leaving command preserves accepted orders. Dead members are omitted and an empty selection skips the order.
+2. All ships propose from the same pre-payment positions. Edge adjacency is transitive. A volley may have many origins and directions, with a contributor ledger per beam. Each participant gets one action, including a free relay. Coordinated translation may enter cells vacated inside the same translation. A seeded priority orders conflicting reservations. Invalid or blocked proposals fall back to rest without cost.
+3. All launches lock their origin and first contact. Commit costs before impacts. A move costs one and a shot costs its power. Zero energy removes the ship immediately. Even a dying emitter launches. A dying mover never arrives.
+4. Seeded beam initiative breaks simultaneous impact ties. A friendly first contact locks a transfer, which dissipates if that ship is gone. Empty shots spend their power. Hostile shots stay hostile. Pierce passes through vacancies and carries damage through kills, including into allies. Refund stops at the original target and returns the unused amount, including the full shot if that enemy is gone.
+5. Refunds settle after all impacts. Divide by original contribution, floor each share, then assign remaining points by descending fractional remainder with lexical ship ID ties. A1 and A2 each paying four and receiving three back get two and one respectively. A dead A1 loses its two. This avoids resurrection and protects surviving donors from arbitrary redistribution.
+6. Surviving movers arrive, then surviving idle ships gain one. Recompute groups from the new board. One remaining fleet wins, none means mutual destruction and the limit produces a stalemate. Both draws remain possible.
+
+## AI and operator scope
+
+A commander revisits priorities every decision with a four-tick minimum autonomous doctrine dwell. Presets seed the opening. Focus favors a vulnerable target, Phalanx raises link utility, Skirmish lowers it and penalizes collateral, Preserve favors transfers and caution. The planner uses six rays, shortest open routes, previous positions, exposure, reserve and lethal thresholds. Shared plans reserve donors down to one and compete with independent actions.
+
+Aggression and cohesion map linearly from 0–100 to 0–1. Higher aggression gives more weight to attack power and reduces reserve and exposure penalties. Higher cohesion favors neighbors, pooling and translations. Ship settings replace the corresponding baseline, with a bonus to feasible preferred tactics. Orders never guarantee a particular action. Fleet focus biases pursuit and shot scores. Fleet auto clears only commander policy, selected auto clears only selected ships, and fleet reset clears all preferences for that fleet. All retain learning.
+
+Replay depends on the same rules build, setup, seeded profiles and ordered tick log. Playback speed, presentation and selection stay outside the engine. First contact polarity, transitive pooling, largest-remainder tie order, initiative and the preferred range are provisional. Alternatives include direct-neighbor pooling, different refund ownership, and simultaneous damage aggregation. Keep both surplus policies for comparison.
