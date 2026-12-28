@@ -7,15 +7,17 @@ export type Choice = { label: string; value: string }
 // Nonliteral hints start an editable parameter instead of inserting its description.
 function insert(run: Run, accepted: string, label: string) {
   const base = accepted ? accepted + ' ' : ''
+  if (accepted === 'XO help') return base + (label === 'XO' ? label : label.toLowerCase()) + ' '
   if (!accepted) return ['Ship', 'Group'].includes(label) ? label : label + ' '
   if (/^(Ship|S|N|H|O)$/i.test(accepted)) return label + ' '
   if (/^G\d+$/i.test(accepted) && ['Ship', 'All'].includes(label))
     return base + 'add ' + (label === 'Ship' ? 'S' : 'all ')
   if (label === 'Ship') return base + 'S'
+  if (label === 'Group') return base + 'G'
   if (label === 'Group number') {
     let n = 1
     while (run.groups.has('G' + n)) n++
-    return 'G' + n + ' '
+    return (/^(G|Group)$/i.test(accepted) ? '' : base) + 'G' + n + ' '
   }
   if (/^(G|Group)$/i.test(accepted) && /^G\d+$/.test(label)) return label + ' '
   if (/^(Next )?H (destination|waypoint)$/.test(label)) return base + 'H'

@@ -77,3 +77,39 @@ test('shortcuts, hyphens and compact commands have equivalent results', () => {
     assert.equal(draft.text, parse(run, full).text, short)
   }
 })
+
+test('temporary selections deduplicate recipients and end after one order', () => {
+  for (const prefix of ['s1s2', 's1 s2', 's1,s2', 's1-s2', 'ship1s2s2']) {
+    const run = fleet()
+    const draft = parse(run, prefix)
+    assert.deepEqual(draft.groupMembers, ['S1', 'S2'])
+    assert.equal(draft.commit, undefined)
+    parse(run, prefix + 'mne2, s3w').commit!()
+    assert.deepEqual(
+      run.ships.map((u) => u.queue.map((o) => o.left)),
+      [[2], [2], [1]],
+    )
+    assert.equal(run.groups.size, 0)
+  }
+})
+
+test('temporary orders validate all recipients and preserve explicit targets', () => {
+  const run = fleet()
+  assert.equal(parse(run, 's1s8e').commit, undefined)
+  assert.equal(parse(run, 's1s2fs2').commit, undefined)
+  assert.deepEqual(
+    run.ships.map((u) => u.queue.length),
+    [0, 0, 0],
+  )
+  parse(run, 's1,s2fs3').commit!()
+  assert.deepEqual(
+    run.ships.map((u) => u.queue[0]?.follow),
+    ['S3', 'S3', undefined],
+  )
+  parse(run, 's1s2s2g2a, g2 n Wing').commit!()
+  parse(run, 's3 g2 add').commit!()
+  assert.deepEqual(run.groups.get('G2'), {
+    members: ['S1', 'S2', 'S3'],
+    name: 'Wing',
+  })
+})

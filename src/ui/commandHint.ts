@@ -1,5 +1,5 @@
 import { choices, type Choice } from './completion'
-import { namePrefix, shortcuts } from '../commands/spacing'
+import { namePrefix, shipSelection, shortcuts } from '../commands/spacing'
 import { headings, type Run } from '../simulation/sandbox'
 import { short, type Preview } from '../commands/sandbox'
 
@@ -17,11 +17,21 @@ function longForm(text: string) {
     .replace(/\bship(\d+)\b/gi, 'Ship$1')
 }
 
-function commandLabel(input: string) {
+function commandLabel(input: string): string {
   const name = namePrefix.exec(input)
   if (name) return longForm(name[1]) + ' name ' + input.slice(name[0].length)
   if (/^(ship|s)$/i.test(input)) return 'Ship'
   if (/^(group|g)$/i.test(input)) return 'Group'
+  const selection = shipSelection(input)
+  if (selection && (selection.multiple || /^g\d/i.test(selection.body))) {
+    const prefix = longForm(selection.ids.join(' '))
+    const body = selection.body
+    if (!body) return prefix
+    if (/^g/i.test(body)) return prefix + ' ' + commandLabel(body)
+    const first = selection.ids[0]
+    const action = commandLabel(first + ' ' + body)
+    return action.replace(longForm(first), prefix)
+  }
   const expanded = shortcuts(input.trim().toLowerCase())
   const words = expanded.split(/[,\s]+/)
   if (/^g\d/i.test(input.trim())) {
@@ -78,12 +88,12 @@ export function showHint(
   }
   if (!input.trim()) return
   if (preview.sender) {
-    part('recognized', commandLabel(input))
+    part('recognized', preview.helpTopic !== undefined ? preview.recognized : commandLabel(input))
     part('note', preview.text)
     return
   }
   if (preview.recognized) part('recognized', longForm(preview.recognized))
-  else if (preview.commit) part('recognized', commandLabel(input))
+  else if (preview.commit) part('recognized', preview.helpTopic !== undefined ? preview.recognized : commandLabel(input))
   part(
     'missing',
     preview.canTarget

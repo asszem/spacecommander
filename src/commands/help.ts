@@ -1,10 +1,11 @@
 import type { Pilot, Run } from '../simulation/sandbox'
 
 // Brackets mark exactly the prefix accepted as a shortcut in this context.
-export const guide = [
+const guide = [
   [
-    'Ship orders',
+    'Ship', 'Ship orders',
     [
+      'S1,S2 [m]ove NE 3 · Order both ships once.',
       'S1 [m]ove NE 3 · Travel northeast three hexes.',
       'S1 [m]ove H12 · Target a hex, ship or asteroid.',
       'S1 [p]atrol H12 H34 · Repeat a route.',
@@ -16,25 +17,28 @@ export const guide = [
     ],
   ],
   [
-    'Groups',
+    'Group', 'Groups',
     [
+      'S1S2G1[a] · Add the selected ships to G1.',
       'G1 [a]dd S1 S2 · Create or extend a group.',
       'G1 [a]dd [a]ll · Include every live ship.',
       'G1 [n]ame Red Wing · Up to 20 characters.',
       'G1 · List members. Use G1 in place of S1 for orders.',
+      'G1 [m]ove NE 3 · Order every member together.',
       'G1 [d]isband · Remove the group.',
     ],
   ],
   [
-    'Bridge',
+    'XO', 'Bridge',
     [
       'XO [h]elp · Show this guide.',
+      'XO [h]elp group · Show only group commands.',
       'XO [s]tatus · Report on all ships.',
       '[E]xecute · Resume. Space pauses or resumes.',
     ],
   ],
   [
-    'Report replies',
+    'Report', 'Report replies',
     [
       'N1 [w]ait / [s]top / [n]avigate · Blocked route.',
       'N1 [r]echarge / [rem]ain / [c]ancel · Low energy.',
@@ -42,7 +46,7 @@ export const guide = [
     ],
   ],
   [
-    'Typing orders',
+    'Typing', 'Typing orders',
     [
       'G1AS1S2 · Spaces and hyphens are optional between tokens.',
       'S1 M S · Move south. S1 S requests status.',
@@ -52,12 +56,41 @@ export const guide = [
   ],
 ] as const
 
-export const guideText = guide
-  .map(([heading, rows]) => [heading, ...rows].join('\n').replaceAll('[', '').replaceAll(']', ''))
-  .join('\n\n')
+const topics = [
+  ...guide.map(([topic]) => topic),
+  'Move', 'Patrol', 'Follow', 'Status', 'Help', 'Stop', 'Resume', 'Add', 'Name', 'Disband', 'Execute',
+]
 
-export function help(run: Run, ship?: Pilot) {
-  if (!ship) return guideText
+export function helpTopics(paused: boolean) {
+  return topics.filter((topic) => paused || topic !== 'Execute')
+}
+
+export type Guide = { heading: string; rows: string[] }[]
+
+export function commandGuide(paused: boolean, topic = ''): Guide {
+  const sections: Guide = []
+  for (const [section, heading, examples] of guide) {
+    const rows = examples.filter((row) => {
+      if (!paused && row.startsWith('[E]xecute')) return false
+      if (!topic || topic === section) return true
+      // Only match shortcut-marked commands in the example, never the description.
+      const example = row.split(' · ')[0]
+      return [...example.matchAll(/\[([a-z]+)\]([a-z]*)/gi)].some(
+        ([, key, rest]) => (key + rest).toLowerCase() === topic.toLowerCase(),
+      )
+    })
+    if (rows.length) sections.push({ heading, rows })
+  }
+  return sections
+}
+
+export function guideText(sections: Guide) {
+  return sections.map(({ heading, rows }) =>
+    [heading, ...rows].join('\n').replaceAll('[', '').replaceAll(']', ''),
+  ).join('\n\n')
+}
+
+export function help(run: Run, ship: Pilot) {
   const id = ship.id
   const target = run.ships.find((u) => u.id !== id)?.id ?? run.layout.objectIds?.[0]
   const lines = [

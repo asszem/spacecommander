@@ -1,6 +1,6 @@
 import { groupAdd, groupCommand } from './groups'
 import { inquiry } from './status'
-import { expandCommand, separateTokens, shortcuts } from './spacing'
+import { expandCommand, separateTokens, shipSelection, shortcuts } from './spacing'
 import { location, projected } from './location'
 import {
   persistent,
@@ -17,6 +17,7 @@ export const short = ['e', 'ne', 'nw', 'w', 'sw', 'se', 'n', 's']
 const aliases = new Map([...short, ...headings.slice(0, 8)].map((s, i) => [s, i % 8]))
 aliases.set('right', 0).set('left', 3).set('up', 6).set('down', 7)
 export type Preview = {
+  helpTopic?: string
   sender?: string
   groupMembers?: string[]
   batch?: Preview[]
@@ -44,11 +45,32 @@ export function parse(run: Run, input: string): Preview {
   const commands = splitOrders(input)
   // Stage membership edits so later commands see them without mutating a draft.
   const groups = new Map(run.groups)
-  const batch = commands.map((command) =>
-    /^\s*g/i.test(command)
-      ? groupCommand(run, groups, separateTokens(command).trim(), (value) => single(run, value))
-      : single(run, command),
-  )
+  const group = (value: string) => groupCommand(run, groups, value, (order) => single(run, order))
+  const batch = commands.map((command): Preview => {
+    const spaced = separateTokens(command).trim()
+    if (/^g/i.test(spaced)) return group(spaced)
+    const selection = shipSelection(spaced)
+    if (!selection) return single(run, command)
+    const { ids, multiple, urgent, body } = selection
+    const add = !urgent && /^(g\d+)\s+(a|add)$/i.exec(body)
+    if (add) return { ...group(add[1] + ' add ' + ids.join(' ')), groupMembers: ids }
+    if (!multiple) return single(run, command)
+
+    const unavailable = ids.find((id) => !run.ships.some((ship) => ship.id === id))
+    if (unavailable) return { text: unavailable + ' is unavailable.', groupMembers: ids }
+    const orders = ids.map((id) => single(run, urgent + id + ' ' + body))
+    const invalid = orders.findIndex((order, i) => !order.commit || order.u?.id !== ids[i])
+    const first = orders[0]
+    const result = invalid < 0 ? first : orders[invalid]
+    return {
+      ...result,
+      groupMembers: ids,
+      batch: orders,
+      recognized: result.recognized?.replace(/^S\d+\b/, ids.join(' ')),
+      completion: first.completion?.replace(/S\d+|Ship\d+/i, ids.join(' ')),
+      commit: invalid < 0 ? () => orders.map((o) => o.commit!()).join('\n') : undefined,
+    }
+  })
   if (batch.length === 1) return batch[0]
   const last = batch.at(-1)!
   const seen = new Set<Pilot>()
@@ -58,28 +80,43 @@ export function parse(run: Run, input: string): Preview {
       if (i === batch.length - 1)
         return commands[i].trim()
           ? last
-          : { text: 'Next command', missing: 'Next command · Tab to choose a ship' }
-      return { text: 'Command ' + (i + 1) + ' · ' + (item.execute ? 'Put Execute last.' : item.text) }
+          : {
+              text: 'Next command',
+              missing: 'Next command · Tab to choose a ship',
+            }
+      return {
+        text: 'Command ' + (i + 1) + ' · ' + (item.execute ? 'Put Execute last.' : item.text),
+      }
     }
-    if (item.u && !item.sender) {
-      if (item.report && seen.has(item.u))
-        return { text: 'Reply to ' + item.report.ref + ' before other orders for ' + item.u.id + '.' }
-      seen.add(item.u)
+    for (const order of item.batch ?? [item]) {
+      if (!order.u || order.sender) continue
+      if (order.report && seen.has(order.u))
+        return {
+          text: 'Reply to ' + order.report.ref + ' before other orders for ' + order.u.id + '.',
+        }
+      seen.add(order.u)
     }
   }
   // All commands are validated before any queue changes. No time passes between submissions.
-  const orders = last.execute ? batch.slice(0, -1) : batch
-  return { ...last, batch: orders, commit: () => orders.map((item) => item.commit!()).join('\n') }
+  const orders = (last.execute ? batch.slice(0, -1) : batch).flatMap((item) => item.batch ?? [item])
+  return {
+    ...last,
+    batch: orders,
+    commit: () => orders.map((item) => item.commit!()).join('\n'),
+  }
 }
 
 export function splitOrders(input: string) {
   const commands: string[] = []
   for (const part of input.split(',')) {
     const leg = /^\s*([a-z]+)\s+(\d+)\s*!?\s*$/i.exec(separateTokens(part))
+    const prior = separateTokens(commands.at(-1) ?? '')
+    const previous = shipSelection(prior)
+    const recipient = previous?.body === '' && /^\s*s(?:hip)?\d/i.test(part)
     const member =
-      groupAdd.test(separateTokens(commands.at(-1) ?? '')) &&
+      groupAdd.test(prior) &&
       /^\s*S\d+(?:\s+S\d+)*\s*$/i.test(separateTokens(part))
-    if (member || (commands.length && leg && aliases.has(leg[1].toLowerCase())))
+    if (recipient || member || (commands.length && leg && aliases.has(leg[1].toLowerCase())))
       commands[commands.length - 1] += ',' + part
     else commands.push(part)
   }
@@ -89,6 +126,7 @@ export function splitOrders(input: string) {
 function single(run: Run, input: string): Preview {
   input = expandCommand(input)
   const result = interpret(run, input)
+  if (/^\s*xo\s+help\b/i.test(input)) return result
   result.overlay = /\b(m|move|p|patrol|h\d*)\b/i.test(input)
   result.follow = /\b(f|follow)\b/i.test(input)
   result.match = input.toUpperCase().match(/\b[HSO]\d*(?=!?$)/)?.[0]
@@ -112,7 +150,13 @@ function interpret(run: Run, input: string): Preview {
     const report = run.reports.find((r) => [r.ref, r.ship.id].includes(id.toUpperCase()))
     if (report?.choices.includes('Follow') && (!attached || attached.toUpperCase() === report.ship.id)) {
       const text = report.ship.id + ' · ' + verb + ' ' + report.order.entityId
-      return { text, recognized: text, u: report.ship, report, commit: () => run.answer(report, verb) }
+      return {
+        text,
+        recognized: text,
+        u: report.ship,
+        report,
+        commit: () => run.answer(report, verb),
+      }
     }
   }
   const urgent = raw.startsWith('!') || raw.endsWith('!')

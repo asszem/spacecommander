@@ -1,7 +1,8 @@
+import { helpTopics } from '../commands/help'
 import { cells } from '../board'
 import { headings, hex, type Run } from '../simulation/sandbox'
 import { short, type Preview } from '../commands/sandbox'
-import { namePrefix } from '../commands/spacing'
+import { namePrefix, shipSelection } from '../commands/spacing'
 
 const actions = ['move', 'patrol', 'follow', 'status', 'help']
 export const directions = short.map((d) => d.toUpperCase())
@@ -12,9 +13,17 @@ export function parameters(run: Run, input: string, preview: Preview) {
     .replace(/^\s*!|!\s*$/g, '')
     .trim()
     .replace(/\bship(?=\d)/gi, 'S')
-  const [id, ...args] = clean.toUpperCase().split(/[\s,]+/)
+  const selection = shipSelection(clean)
+  const normalized = selection ? selection.ids[0] + ' ' + selection.body.trim() : clean
+  const [id, ...args] = normalized
+    .trim()
+    .toUpperCase()
+    .split(/[\s,]+/)
   const [verb, ...values] = args
-  const hint = (accepted: string, ...options: string[]) => ({ accepted, options })
+  const hint = (accepted: string, ...options: string[]) => ({
+    accepted,
+    options,
+  })
   const live = run.ships.map((u) => u.id)
   const groups = [...run.groups.keys()]
   const root = ['Ship', 'Group', 'XO', ...(run.paused ? ['Execute'] : [])]
@@ -34,6 +43,12 @@ export function parameters(run: Run, input: string, preview: Preview) {
   }
   if (id === 'XO') {
     if (!verb) return hint(id, 'Help', 'Status')
+    if (verb === 'HELP') {
+      const prefix = values.join(' ')
+      const topics = helpTopics(run.paused).filter((topic) => topic.toUpperCase().startsWith(prefix))
+      if (!topics.some((topic) => topic.toUpperCase() === prefix)) return hint('XO help', ...topics)
+      return
+    }
     if (!preview.commit) return hint(id, ...['Help', 'Status'].filter((v) => v.startsWith(verb[0])))
     return
   }
@@ -51,7 +66,7 @@ export function parameters(run: Run, input: string, preview: Preview) {
     return
   }
   const group = /^G\d+$/.test(id)
-  const memberIds = group ? preview.groupMembers : [id]
+  const memberIds = group ? preview.groupMembers : (selection?.ids ?? [id])
   const ships = run.ships.filter((u) => memberIds?.includes(u.id))
   if (group) {
     if (/^(A|ADD)$/.test(verb)) {
@@ -73,13 +88,18 @@ export function parameters(run: Run, input: string, preview: Preview) {
   const options = [...(group ? ['add', 'name', 'disband'] : []), ...actions]
   if (ships.length && ships.every((u) => u.queue.length)) options.push('stop')
   if (ships.length && ships.every((u) => u.held)) options.push('resume')
-  const address = input.trim().replace(/^!\s*/, '').split(/\s+/)[0].replace(/!$/, '')
+  const address = selection?.multiple
+    ? selection.ids.join(' ')
+    : input.trim().replace(/^!\s*/, '').split(/\s+/)[0].replace(/!$/, '')
+  if (selection && /^(G|GROUP)$/.test(verb)) return hint(address, 'Group number', ...groups)
+  if (selection && /^G\d+$/.test(verb) && !values.length) return hint(address + ' ' + verb, 'Add')
   if (!verb)
     return hint(
       address,
       ...new Set([
         ...options,
         ...directions,
+        ...(selection ? ['Group'] : []),
         ...(!group ? (ships[0].report?.choices.map((c) => c.toLowerCase()) ?? []) : []),
       ]),
     )
@@ -87,9 +107,9 @@ export function parameters(run: Run, input: string, preview: Preview) {
   if (/^(M|MOVE)$/.test(verb) && !values.length)
     return hint(address + ' move', ...directions, 'H destination', ...targets)
   if (/^(P|PATROL)$/.test(verb) && (!values.length || preview.commit))
-    return hint([id, 'patrol', ...values].join(' '), values.length ? 'Next H waypoint' : 'H waypoint')
+    return hint([address, 'patrol', ...values].join(' '), values.length ? 'Next H waypoint' : 'H waypoint')
   if (/^(F|FOLLOW)$/.test(verb) && !preview.commit && (!values.length || /^[SO]$/.test(values[0])))
-    return hint(id + ' follow', ...targets.filter((t) => t.startsWith(values[0] ?? '')))
+    return hint(address + ' follow', ...targets.filter((t) => t.startsWith(values[0] ?? '')))
   const destination = /\bH\d*$/i.exec(clean)
   if (destination && !input.endsWith(' ')) {
     const prefix = destination[0].toUpperCase()
@@ -115,6 +135,6 @@ export function parameters(run: Run, input: string, preview: Preview) {
   }
   if (!preview.commit && !values.length) {
     const matches = options.filter((v) => v.startsWith(verb.toLowerCase()))
-    if (matches.length) return hint(id, ...matches)
+    if (matches.length) return hint(address, ...matches)
   }
 }

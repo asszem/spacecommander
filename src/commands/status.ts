@@ -1,4 +1,4 @@
-import { help } from './help'
+import { commandGuide, guideText, help, helpTopics } from './help'
 import { match } from '../config'
 import { describe, hex, type Pilot, type Run } from '../simulation/sandbox'
 import type { Preview } from './sandbox'
@@ -39,6 +39,21 @@ function summary(u: Pilot, paused: boolean) {
 export const firstOfficer = 'First Officer (XO)'
 
 export function inquiry(run: Run, input: string): Preview {
+  const query = /^xo help(?: (.+))?$/.exec(input)
+  if (query || input === 'help xo') {
+    const prefix = query?.[1] ?? ''
+    const matches = helpTopics(run.paused).filter((topic) => topic.toLowerCase().startsWith(prefix))
+    if (prefix && matches.length !== 1) return { text: 'Choose a topic after XO help.' }
+    const topic = prefix ? matches[0] : ''
+    const sections = commandGuide(run.paused, topic)
+    return {
+      text: firstOfficer + ' · ' + (topic || 'Command guide'),
+      sender: firstOfficer,
+      helpTopic: topic,
+      recognized: topic ? 'XO help ' + topic : 'XO help',
+      commit: () => guideText(sections),
+    }
+  }
   const guide = input.includes('help')
   const request =
     /^(?:(xo)(?:\s*(?:help|status))?|((?:ship|s)\d+)\s+(?:help|status)|(?:help|status)\s+(xo|(?:ship|s)\d+))$/.exec(
@@ -47,12 +62,10 @@ export function inquiry(run: Run, input: string): Preview {
   const target = request?.slice(1).find(Boolean)?.replace(/^ship/, 's').toUpperCase()
   if (target === 'XO') {
     return {
-      text: firstOfficer + (guide ? ' · Command guide' : ' · Fleet status'),
+      text: firstOfficer + ' · Fleet status',
       sender: firstOfficer,
       commit: () =>
-        guide
-          ? help(run)
-          : run.ships.map((u) => u.id + ' · ' + summary(u, run.paused)).join('\n\n') || 'No ships remaining.',
+        run.ships.map((u) => u.id + ' · ' + summary(u, run.paused)).join('\n\n') || 'No ships remaining.',
     }
   }
   const u = run.ships.find((ship) => ship.id === target)

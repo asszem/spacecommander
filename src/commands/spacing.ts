@@ -9,6 +9,8 @@ const directionBeforeDistance =
 export const namePrefix = /^\s*(g\d+)[\s-]*(?:name|n)(?:[\s-]+|$)/i
 export function separateTokens(input: string) {
   input = input.replace(/^\s*group\s*(?=\d)/i, 'G').replace(/^\s*ship(?:\s+s?|s)(?=\d)/i, 'S')
+  const help = /^\s*xo[\s-]*(?:help|h(?!e))[\s-]*([a-z]*)\s*$/i.exec(input)
+  if (help) return 'XO help ' + help[1]
   const name =
     namePrefix.exec(input) ?? /^\s*(g\d+)[\s-]*(?:name|n)(?!e\d*\b|w\d*\b|orth\b)(?=[a-z])/i.exec(input)
   if (name) return name[1] + ' n ' + input.slice(name[0].length)
@@ -29,7 +31,9 @@ export function expandCommand(input: string) {
   const patrol = /\b(p|patrol)\b/i.test(spaced)
   const destination =
     /\b(m|move)\b/i.test(spaced) &&
-    spaced.replace(/\b(?:s(?:hip)?\d+|g\d+|move|m|\d+)\b/gi, '').replace(/[!\s]/g, '') === ''
+    (shipSelection(spaced)?.body ?? spaced)
+      .replace(/\b(?:s(?:hip)?\d+|g\d+|move|m|\d+)\b/gi, '')
+      .replace(/[!\s]/g, '') === ''
   return patrol || destination ? spaced.replace(/\b(\d+)\b/g, 'H$1') : spaced
 }
 
@@ -37,7 +41,12 @@ export function expandCommand(input: string) {
 export function shortcuts(input: string) {
   const request = /^(s(?:hip)?\d+|g\d+|xo)\s+(h|s|r|sto)$/.exec(input)
   if (request) {
-    const verbs: Record<string, string> = { h: 'help', s: 'status', r: 'resume', sto: 'stop' }
+    const verbs: Record<string, string> = {
+      h: 'help',
+      s: 'status',
+      r: 'resume',
+      sto: 'stop',
+    }
     return request[1] + ' ' + verbs[request[2]]
   }
   const reply = /^(n\d+(?:\s+s\d+)?)\s+([a-z]+)$/.exec(input)
@@ -53,4 +62,20 @@ export function shortcuts(input: string) {
     m: 'move',
   }
   return reply[1] + ' ' + (Object.hasOwn(verbs, reply[2]) ? verbs[reply[2]] : reply[2])
+}
+
+// Only leading ship IDs are recipients. IDs after a verb are targets.
+export function shipSelection(spaced: string) {
+  const match = /^\s*(!?)\s*(s(?:hip)?\d+(?:[\s,]+s(?:hip)?\d+)*)/i.exec(spaced)
+  if (!match) return
+  const ids = match[2]
+    .toUpperCase()
+    .replace(/SHIP/g, 'S')
+    .split(/[\s,]+/)
+  return {
+    ids: [...new Set(ids)],
+    multiple: ids.length > 1,
+    urgent: match[1],
+    body: spaced.slice(match[0].length).trimStart(),
+  }
 }

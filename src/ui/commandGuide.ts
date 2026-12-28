@@ -1,14 +1,13 @@
-import { guide } from '../commands/help'
+import type { Guide } from '../commands/help'
 
-export function showGuide(card: HTMLElement, paused: boolean) {
+export function showGuide(card: HTMLElement, guide: Guide) {
   card.classList.add('guide')
-  card.append('Type the underlined letters as shortcuts.')
-  for (const [heading, rows] of guide) {
+  card.append(guide.length ? 'Type the underlined letters as shortcuts.' : 'Available while paused.')
+  for (const { heading, rows } of guide) {
     const title = document.createElement('h3')
     title.textContent = heading
     card.append(title)
     for (const row of rows) {
-      if (!paused && row.startsWith('[E]xecute')) continue
       const [example, detail] = row.split(' · ')
       const line = document.createElement('div')
       const code = document.createElement('code')

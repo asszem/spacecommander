@@ -9,7 +9,8 @@ export function draw(run: Run, preview: Preview, hover?: Cell) {
   base([], [])
   if (hover) dot(hover.x, hover.y, 0.78, '#78d8ff25')
   for (const u of run.ships) {
-    const draft = preview.u === u && preview.route
+    const order = preview.groupMembers?.includes(u.id) ? preview.batch?.findLast((item) => item.u === u) : undefined
+    const draft = order?.route ?? (preview.u === u && preview.route)
     const { route, edge } = draft ? { route: draft, edge: false } : trace(u, u.queue.slice(0, 1))
     let last = u.p,
       blocked = false
@@ -18,7 +19,7 @@ export function draw(run: Run, preview: Preview, hover?: Cell) {
       const color =
         obstacle || i + 1 >= u.e
           ? '#ff846e'
-          : i < (draft ? (preview.approach ?? 0) : (u.queue[0]?.approach ?? 0))
+          : i < (draft ? ((order ?? preview).approach ?? 0) : (u.queue[0]?.approach ?? 0))
             ? '#dd96ff'
             : draft
               ? '#ffe09b'

@@ -37,3 +37,5 @@ M1 · 006 Phase A
 - Removed the static command breadcrumb and made XO the sole First Officer ID. Verified the crew panel, build, lint, 55 tests and Chromium checks.
 - Tab and Shift+Tab cycle visible choices. Execute appears only when paused. Disband with G1 d. Verified with Chromium, game client, build, lint and 55 tests.
 - Expanded recognized shortcuts in green, removed plotting reminders and accepted numeric or S-prefixed IDs after Ship. Verified build, lint, 55 tests, Chromium and game client.
+- Added one-command ship selections, per-ship route previews and selection-first group additions. Verified build, lint, 57 tests and Chromium checks.
+- Added XO help topics with filtered guide sections, command examples and Tab suggestions. Verified build, lint, 58 tests and Chromium checks.

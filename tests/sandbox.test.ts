@@ -82,7 +82,7 @@ test('case, token order, IDs, invalid input and priority', () => {
   for (const s of [
     'S1 up north',
     'S1 0 E',
-    'S1 S100 N',
+    'S1 S101 N',
     'S1 E 2 3',
     'S1 E ! 3',
     '!S1 E!',
@@ -370,4 +370,17 @@ test('help reflects available replies and held queues without changing orders', 
   assert.match(send(r, 's1help'), /S1 resume/)
   assert.equal(r.ships[0].queue.length, 1)
   assert.equal(parse(r, 'S2 help').commit, undefined)
+})
+
+test('XO help filters sections and commands, including compact topics', () => {
+  const run = new Run(fresh())
+  const groups = send(run, 'XO help group')
+  assert.equal(send(run, 'xohg'), groups)
+  assert.equal(send(run, 'xo-help-group'), groups)
+  assert.match(groups, /Groups.*G1 add.*G1 name.*G1 disband/s)
+  assert.doesNotMatch(groups, /Ship orders|Bridge|Report replies|Typing orders/)
+  assert.match(send(run, 'xohelpfollow'), /S1 follow S2/)
+  assert.doesNotMatch(send(run, 'xo help move'), /patrol|disband/)
+  assert.equal(parse(run, 'xo help unknown').commit, undefined)
+  assert.equal(parse(run, 'xo help s').commit, undefined)
 })

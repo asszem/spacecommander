@@ -1,5 +1,5 @@
 import { firstOfficer } from './commands/status'
-import { guideText } from './commands/help'
+import { commandGuide } from './commands/help'
 import { showGuide } from './ui/commandGuide'
 import { CommandHistory } from './ui/commandHistory'
 import { expandCommand, namePrefix, separateTokens } from './commands/spacing'
@@ -29,7 +29,7 @@ const bindings = new Map<string, Report | null>()
 let selected = 'S1'
 let cycle: Choice[] = [],
   index = 0
-const history: (string | Report | { command: string } | { sender: string; ack: string })[] = []
+const history: (string | Report | { command: string } | { sender: string; ack: string; helpTopic?: string })[] = []
 function add(message: string | Report) {
   history.push(message)
   renderChat(true)
@@ -46,7 +46,7 @@ function renderChat(latest = false) {
       card.append(item)
     } else if ('sender' in item) {
       title.textContent = item.sender
-      if (item.ack === guideText) showGuide(card, run.paused)
+      if (item.helpTopic !== undefined) showGuide(card, commandGuide(run.paused, item.helpTopic))
       else card.append(item.ack)
     } else if ('command' in item) {
       card.className = 'outgoing'
@@ -170,7 +170,7 @@ function submit(value: string, clicked = false) {
   }
   for (const order of cmd.batch ?? [cmd]) {
     const ack = order.commit!()
-    if (order.sender) history.push({ sender: order.sender, ack })
+    if (order.sender) history.push({ sender: order.sender, ack, helpTopic: order.helpTopic })
     else
       history.push(order.u ? { sender: order.u.id + ' Bridge', ack: ack.replace(/^S\d+ (?:· )?/, '') } : ack)
   }
