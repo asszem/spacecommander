@@ -1,4 +1,4 @@
-# 006 · Hex Fleet — Continuous navigation and persistent orders
+# 006 · Space Commander — Continuous navigation and persistent orders
 
 Implement the next M1 navigation playtest in the existing application. Start with the working build from 005, including the owner's subsequent control refinements. Run it, inspect the command and movement paths, briefly state your approach and proceed through Phase A. Leave the game running for manual testing and stop.
 

@@ -1,13 +1,13 @@
-# 002 · Hex Fleet — Battle pacing, tactical clarity and controls
+# 002 · Space Commander — Battle pacing, tactical clarity and controls
 
-Work as a senior game developer, interaction designer and gameplay tester on the existing browser game **Hex Fleet**. Implement this follow-up to 001, the original bootstrap. The working game has received its first playtest. Build on that implementation and preserve its visual direction. The right panel needs the most substantial redesign.
+Work as a senior game developer, interaction designer and gameplay tester on the existing browser game **Space Commander**. Implement this follow-up to 001, the original bootstrap. The working game has received its first playtest. Build on that implementation and preserve its visual direction. The right panel needs the most substantial redesign.
 
 The playtester found battles over too soon to influence, yet individual ticks felt slow and repetitive to watch. They could see a ship, a line and a number without knowing what the ship had decided. Make it possible to follow one ship's reasoning through its visible action and the result, then learn to influence that decision without memorizing the whole keyboard.
 
 ## 1. Start with the running game
 
 - Read applicable AGENTS.md files, the existing README, configuration and original bootstrap if present. Inspect the actual code and run the current build. Treat 002 as the updated product direction wherever these requirements differ from 001. Preserve user changes and leave Git writes and deployment to the owner.
-- Make **Hex Fleet** the official name. Check the browser title, visible headings, setup, results, Field Manual, documentation and any installed-app metadata. Keep stable storage keys, replay versions and deployment paths compatible.
+- Make **Space Commander** the official name. Check the browser title, visible headings, setup, results, Field Manual, documentation and any installed-app metadata. Keep stable storage keys, replay versions and deployment paths compatible.
 - Reproduce the reported problems before changing the implementation. Capture a baseline battle seed, a right-panel screenshot, a short movement sequence and the paused line-offset case where possible. Trace the data behind the curved telemetry symbol, its number, the existing dotted lines and the activity messages. Use their actual semantics in labels and explanations.
 - Give a short plan and proceed through implementation, playtesting and refinement. Keep settings in the existing configuration system. Reuse the command registry, simulation events and rendering transforms. Avoid unrelated refactors.
 - Preserve autonomous battles, indirect AI control, pooled energy, the existing combat rules, deterministic replays and current keyboard/console workflows. Leave the **Decision Analysis** redesign for a later prompt. Keep it accessible and include it in help coverage.

@@ -235,7 +235,7 @@ export function results(c: Context) {
   const { result, tick, setup: s, ships, changes } = c.p.state
   html(
     'results',
-    `<div class="eyebrow accent">Hex Fleet · Battle report · ${tick} ticks</div><h1>${result.length === 1 ? name(result) + ' wins' : result + ' · Draw'}</h1>
+    `<div class="eyebrow accent">${view.title} · Battle report · ${tick} ticks</div><h1>${result.length === 1 ? name(result) + ' wins' : result + ' · Draw'}</h1>
  <p>${s.seed} · v${s.version} · ${s.surplus} · ${s.adaptive ? 'Adaptive' : 'Fixed'} · ϟ ${s.energy} · limit ${s.limit}</p>
  ${ids
    .slice(0, s.players)
@@ -256,7 +256,7 @@ export function results(c: Context) {
   )
 }
 export function manual() {
-  document.querySelector('article')!.innerHTML = `<h2>Hex Fleet · Field manual</h2><h3>Command deck</h3>
+  document.querySelector('article')!.innerHTML = `<h2>${view.title} · Field manual</h2><h3>Command deck</h3>
  Shift+Space starts timed execution or finishes the running tick. Period steps one tick. Space runs or pauses. N advances an available practice action or steps one tick. Drag to select, right-drag to paint, Shift+right click removes. Manual waits for Execute tick. Choose 0 seconds for uninterrupted play. Execution duration overrides Watch and Command rates in development. Solid beams attack, segmented beams heal. Green inward pulses recharge available energy. Gold marks weapon charging. Click a formation, then a member to drill down. Timeline retains completed ticks without moving the map. Decision Analysis lists scored alternatives. 1–6 inspect · Shift-click multi-select · Shift+digit stores · Enter opens console · Tab completes · Esc dismisses · ↑ ↓ navigate or recall history · + adjusts the saved profile.
  <p>${Object.entries(keys)
    .map(

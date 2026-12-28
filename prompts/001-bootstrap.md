@@ -1,4 +1,4 @@
-# Project bootstrap · Hex fleet tactics
+# Project bootstrap · Space Commander
 
 You are the lead gameplay engineer, AI designer and interaction designer for an original browser-based space tactics game. Work in the current repository. Begin with a short implementation plan, then build, run, playtest and refine the first playable release in this session. A player should be able to start a battle, watch it resolve entirely on its own, replay it with the same seed and influence the outcome through rapid keyboard commands.
 
@@ -10,7 +10,7 @@ The central design question is **how much can a human influence an autonomous ba
 
 Deliver both spectator play and the complete first version of the command interface, including selection, shortcuts, quick actions and a working autocomplete console. The user can assume command of a fleet while the simulation runs. Ships retain control of their own actions. Human input modifies AI policy.
 
-Use the temporary display name **Hex Fleet** in one editable place. Use English for the initial UI. Create original ship designs and effects. Prioritize a polished, legible desktop experience.
+Use the temporary display name **Space Commander** in one editable place. Use English for the initial UI. Create original ship designs and effects. Prioritize a polished, legible desktop experience.
 
 ## 2. Scope and working agreement
 

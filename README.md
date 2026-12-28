@@ -1,4 +1,4 @@
-# Hex Fleet
+# Space Commander
 
 M1 navigation sandbox, with [006 Phase A](prompts/006-continuous-navigation-and-persistent-orders.md) superseding the timing and order rules in [mechanics 0.1.0](docs/game-mechanics-plan.md). Use Node 26 and npm (tested with 26.15 and 12.2).
 

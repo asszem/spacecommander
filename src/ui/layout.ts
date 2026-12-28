@@ -1,9 +1,11 @@
 import { cells } from '../board'
 import { fresh, type Layout } from '../simulation/sandbox'
-const key = 'hex-fleet.navigation.v1'
+const key = 'space-commander.navigation.v1'
+const legacyKey = 'hex-fleet.navigation.v1'
 export function load(warn: (s: string) => void) {
   try {
-    const raw = localStorage.getItem(key)
+    const current = localStorage.getItem(key)
+    const raw = current ?? localStorage.getItem(legacyKey)
     if (!raw) return fresh()
     const v: Layout = JSON.parse(raw)
     const indices = [...v.rocks, ...v.ships.map((s) => s.i)]
@@ -25,6 +27,7 @@ export function load(warn: (s: string) => void) {
     )
       throw Error()
     delete v.seconds
+    if (current === null) save(v, warn)
     return v
   } catch {
     warn('Saved layout unavailable or invalid. Using a fresh board.')
@@ -35,6 +38,7 @@ export function save(layout: Layout | null, warn: (s: string) => void) {
   try {
     if (layout) localStorage.setItem(key, JSON.stringify(layout))
     else localStorage.removeItem(key)
+    localStorage.removeItem(legacyKey)
   } catch {
     warn('Storage unavailable. Changes apply only to this page.')
   }

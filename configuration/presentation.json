@@ -2,7 +2,7 @@
   "developmentPlayback": true,
   "enemySchedule": true,
   "historyTicks": 5,
-  "title": "Hex Fleet",
+  "title": "Space Commander",
   "colors": ["#55e8fd", "#ff8669", "#c098ff", "#fbd563", "#80f698", "#ff83cf"],
   "names": ["Vega", "Ember", "Lyra", "Sol", "Moss", "Rose"],
   "watch": 1.25,

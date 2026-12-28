@@ -1,6 +1,6 @@
-# 004 · Hex Fleet — Battlefield visualization and tactical console
+# 004 · Space Commander — Battlefield visualization and tactical console
 
-Act as a senior game UI engineer and simulation developer in the existing Hex Fleet repository. Implement Phase A now. Deliver a runnable build for the owner to play manually. **Stop after Phase A. Phase B requires explicit approval after manual testing.**
+Act as a senior game UI engineer and simulation developer in the existing Space Commander repository. Implement Phase A now. Deliver a runnable build for the owner to play manually. **Stop after Phase A. Phase B requires explicit approval after manual testing.**
 
 ## Product goal
 

@@ -1,6 +1,6 @@
-# 005 · Hex Fleet — Rebuild the game around navigation
+# 005 · Space Commander — Rebuild the game around navigation
 
-You are the gameplay engineer responsible for the first hands-on navigation playtest. **Rewrite the existing application so that launching Hex Fleet opens the M1 navigation sandbox directly.** Implement it, run it, verify the core interactions and leave it ready for me to play. Stop there. I will decide how it feels.
+You are the gameplay engineer responsible for the first hands-on navigation playtest. **Rewrite the existing application so that launching Space Commander opens the M1 navigation sandbox directly.** Implement it, run it, verify the core interactions and leave it ready for me to play. Stop there. I will decide how it feels.
 
 The question for this build is simple. Can I type a short order, predict where my ship will go, watch it move and deal with an interruption through a conversation with the crew?
 

@@ -1,6 +1,6 @@
-# 003 · Hex Fleet — Command and Execution
+# 003 · Space Commander — Command and Execution
 
-Work in the existing Hex Fleet repository as a gameplay engineer and interaction designer. Implement this milestone end to end. Begin by reading applicable AGENTS.md files, 001, 002, the current rules and the relevant code. Run the existing game and establish a reproducible baseline. Give a brief plan, then implement, playtest, refine and document the result. Preserve unrelated work. Leave Git writes and deployment to the owner.
+Work in the existing Space Commander repository as a gameplay engineer and interaction designer. Implement this milestone end to end. Begin by reading applicable AGENTS.md files, 001, 002, the current rules and the relevant code. Run the existing game and establish a reproducible baseline. Give a brief plan, then implement, playtest, refine and document the result. Preserve unrelated work. Leave Git writes and deployment to the owner.
 
 ## 1. The experience to build
 

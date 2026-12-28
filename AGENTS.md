@@ -1,4 +1,4 @@
-# Fleet tactics
+# Space Commander
 Follow global engineering and read-only Git instructions. Preserve bootstrap.md as the product brief. This is a static desktop-first Vite game in strict TypeScript with Canvas 2D and native controls. Keep src/board, simulation, combat, commands governing policy, and ai deterministic and DOM-free. Rendering and audio consume events. UI owns transient input and playback. Use stable IDs and tick-indexed orders. Keep modules cohesive and near or below 500 lines.
 
 Root configuration/ contains human-edited JSON. match sets board, setup and tick defaults, combat sets surplus, ai defines available strategies and weights, controls maps keys and aliases, presentation sets branding, colors, sound and motion. Update src/config.ts validation and tests with any schema change. $comments is metadata. No environment overrides or secrets. Snapshot settings at launch and bump the rules version on incompatible changes.

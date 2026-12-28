@@ -1,4 +1,4 @@
-# Hex Fleet · Game mechanics plan
+# Space Commander · Game mechanics plan
 
 **Version 0.1.0 · 28 December 2026 · Design record**
 
@@ -35,7 +35,7 @@ Right-click an empty hex for **Place ship here** or **Place asteroid here**. A n
 | --- | --- |
 | **Restart scenario** | Large, always visible. Immediately start a fresh run of the saved layout. Restore starting positions, IDs and starting energy. Clear movement, queues, reports, elapsed time and momentum. Keep playback settings. |
 | **New sandbox** | Start a new layout with one centered S1 and no asteroids. Keep playback preferences. |
-| **Reset local storage** | Confirm once, then remove only Hex Fleet sandbox data and preferences. Restore the initial default speeds and one centered S1. Leave unrelated browser data alone. |
+| **Reset local storage** | Confirm once, then remove only Space Commander sandbox data and preferences. Restore the initial default speeds and one centered S1. Leave unrelated browser data alone. |
 | Reload page | Reopen the saved scenario with its ships, asteroids, Command Phase setting and Execution Phase duration. |
 
 **Trial.** Treat the saved layout as the starting board, independent of the live run. Adding objects updates it immediately. Ordinary movement never overwrites starting positions. Restore the same scenario seed for a reproducible restart. If a placement would overlap a saved starting cell, explain the conflict and offer to restart before editing. Restrict placement to the Command Phase to avoid introducing an obstacle midway through a resolved move. If storage is unavailable or invalid, keep a playable in-memory board and tell the player what could not be saved.

@@ -50,6 +50,8 @@ try {
   const ship = async () => (await state()).ships[0]
   const click = (id: string) => page.locator('#' + id).click()
   await page.goto(url)
+  assert.equal(await page.title(), 'Space Commander')
+  assert.equal(await page.locator('header strong').innerText(), 'Space Commander')
   await input.waitFor()
   assert.equal((await state()).phase, 'running')
   await input.press('Space')
@@ -310,12 +312,14 @@ try {
   await advance(4000)
   assert.equal((await ship()).i, start)
   await page.evaluate(() => {
-    const key = 'hex-fleet.navigation.v1',
+    const key = 'space-commander.navigation.v1',
       layout = JSON.parse(localStorage.getItem(key)!)
     layout.ships = [{ ...layout.ships[0], e: 1 }]
-    localStorage.setItem(key, JSON.stringify(layout))
+    localStorage.setItem('hex-fleet.navigation.v1', JSON.stringify(layout))
+    localStorage.removeItem(key)
   })
   await page.reload()
+  assert.equal(await page.evaluate(() => localStorage.getItem('hex-fleet.navigation.v1')), null)
   await advance(1500)
   assert.equal((await ship()).e, 2)
   await input.fill('S1 M')
@@ -399,7 +403,7 @@ try {
   assert.ok(neighbors[91].includes(cells[fleet[1].i]))
   assert.match(fleet[2].queue[0], /Patrol/)
   await page.evaluate(() => {
-    const key = 'hex-fleet.navigation.v1'
+    const key = 'space-commander.navigation.v1'
     const layout = JSON.parse(localStorage.getItem(key)!)
     layout.ships[1].i = 81
     layout.ships[1].e = layout.ships[2].e = 2
@@ -437,7 +441,7 @@ try {
   assert.equal(await page.inputValue('#ms'), '900')
   assert.equal((await ship()).e, 400)
   assert.equal(await page.evaluate(() => localStorage.getItem('hex.practice')), 'untouched')
-  assert.equal(await page.evaluate(() => localStorage.getItem('hex-fleet.navigation.v1')), null)
+  assert.equal(await page.evaluate(() => localStorage.getItem('space-commander.navigation.v1')), null)
   assert.deepEqual(errors, [])
   console.log('Navigation browser checks passed')
 } finally {
