@@ -4,6 +4,8 @@ import { defaults, match, validateConfig, validate, ai, controls, view } from '.
 import { deploy, cells, pick, rays, distance, groups } from '../src/board'
 test('geometry, components, capacity and settings', () => {
   validateConfig()
+  assert.throws(() => validateConfig({ ...match, recoveryReserve: 1 }))
+  assert.throws(() => validateConfig({ ...match, reportCooldown: 0 }))
   assert.throws(() => validateConfig({ ...match, rows: 0 }), /match.json.*rows/)
   for (const p of cells) {
     assert.equal(pick(p.x, p.y), p)
@@ -20,7 +22,11 @@ test('geometry, components, capacity and settings', () => {
 test('reports invalid config paths and binding conflicts', () => {
   assert.throws(() => validateConfig(match, { ...ai, variation: 1 }), /ai.json.*variation/)
   assert.throws(
-    () => validateConfig(match, ai, { ...controls, ship: ['a', 'a', 's', 'h', 'd', 'l'] }),
+    () =>
+      validateConfig(match, ai, {
+        ...controls,
+        ship: ['a', 'a', 's', 'h', 'd', 'l'],
+      }),
     /controls.json.*ship/,
   )
   assert.throws(

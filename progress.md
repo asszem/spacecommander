@@ -18,3 +18,13 @@ Clean offline npm ci, typecheck, lint, 15 tests, production build and Chromium c
 Phase A · prompts/004-battlefield-visualization-and-tactical-console.md
 - Added independent phase timing, live selection and formation rendering, tactical tabs and bounded inspection history. See docs/phase-a.md for manual checks and fixtures.
 - Functional tests, typecheck, lint, production build and Chromium checks passed. Await explicit owner approval for Phase B.
+
+M1 · prompts/005-navigation-sandbox.md · mechanics 0.1.0
+- Replaced the active battle entry with navigation, crew reports, scenario editing and isolated layout storage.
+- Build, lint, 39 tests and navigation browser checks passed. Await owner playtest feedback.
+- Playtest follow-up added Tab expansion, green recognized terms, gray suggestions and separate player/crew bubbles. Chromium keyboard and gameplay checks, build, lint and all 39 tests passed.
+- Keyboard plotting supports arrows, keypad diagonals, retracing and multi-leg orders. Verified blocked cells, arrival, priority, queue and energy in Chromium.
+
+M1 · 006 Phase A
+- Added continuous per-ship scheduling, location orders, Follow, reversible Patrol, safety recovery and reusable crew references. Retained 005 keyboard plotting and authored layouts.
+- Typecheck, lint, 45 tests, production build and isolated Chromium checks passed. Tested H88 → H92 with H90 blocked on return and a three-ship run with S2 at H87 and S3 at H120. Manual evaluation pending. Phase B deferred.

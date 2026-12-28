@@ -1,0 +1,458 @@
+import { cells, width, height, step, neighbors, type Cell } from '../board'
+import { defaults, match } from '../config'
+import { arrivals, type Arrival } from '../combat/motion'
+import type { Ship } from './state'
+
+export const headings = [
+  'east',
+  'northeast',
+  'northwest',
+  'west',
+  'southwest',
+  'southeast',
+  'north',
+  'south',
+  'detour',
+]
+export type Order = {
+  d: number
+  left: number
+  path?: Cell[]
+  goal?: Cell
+  follow?: string
+  tracked?: Cell
+  patrol?: Cell[]
+  approach?: number
+  currentMark?: boolean
+  origin?: Cell
+  trail?: Cell[]
+  marks?: boolean[]
+  past?: boolean[]
+}
+export type Pilot = Ship & {
+  queue: Order[]
+  action?: {
+    kind: 'move' | 'brake' | 'rest'
+    start: number
+    at: number
+    move?: Arrival
+    to?: Cell
+  }
+  interrupt?: Order[]
+  recover?: boolean
+  vertical?: number
+  next?: number
+  held?: boolean
+  rest?: boolean
+  report?: Report
+}
+export type Report = {
+  ship: Pilot
+  order: Order
+  text: string
+  ref: string
+  answered?: string
+  choices: string[]
+  at: number
+}
+export type Layout = {
+  ships: { id: string; i: number; e: number }[]
+  rocks: number[]
+  seed: string
+  seconds?: number
+  objectIds?: string[]
+  ms: number
+}
+const center = cells.reduce((best, p) => {
+  const dist = (a: Cell) => Math.hypot(a.x - width / 2, a.y - height / 2)
+  return dist(p) < dist(best) ? p : best
+})
+export function fresh(): Layout {
+  return {
+    ships: [{ id: 'S1', i: center.i, e: match.energy }],
+    rocks: [],
+    seed: match.seed,
+    objectIds: [],
+    ms: match.tickMs,
+  }
+}
+export function pilot({ id, i, e }: Layout['ships'][number]): Pilot {
+  return {
+    id,
+    p: cells[i],
+    e,
+    charge: 0,
+    xp: 0,
+    weights: { aggression: 0, cohesion: 0 },
+    policy: {},
+    queue: [],
+  }
+}
+export const describe = (o: Order) =>
+  o.follow
+    ? 'Follow ' + o.follow
+    : o.patrol
+      ? 'Patrol ' +
+        (o.origin && o.patrol.length === 1 ? hex(o.origin) + ' ↔ ' : '') +
+        o.patrol.map(hex).join(' ↔ ') +
+        (o.path?.length
+          ? ' · next ' + hex(o.path[o.marks!.indexOf(true)] ?? o.path.at(-1)!) + ' · ' + o.left + ' energy'
+          : '')
+      : o.goal
+        ? 'Move to ' + hex(o.goal)
+        : o.left + ' ' + (o.left === 1 ? 'hex' : 'hexes') + ' ' + headings[o.d]
+type Cursor = Pick<Pilot, 'p' | 'next' | 'vertical'>
+function direction(c: Cursor, o: Order, k: number) {
+  if (o.path) return neighborsDirection(c.p, o.path[k])
+  if (o.d < 6) return o.d
+  const east = c.vertical === o.d ? c.next === 1 : c.p.x <= width / 2
+  return o.d === 6 ? (east ? 1 : 2) : east ? 5 : 4
+}
+function neighborsDirection(a: Cell, b: Cell) {
+  return [0, 1, 2, 3, 4, 5].find((d) => step(a, d) === b)!
+}
+function advance(c: Cursor, p: Cell, d: number) {
+  c.next = p.x > c.p.x ? -1 : 1
+  c.vertical = d
+  c.p = p
+}
+export function trace(u: Pilot, orders: Order[]) {
+  const c: Cursor = { p: u.p, next: u.next, vertical: u.vertical }
+  const route: Cell[] = []
+  for (const o of orders) {
+    if (o.path) {
+      route.push(...o.path)
+      if (o.path.length) advance(c, o.path.at(-1)!, 8)
+      continue
+    }
+    for (let k = 0; k < o.left; k++) {
+      const p = step(c.p, direction(c, o, k))
+      if (!p) return { route, edge: true }
+      route.push(p)
+      advance(c, p, o.d)
+    }
+  }
+  return { route, edge: false }
+}
+export const hex = (p: Cell) => 'H' + (p.i + 1)
+export const persistent = (o: Order) => !!(o.follow || o.patrol)
+const rules = defaults.rules
+export class Run {
+  ships: Pilot[]
+  now = 0
+  paused = false
+  events: (Report | string)[] = []
+  private released = new Map<string, number>()
+  constructor(public layout: Layout) {
+    layout.objectIds = layout.rocks.map((_, i) => layout.objectIds?.[i] ?? 'O' + (i + 1))
+    this.ships = layout.ships.map(pilot)
+    this.schedule()
+  }
+  get reports() {
+    return this.ships.flatMap((u) => (u.report ? [u.report] : []))
+  }
+  entity(id: string) {
+    const i = this.layout.objectIds!.indexOf(id)
+    return i < 0 ? this.ships.find((u) => u.id === id)?.p : cells[this.layout.rocks[i]]
+  }
+  obstacle(p: Cell, u: Pilot) {
+    return this.layout.rocks.includes(p.i) ? 'Asteroid' : this.ships.find((v) => v !== u && v.p === p)?.id
+  }
+  search(u: Pilot, start: Cell, end: Cell, adjacent = false) {
+    const previous = new Map([[start, start]])
+    for (const [p] of previous) {
+      if (adjacent ? neighbors[end.i].includes(p) : p === end) {
+        const path: Cell[] = []
+        for (let a = p; a !== start; a = previous.get(a)!) path.unshift(a)
+        return path
+      }
+      for (const a of neighbors[p.i]) if (!previous.has(a) && !this.obstacle(a, u)) previous.set(a, p)
+    }
+  }
+  // Also used on a disposable order for previews.
+  plan(u: Pilot, o: Order, start = u.p) {
+    let path: Cell[] = []
+    if (o.patrol) {
+      const marks: boolean[] = []
+      let from = start
+      for (const [i, end] of o.patrol.entries()) {
+        const leg = this.search(u, from, end)
+        if (!leg) return this.problem(u, end)
+        path.push(...leg)
+        marks.push(...leg.map((_, j) => j === leg.length - 1))
+        if (i === 0 && o.patrol.length > 1) o.approach = leg.length
+        from = end
+      }
+      if (path.length === (o.approach ?? 0)) return 'Choose distinct patrol endpoints.'
+      o.marks = marks
+      o.past = []
+      o.trail = []
+      o.origin = start
+    } else {
+      const end = o.follow ? this.entity(o.follow) : o.goal
+      if (!end) return 'Target lost.'
+      const leg = this.search(u, start, end, !!o.follow)
+      if (!leg) return o.follow ? 'No reachable neighbor.' : this.problem(u, end)
+      o.tracked = end
+      path = leg
+    }
+    o.path = path
+    o.left = path.length
+  }
+  problem(u: Pilot, end: Cell) {
+    const block = this.obstacle(end, u)
+    return hex(end) + (block ? ' occupied by ' + block + '.' : ' unreachable.')
+  }
+  detour(u: Pilot) {
+    const o = u.queue[0]
+    if (o.patrol && o.path) {
+      for (const [i, p] of o.path.entries()) {
+        const leg = this.search(u, u.p, p)
+        if (leg?.length) return [...leg, ...o.path.slice(i + 1)]
+        if (o.marks![i]) break
+      }
+      return
+    }
+    if (o.patrol || o.follow || o.goal) {
+      const copy = { ...o }
+      if (!this.plan(u, copy)) return copy.path
+      return
+    }
+    const { route, edge } = trace(u, [o])
+    if (!edge && route.length) return this.search(u, u.p, route.at(-1)!)
+  }
+  private resolve(u: Pilot, answer: string) {
+    if (!u.report) return
+    u.report.answered = answer
+    this.released.set(u.report.ref, this.now + match.reportCooldown)
+    u.report = undefined
+  }
+  private block(u: Pilot, reason: string, low = false) {
+    let i = 1
+    while (this.reports.some((r) => r.ref === 'N' + i) || (this.released.get('N' + i) ?? 0) > this.now) i++
+    const order = u.queue[0]
+    u.heading = undefined
+    u.action = undefined
+    const text =
+      reason +
+      ' ' +
+      describe(order) +
+      ' · reserve ' +
+      u.e +
+      (low ? ' · Recharge to ' + match.recoveryReserve + ' then resume.' : '')
+    u.report = {
+      ship: u,
+      order,
+      text,
+      ref: 'N' + i,
+      at: this.now,
+      choices: low ? ['Recharge', 'Remain', 'Cancel'] : ['Wait', 'Stop', 'Navigate'],
+    }
+    this.events.push(u.report)
+  }
+  answer(r: Report, reply: string, path?: Cell[]) {
+    const u = r.ship,
+      o = r.order
+    if (u.report !== r || u.queue[0] !== o) return 'Report expired.'
+    if (reply === 'stop' || reply === 'cancel') return this.issue(u, [], true, reply === 'stop')
+    if (reply === 'navigate') {
+      if (!path?.length) return 'No open route. Wait or stop.'
+      if (o.patrol && o.path) {
+        // Keep the untouched suffix and its waypoint flags by index.
+        let skip = 1
+        while (skip < o.path.length && !o.marks![skip - 1] && !this.search(u, u.p, o.path[skip - 1])?.length)
+          skip++
+        const count = path.length - o.path.length + skip
+        o.marks!.splice(0, skip, ...Array<boolean>(count - 1).fill(false), o.marks![skip - 1])
+        if (o.approach) o.approach += count - skip
+        o.path = path
+        o.left = path.length
+      } else if (!o.patrol && !o.follow && !o.goal) u.queue[0] = { d: 8, left: path.length, path }
+    } else if (reply === 'remain') u.held = true
+    else if (reply === 'recharge') u.recover = true
+    else u.rest = true
+    this.resolve(u, reply)
+    this.schedule()
+    return (
+      u.id +
+      ' · ' +
+      (reply === 'remain'
+        ? 'Stopped. Use ' + u.id + ' resume or stop.'
+        : reply === 'recharge'
+          ? 'Recharging to ' + match.recoveryReserve
+          : reply === 'wait'
+            ? 'Waiting, then retrying.'
+            : 'Navigating.')
+    )
+  }
+  issue(u: Pilot, orders: Order[], urgent: boolean, hold = false) {
+    const active = u.queue[0]
+    const behind = u.queue.some(persistent)
+    if (urgent) {
+      this.resolve(u, orders.length ? 'replaced' : hold ? 'stop' : 'cancel')
+      u.held = hold
+      u.rest = u.recover = false
+      u.wait = undefined
+      const a = u.action
+      if (a?.move && this.now > a.start) u.interrupt = orders
+      else {
+        u.queue.splice(0, 1, ...orders)
+        if (a?.kind !== 'brake') u.action = u.heading === undefined ? undefined : this.brake()
+        u.heading = undefined
+      }
+    } else u.queue.push(...orders)
+    this.schedule()
+    return (
+      u.id +
+      ' · ' +
+      (!orders.length
+        ? hold
+          ? 'Stopped. Resume queue with ' + u.id + ' resume.'
+          : 'Cancelled.'
+        : orders.map(describe).join(' → ') +
+          (urgent && active
+            ? ' · Immediately! Replaces ' + describe(active)
+            : behind
+              ? ' queued behind continuous order · use ! to replace'
+              : u.held
+                ? ' queued on hold'
+                : u.queue.includes(orders[0])
+                  ? ' accepted'
+                  : ' complete'))
+    )
+  }
+  private brake(): Pilot['action'] {
+    return { kind: 'brake', start: this.now, at: this.now + rules.brake }
+  }
+  schedule(edited = false) {
+    for (const u of this.ships) this.prepare(u, edited)
+  }
+  private prepare(u: Pilot, edited = false): void {
+    if (u.report || u.action?.kind === 'brake' || u.interrupt) return
+    const o = u.queue[0]
+    const rest = () => {
+      if (u.action?.kind !== 'rest') u.action = { kind: 'rest', start: this.now, at: this.now + rules.tick }
+    }
+    if (!o || u.held || u.rest || u.recover) return rest()
+    const a = u.action
+    const changed = o.follow && this.entity(o.follow) !== o.tracked
+    const obstructed = (o.goal || o.patrol || o.follow) && a?.to && this.obstacle(a.to, u)
+    if (
+      a?.move &&
+      ((!changed && !obstructed) ||
+        (!edited && this.now > a.start && !this.layout.rocks.includes(a.to?.i ?? -1)))
+    )
+      return
+    if (o.goal || o.follow || o.patrol) {
+      if (!o.path || changed || (!o.patrol && o.path[0] && this.obstacle(o.path[0], u))) {
+        const error = this.plan(u, o)
+        if (error) return this.block(u, error)
+      }
+      if (!o.left) {
+        if (o.follow) {
+          u.heading = undefined
+          return rest()
+        }
+        u.queue.shift()
+        return this.prepare(u)
+      }
+      if (persistent(o) && u.e <= 1) return this.block(u, 'Safety stop.', true)
+      if (o.patrol && this.obstacle(o.path![0], u)) return this.block(u, this.problem(u, o.path![0]))
+    }
+    const d = direction(u, o, 0),
+      cruise = o.left > 1
+    const prep =
+      u.heading === undefined
+        ? rules.accelerate
+        : u.heading === d || (o.d >= 6 && o.d < 8 && u.vertical === o.d)
+          ? 0
+          : rules.turn
+    const start = this.now + prep,
+      at = start + rules.travel + (cruise ? 0 : rules.decelerate)
+    const to = step(u.p, d)
+    u.action = {
+      kind: 'move',
+      start,
+      at,
+      to,
+      move: { members: [u.id], key: u.id, d, cruise, at },
+    }
+  }
+  private arrived(u: Pilot, p: Cell) {
+    const o = u.queue[0]
+    if (o.patrol) {
+      const mark = o.marks!.shift()!
+      if (o.approach) o.approach--
+      else {
+        o.trail!.push(u.p)
+        o.past!.push(o.currentMark ?? true)
+      }
+      o.currentMark = mark
+    }
+    advance(u, p, o.d)
+    o.path?.shift()
+    if (--o.left || o.follow) return
+    if (o.patrol) {
+      o.path = o.trail!.reverse()
+      o.trail = []
+      o.marks = o.past!.reverse()
+      o.past = []
+      o.left = o.path.length
+    } else if (!u.interrupt) u.queue.shift()
+  }
+  advance(delta: number) {
+    if (this.paused) return
+    const end = this.now + Math.floor(delta)
+    while (true) {
+      const next = Math.min(...this.ships.map((u) => u.action?.at ?? Infinity))
+      if (next > end) break
+      this.now = next
+      const due = this.ships.filter((u) => u.action?.at === next)
+      const batch = due.flatMap((u) =>
+        u.action?.move && !this.layout.rocks.includes(u.action.to?.i ?? -1) ? [u.action.move] : [],
+      )
+      const results = arrivals(
+        batch,
+        new Map(this.ships.map((u) => [u.id, u])),
+        { ...defaults, seed: this.layout.seed },
+        next,
+        next,
+      )
+      for (const u of due) {
+        const a = u.action!
+        u.action = undefined
+        if (a.kind === 'rest') {
+          u.e++
+          u.rest = false
+          if (u.e >= match.recoveryReserve) u.recover = false
+          continue
+        }
+        if (!a.move) continue
+        const p = results.find((v) => v.u === u)?.p
+        const o = u.queue[0]
+        if (p) {
+          if (!--u.e) {
+            this.events.push(u.id + ' lost at origin. Energy exhausted.')
+            continue
+          }
+          this.arrived(u, p)
+        } else {
+          u.heading = undefined
+          if (!u.interrupt) {
+            if (o.goal || o.follow) o.path = undefined
+            else this.block(u, a.to ? this.problem(u, a.to) : 'Board edge.')
+          }
+        }
+        if (u.interrupt) {
+          u.queue.splice(0, 1, ...u.interrupt)
+          u.interrupt = undefined
+          if (u.heading !== undefined) u.action = this.brake()
+          u.heading = undefined
+        }
+      }
+      this.ships = this.ships.filter((u) => u.e)
+      this.schedule()
+    }
+    this.now = end
+  }
+}

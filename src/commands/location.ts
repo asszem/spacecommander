@@ -1,0 +1,111 @@
+import { cells } from '../board'
+import { describe, hex, persistent, trace, type Run, type Pilot, type Order } from '../simulation/sandbox'
+import type { Preview } from './sandbox'
+
+export function location(run: Run, raw: string, urgent: boolean): Preview {
+  const tokens = raw
+    .replace(/^!|!$/g, '')
+    .trim()
+    .split(/\s+/)
+    .map((t) => t.toUpperCase().replace(/^SHIP(?=\d)/, 'S'))
+  const ids = tokens.filter((t) => /^S\d+$/.test(t))
+  const u = run.ships.find((v) => v.id === ids[0])
+  const verbs = tokens.filter((t) => /^(M|MOVE|F|FOLLOW|P|PATROL)$/.test(t))
+  const follow = verbs[0]?.startsWith('F'),
+    patrol = verbs[0]?.startsWith('P')
+  const points = tokens.filter((t) => /^H\d+$/.test(t))
+  const rocks = tokens.filter((t) => /^O\d+$/.test(t))
+  const fail = (text: string): Preview => ({ u, text })
+  if (verbs.length > 1 || verbs.length + ids.length + points.length + rocks.length !== tokens.length)
+    return fail('Use one action and valid IDs · S1 m H12 / S1 f O1 / S1 p H12 H34')
+  if (!u) return fail('Choose a live ship · ' + run.ships.map((s) => s.id).join(' '))
+  const order: Order = { d: 8, left: 0 }
+  const goals = points.map((t) => cells[+t.slice(1) - 1])
+  if (goals.some((p, i) => !p || hex(p) !== points[i])) return fail('Choose H1–H' + cells.length)
+  if (follow) {
+    if (points.length) return fail('Use Move for a hex. Follow a ship or asteroid.')
+    const id = ids[1] ?? rocks[0]
+    if (ids.length + rocks.length !== 2 || u.id === id || !run.entity(id))
+      return fail(
+        'Follow another ship or asteroid · ' +
+          [...run.ships.map((v) => v.id), ...run.layout.objectIds!].filter((t) => t !== u.id).join(' '),
+      )
+    order.follow = id
+  } else {
+    if (rocks.length || ids.length !== 1) return fail('Use Follow for a ship or asteroid.')
+    if (!goals.length || (!patrol && goals.length !== 1))
+      return fail(patrol ? 'Patrol · Choose H waypoints' : 'Move · Choose one H destination')
+    const rock = goals.find((p) => run.layout.rocks.includes(p.i))
+    if (rock)
+      return fail(
+        hex(rock) +
+          ' contains an asteroid. Try ' +
+          u.id +
+          ' follow ' +
+          run.layout.objectIds![run.layout.rocks.indexOf(rock.i)],
+      )
+    if (patrol) order.patrol = goals
+    else order.goal = goals[0]
+  }
+  const ahead = trace(u, projected(run, u, urgent)).route
+  const start = ahead.at(-1) ?? u.p
+  const copy = { ...order }
+  const error = run.plan(u, copy, start)
+  if (error?.startsWith('Choose')) return fail(error)
+  const label = follow
+    ? 'Follow ' + (rocks.length ? 'asteroid ' : 'ship ') + order.follow
+    : patrol
+      ? goals.length === 1
+        ? 'Patrol ' + hex(start) + ' ↔ ' + points[0]
+        : (copy.approach ? 'Approach ' + points[0] + ', then ' : '') + describe(order)
+      : describe(order)
+  const text =
+    'Ship ' +
+    u.id +
+    ' · ' +
+    label +
+    (urgent
+      ? ' · Immediately! ' + (u.queue.length ? 'Replaces ' + describe(u.queue[0]) : '')
+      : u.queue.some(persistent)
+        ? ' · Queued behind continuous order · use ! to replace'
+        : '')
+  const cost = ahead.length + copy.left
+  const note =
+    error ??
+    (copy.path?.length ? ' → ' + hex(copy.path.at(-1)!) : '') +
+      ' · ' +
+      cost +
+      ' energy' +
+      (cost >= u.e ? (persistent(order) ? ' · Safety stop' : ' · Fatal step ' + u.e) : '')
+  return {
+    u,
+    text: text + note,
+    recognized: text,
+    note,
+    route: [...ahead, ...(copy.path ?? [])],
+    approach: copy.approach ? ahead.length + copy.approach : 0,
+    danger: u.e,
+    commit: () => run.issue(u, [order], urgent),
+  }
+}
+
+// Resolve queued destinations on copies. The real route is chosen at activation.
+export function projected(run: Run, u: Pilot, urgent: boolean) {
+  const a = u.action
+  const committed: Order[] =
+    a?.move && run.now > a.start && a.to && !run.obstacle(a.to, u)
+      ? [{ d: u.queue[0].d, left: 1, path: [a.to] }]
+      : []
+  if (urgent) return committed
+  const orders: Order[] = []
+  for (const o of u.interrupt ? [...committed, ...u.interrupt, ...u.queue.slice(1)] : u.queue) {
+    if (!o.path && (o.goal || o.patrol || o.follow)) {
+      const copy = { ...o }
+      const start = trace(u, orders).route.at(-1) ?? u.p
+      if (run.plan(u, copy, start)) break
+      orders.push(copy)
+    } else orders.push(o)
+    if (persistent(o)) break
+  }
+  return orders
+}

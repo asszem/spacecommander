@@ -10,7 +10,7 @@
     "build": "npm run typecheck && vite build --base=./",
     "lint": "oxlint src tests scripts",
     "test": "node --import tsx --test --test-isolation=none tests/*.test.ts",
-    "browser": "node --import tsx tests/browser.ts",
+    "browser": "node --import tsx tests/navigation-browser.ts",
     "simulate": "node --import tsx scripts/run.ts",
     "compare": "node --import tsx scripts/run.ts compare"
   },

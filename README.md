@@ -1,11 +1,27 @@
 # Hex Fleet
 
-A deterministic, local space battle with autonomous fleets and live AI policy commands. Use Node 26 and npm (tested with 26.15 and 12.2).
+M1 navigation sandbox, with [006 Phase A](prompts/006-continuous-navigation-and-persistent-orders.md) superseding the timing and order rules in [mechanics 0.1.0](docs/game-mechanics-plan.md). Use Node 26 and npm (tested with 26.15 and 12.2).
 
 ```sh
 npm ci
 npm run dev
 ```
+
+Open the printed URL. Send `S1 E 4` with Enter, then press Space in the empty field to pause or resume. Send `E` to resume from pause. Prefix or suffix an order with `!` to replace the current order. Right-click a free hex to pause and add a ship or asteroid. For a blocked order type the report ID, press Tab and enter `wait`, `stop` or `navigate`. Use `S1 resume` after Stop to continue queued orders.
+
+Type `m` to see cell numbers. Use `S1 m H12` to route automatically, `S1 f S2` or `S1 f O1` to maintain adjacency, and `S1 p H92` to patrol from the activation cell. With several waypoints the purple approach runs once. Patrols reverse the actual route. Navigate authorizes a detour to rejoin it. Stop holds the remaining queue.
+
+At 1×, 1,000 simulation units take 900 ms. Existing playback milliseconds are reused. The old planning timer is ignored. In `configuration/match.json`, `recoveryReserve` is the integer recharge target (minimum 2, default 12) and `reportCooldown` is the positive delay before number reuse (default 2,000 simulation units). Follow and Patrol ask before spending the last point. Recharge resumes at the target, Remain holds the order and Cancel drops it.
+
+Type `S1` or `S1 M`, then plot a route with the arrow keys or keypad (7 northwest, 9 northeast, 1 southwest, 3 southeast). Backspace or the opposite direction retraces one step. Enter queues the displayed legs. A queued route starts at the planned endpoint. Use `! S1 M` to plot from the ship instead. The cursor rejects occupied, off-board and fatal steps. The number row still enters distances.
+
+Tab expands a shortcut or accepts the suggested distance. Green text shows recognized terms and gray text shows missing parameters. Escape clears the draft and route preview. With an empty field, Escape moves focus to Restart scenario.
+
+Restart restores the saved layout. New sandbox keeps timing preferences. Reset local storage removes only the sandbox key. Starting energy and seed come from `configuration/match.json` when creating a layout. Run `npm run build` then `npm run browser` for the navigation checks.
+
+---
+
+**Archived battle documentation** · The following sections describe the previous build and its offline tools.
 
 Use **Exit simulation** to return to setup during a battle. Open the printed URL and press **Enter** to start. Choose a fleet in setup or leave all fleets autonomous. Advanced settings include per-fleet opening doctrines, learning, surplus handling, energy and the safety limit.
 

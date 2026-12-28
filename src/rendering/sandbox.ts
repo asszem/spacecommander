@@ -1,0 +1,149 @@
+import { cells, random, type Cell } from '../board'
+import { base, ctx as c, dot, line, silhouettes } from './arena'
+import { trace, type Run } from '../simulation/sandbox'
+import type { Preview } from '../commands/sandbox'
+import { view } from '../config'
+const hull = new Path2D(silhouettes[0]),
+  cyan = view.colors[0]
+export function draw(run: Run, preview: Preview, hover?: Cell) {
+  base([], [])
+  if (hover) dot(hover.x, hover.y, 0.78, '#78d8ff25')
+  for (const u of run.ships) {
+    const draft = preview.u === u && preview.route
+    const { route, edge } = draft ? { route: draft, edge: false } : trace(u, u.queue.slice(0, 1))
+    let last = u.p,
+      blocked = false
+    for (const [i, p] of route.entries()) {
+      const obstacle = run.obstacle(p, u)
+      const color =
+        obstacle || i + 1 >= u.e
+          ? '#ff846e'
+          : i < (draft ? (preview.approach ?? 0) : (u.queue[0]?.approach ?? 0))
+            ? '#dd96ff'
+            : draft
+              ? '#ffe09b'
+              : cyan
+      c.globalAlpha = blocked ? 0.45 : 1
+      line(last, p, color, 0.055)
+      dot(p.x, p.y, 0.1, color)
+      if (obstacle || i === route.length - 1 || i + 1 === u.e) {
+        dot(p.x, p.y, 0.7, color + '20')
+        c.strokeStyle = color
+        c.lineWidth = 0.06
+        c.stroke()
+      }
+      blocked ||= !!obstacle
+      last = p
+    }
+    if (edge) dot(last.x, last.y, 0.79, '#ff836740')
+    c.globalAlpha = 1
+  }
+  const occupied = (p: Cell) =>
+    run.ships.some((u) => u.p === p || u.action?.to === p) || run.layout.rocks.includes(p.i)
+  if (preview.overlay) {
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    for (const p of cells) {
+      if (occupied(p)) continue
+      const hit = preview.match && ('H' + (p.i + 1)).startsWith(preview.match)
+      c.fillStyle = hit ? '#ffe09b' : '#c3d6e8'
+      c.font = hit ? 'bold .52px system-ui' : '.42px system-ui'
+      c.fillText(String(p.i + 1), p.x, p.y, 1.35)
+    }
+  }
+  for (const i of run.layout.rocks) {
+    const { x, y } = cells[i]
+    c.save()
+    if (preview.overlay) {
+      c.translate(x, y + 0.28)
+      c.scale(0.65, 0.65)
+      c.translate(-x, -y)
+    }
+    c.beginPath()
+    for (let j = 0; j < 10; j++) {
+      const a = (j * Math.PI) / 5,
+        r = 0.48 + random(i, j) * 0.25
+      c.lineTo(x + r * Math.cos(a), y + r * Math.sin(a))
+    }
+    c.closePath()
+    c.fillStyle = '#938579'
+    c.fill()
+    c.strokeStyle = '#edcfaa'
+    c.lineWidth = 0.046
+    c.stroke()
+    dot(x - 0.17, y - 0.16, 0.18, '#605855')
+    dot(x + 0.22, y + 0.2, 0.12, '#706560')
+    c.textAlign = 'center'
+    c.font = 'bold .48px system-ui'
+    c.fillStyle = preview.follow ? '#fff39c' : 'white'
+    c.fillText(run.layout.objectIds![run.layout.rocks.indexOf(i)], x, y + 0.14, 1.1)
+    c.restore()
+  }
+  for (const u of run.ships) {
+    let { x, y } = u.p
+    const m = u.action
+    if (m?.move && m.to && !run.obstacle(m.to, u)) {
+      let f = Math.max(0, (run.now - m.start) / (m.at - m.start))
+      const brake = !m.move.cruise
+      if (u.heading === undefined) f = brake ? f * f * (3 - 2 * f) : f * f
+      else if (brake) f = 1 - (1 - f) ** 2
+      x += (m.to.x - x) * f
+      y += (m.to.y - y) * f
+    }
+    c.save()
+    c.translate(x, y)
+    if (preview.overlay) {
+      c.translate(0, 0.27)
+      c.scale(0.66, 0.66)
+    }
+    dot(0, 0, 0.81, '#08182dea')
+    c.strokeStyle = u.report ? '#ff9672' : preview.u === u || preview.follow ? '#ffe09b' : cyan
+    c.lineWidth = 0.05
+    c.stroke()
+    const next = trace(u, u.queue.slice(0, 1)).route[0]
+    c.save()
+    if (next) c.rotate(Math.atan2(next.y - u.p.y, next.x - u.p.x) + Math.PI / 2)
+    c.scale(0.008, 0.008)
+    c.fillStyle = cyan
+    c.fill(hull)
+    c.restore()
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    c.font = 'bold .46px system-ui'
+    c.fillStyle = 'white'
+    c.fillText(u.id, 0, -0.58, 1.22)
+    c.font = 'bold .4px system-ui'
+    c.fillStyle = u.e <= 5 ? '#ff9672' : cyan
+    c.fillText(String(u.e), 0, 0.56, 1.2)
+    c.restore()
+  }
+
+  if (preview.overlay) {
+    c.font = 'bold .39px system-ui'
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    for (const p of cells)
+      if (occupied(p)) {
+        c.fillStyle = '#08182d'
+        c.fillRect(p.x - 0.55, p.y - 0.77, 1.1, 0.45)
+        c.fillStyle = '#ffe09b'
+        c.fillText(String(p.i + 1), p.x, p.y - 0.55, 1)
+      }
+  }
+  if (preview.cursor) {
+    const { x, y } = preview.cursor
+    c.save()
+    c.translate(x, y)
+    c.strokeStyle = '#ffe09b'
+    c.lineWidth = 0.085
+    for (let i = 0; i < 6; i++) {
+      c.rotate(Math.PI / 3)
+      c.beginPath()
+      c.moveTo(-0.22, -0.82)
+      c.lineTo(0, -0.95)
+      c.lineTo(0.22, -0.82)
+      c.stroke()
+    }
+    c.restore()
+  }
+}

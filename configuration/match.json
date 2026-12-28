@@ -8,5 +8,7 @@
   "seed": "ORION-42",
   "limit": 600,
   "tickMs": 900,
+  "recoveryReserve": 12,
+  "reportCooldown": 2000,
   "$comments": { "limit": "Ticks before a stalemate draw", "tickMs": "Milliseconds at normal speed" }
 }
