@@ -39,3 +39,4 @@ M1 · 006 Phase A
 - Expanded recognized shortcuts in green, removed plotting reminders and accepted numeric or S-prefixed IDs after Ship. Verified build, lint, 55 tests, Chromium and game client.
 - Added one-command ship selections, per-ship route previews and selection-first group additions. Verified build, lint, 57 tests and Chromium checks.
 - Added XO help topics with filtered guide sections, command examples and Tab suggestions. Verified build, lint, 58 tests and Chromium checks.
+- Added G list and GL with XO attribution, group help and Tab completion. Verified build, lint, 59 tests and Chromium checks.

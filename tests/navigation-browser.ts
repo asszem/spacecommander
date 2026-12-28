@@ -371,6 +371,12 @@ try {
     await input.press('Tab')
     assert.equal(await input.inputValue(), 'G1 ' + value + ' ')
   }
+  await input.fill('g')
+  assert.ok((await options.allTextContents()).includes('List'))
+  await tab('g li', 'G list ')
+  await input.press('Enter')
+  assert.equal(await page.locator('#chat article:last-child b').innerText(), 'First Officer (XO)')
+  assert.match(await page.innerText('#chat article:last-child'), /G1 'Blue Fleet' · S1, S2/)
   await send('g1 d')
   assert.deepEqual((await state()).groups, {})
   await input.fill('s1,s2')

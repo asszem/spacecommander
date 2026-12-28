@@ -88,12 +88,12 @@ export function showHint(
   }
   if (!input.trim()) return
   if (preview.sender) {
-    part('recognized', preview.helpTopic !== undefined ? preview.recognized : commandLabel(input))
+    part('recognized', preview.recognized ?? commandLabel(input))
     part('note', preview.text)
     return
   }
   if (preview.recognized) part('recognized', longForm(preview.recognized))
-  else if (preview.commit) part('recognized', preview.helpTopic !== undefined ? preview.recognized : commandLabel(input))
+  else if (preview.commit) part('recognized', preview.recognized ?? commandLabel(input))
   part(
     'missing',
     preview.canTarget

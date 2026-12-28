@@ -9,6 +9,7 @@ const directionBeforeDistance =
 export const namePrefix = /^\s*(g\d+)[\s-]*(?:name|n)(?:[\s-]+|$)/i
 export function separateTokens(input: string) {
   input = input.replace(/^\s*group\s*(?=\d)/i, 'G').replace(/^\s*ship(?:\s+s?|s)(?=\d)/i, 'S')
+  input = input.replace(/^\s*(?:group|g)[\s-]*(?=l)/i, 'G ')
   const help = /^\s*xo[\s-]*(?:help|h(?!e))[\s-]*([a-z]*)\s*$/i.exec(input)
   if (help) return 'XO help ' + help[1]
   const name =

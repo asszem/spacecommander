@@ -38,7 +38,8 @@ export function parameters(run: Run, input: string, preview: Preview) {
     if (matches.length) return hint('', ...matches)
   }
   if (/^(G|GROUP)$/.test(id)) {
-    if (!verb) return hint(id, 'Group number', ...groups)
+    if (!verb) return hint(id, 'Group number', 'List', ...groups)
+    if (!values.length && /^L(I|IS)?$/.test(verb)) return hint(id, 'List')
     return
   }
   if (id === 'XO') {

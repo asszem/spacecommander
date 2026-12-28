@@ -113,3 +113,17 @@ test('temporary orders validate all recipients and preserve explicit targets', (
     name: 'Wing',
   })
 })
+
+test('XO lists named and overlapping groups as of the list command', () => {
+  const run = fleet()
+  assert.equal(parse(run, 'g list').commit!(), 'No groups.')
+  parse(run, 'g1as1s2, g1n Blue Team, g2as2s3').commit!()
+  for (const command of ['g list', 'gl', 'g-list', 'Group list']) {
+    const list = parse(run, command)
+    assert.equal(list.sender, 'First Officer (XO)')
+    assert.equal(list.commit!(), "G1 'Blue Team' · S1, S2\nG2 · S2, S3")
+  }
+  const batch = parse(run, 'g1d, g list, g2d')
+  assert.equal(batch.commit!().split('\n')[1], 'G2 · S2, S3')
+  assert.equal(parse(run, 'gl').commit!(), 'No groups.')
+})

@@ -1,8 +1,13 @@
+import { firstOfficer } from './status'
 import { namePrefix } from './spacing'
 import type { Run } from '../simulation/sandbox'
 import type { Preview } from './sandbox'
 
 export const groupAdd = /^\s*g\d+\s*(?:add|a)(?=\s|s\d|$)/i
+
+function liveMembers(run: Run, members: string[]) {
+  return members.filter((id) => run.ships.some((ship) => ship.id === id))
+}
 
 function commander(id: string, name?: string) {
   return name ? `${id} '${name}' commander` : `${id} commander`
@@ -14,6 +19,18 @@ export function groupCommand(
   input: string,
   shipCommand: (value: string) => Preview,
 ): Preview {
+  if (/^g (l|list)$/i.test(input)) {
+    const lines = Array.from(groups, ([id, { name, members }]) => {
+      const label = name ? `${id} '${name}'` : id
+      return label + ' · ' + (liveMembers(run, members).join(', ') || 'No live ships.')
+    })
+    return {
+      sender: firstOfficer,
+      recognized: 'Group list',
+      text: firstOfficer + ' · All groups',
+      commit: () => lines.join('\n') || 'No groups.',
+    }
+  }
   const address = /^(g\d+)\s*(.*)$/i.exec(input)
   if (!address) return { text: 'G1 add S1 S2 · G1 add all · G1 d' }
   const id = address[1].toUpperCase()
@@ -68,7 +85,7 @@ export function groupCommand(
       if (!name || [...name].length > 20) return { text: 'Enter a group name of 1–20 characters.' }
       return update(group.members, name)
     }
-    const members = group.members.filter((id) => run.ships.some((u) => u.id === id))
+    const members = liveMembers(run, group.members)
     if (!body) {
       const text = members.join(', ') || 'No live ships.'
       return { sender, text: sender + ' · ' + text, commit: () => text }

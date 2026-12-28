@@ -26,6 +26,7 @@ const guide = [
       'G1 · List members. Use G1 in place of S1 for orders.',
       'G1 [m]ove NE 3 · Order every member together.',
       'G1 [d]isband · Remove the group.',
+      'G [l]ist · Ask the XO for all groups and their ships.',
     ],
   ],
   [
