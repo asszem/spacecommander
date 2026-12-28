@@ -1,3 +1,4 @@
+import { actions as decisions, overlay } from '../rendering/actions'
 import {
   ai,
   controls,
@@ -12,27 +13,17 @@ import {
 } from '../config'
 import { actions, registry, type Context } from '../commands/registry'
 import { groups } from '../board'
-import { color } from '../rendering/arena'
+import { silhouettes, color } from '../rendering/arena'
 import { describe } from '../rendering/timeline'
 import type { Choice } from '../simulation/state'
 import type { Event } from '../combat/resolve'
+import { stage } from './bridge'
 import { el } from './input'
 const keys = controls.keys
-export const field = (id: string) => el(id) as HTMLInputElement
-export function html(id: string, value: string) {
-  const e = el(id)
-  if (e.dataset.content === value) return
-  const active = document.activeElement as HTMLElement
-  const focus = e.contains(active) ? active.dataset.cmd : undefined
-  e.innerHTML = value
-  e.dataset.content = value
-  if (focus)
-    Array.from(e.querySelectorAll('button'))
-      .find((b) => b.dataset.cmd === focus)
-      ?.focus({ preventScroll: true })
-}
+export { field } from './dom'
+import { field, html } from './dom'
 const button = (command: string, label: string, k = '', hint = '', on = false) =>
-  `<button data-cmd="${command}" title="${hint || command}" class="${on ? 'on' : ''}">${label} ${k ? '<kbd>' + k.toUpperCase() + '</kbd>' : ''}</button>`
+  `<button data-cmd="${command}" data-hint="${hint || command}" class="${on ? 'on' : ''}">${label} ${k ? '<kbd>' + k.toUpperCase() + '</kbd>' : ''}</button>`
 const name = (id: string) => view.names[ids.indexOf(id)]
 const badge = (f: string) => `<span class="badge" style="--fleet:${color(f)}"><i>${f}</i>${name(f)}</span>`
 export function setupFields() {
@@ -118,8 +109,8 @@ export function inspect(c: Context, events: Event[], history: string[]) {
       ? participants
           .map((a) => {
             const costs = p
-              .frame!.events.filter((e) => e.kind === 'spend' && e.id === a.id)
-              .reduce((n, e) => n + e.amount, 0)
+              .frame!.events.filter((e) => ['spend', 'charge', 'release'].includes(e.kind) && e.id === a.id)
+              .reduce((n, e) => n - e.delta, 0)
             return costs ? a.id + ' → ' + (a.e - costs) : ''
           })
           .filter(Boolean)
@@ -130,7 +121,7 @@ export function inspect(c: Context, events: Event[], history: string[]) {
   const own = events.filter((e) => e.id === u?.id)
   const last =
     own.find((e) => ['launch', 'move', 'rest', 'reject'].includes(e.kind)) ??
-    own.find((e) => e.kind === 'spend')
+    own.find((e) => e.kind === 'release')
   const d = team?.doctrine
   html(
     'roster',
@@ -138,7 +129,7 @@ export function inspect(c: Context, events: Event[], history: string[]) {
       Object.keys(state.fleets)
         .map((id, i) => {
           const g = ships.filter((u) => u.id[0] === id)
-          return `<button class="fleet ${id === f ? 'on' : ''}" data-cmd="select ${id}" ${g.length ? '' : 'disabled'}>${badge(id)}<span>${owner === id ? 'YOU · ' : ''}${g.length} ships</span><span>ϟ ${sum(g)}</span><kbd>${i + 1}</kbd></button>`
+          return `<button class="fleet ${id === f ? 'on' : ''}" data-cmd="select ${id}" ${g.length ? '' : 'disabled'}>${badge(id)}<span>${owner === id ? 'YOU · ' : ''}${g.length} ship${g.length === 1 ? '' : 's'}</span><span>${sum(g)} energy</span><kbd>${i + 1}</kbd></button>`
         })
         .join(''),
   )
@@ -156,32 +147,34 @@ export function inspect(c: Context, events: Event[], history: string[]) {
               ? 'No safer escape lane'
               : 'No eligible top proposal'
       : ''
-  const emitter = events.find((e) => e.shot && e.key === last?.key)?.id
-  const action =
-    last?.kind === 'spend'
-      ? emitter
-        ? 'Contributed ' + last.amount + ' to ' + emitter
-        : 'Moving · −1'
-      : last
-        ? describe(last)
-        : 'Awaiting action'
+  const intent = own.find((e) => e.kind === 'action')?.note
+  const action = last
+    ? describe(last)
+    : (own.findLast((e) => e.kind === 'ready' || e.kind === 'hold')?.note ?? intent ?? 'Awaiting orders')
   const adjustment = u && p.state.adjustments[u.id]
-  const rows = members
-    .map((a) =>
-      button('select ' + a.id, a.id + ' · ' + a.e, '', 'Inspect or Shift-click', selected.includes(a.id)),
-    )
-    .join('')
+  const frame = p.frame ?? p.completed
+  const rows =
+    '<div class="ships">' +
+    members
+      .map((a) => {
+        const items = decisions(frame, a.id)
+        const label = stage(a, events, !!p.frame) || items.map((x) => x.label).join(' ') || 'Awaiting orders'
+        const pending = p.log.some((o) => !p.replay && o.tick === p.next && o.targets.includes(a.id))
+        return `<button data-ship="${a.id}" data-cmd="select ${a.id}" class="${selected.includes(a.id) ? 'on' : ''}" aria-label="${name(f)} ${a.id}, ${a.e} available energy, ${a.charge} weapon charge, ${label}"><b style="color:${color(f)}"><svg width="16" height="16" viewBox="-55 -55 110 110" fill="currentColor"><path d="${silhouettes[ids.indexOf(f)]}"/></svg> ${a.id}</b> <span title="Available energy">ϟ ${a.e}</span><span class="stored" title="Weapon charge">◈ ${a.charge}</span><small>${pending ? 'Pending · ' : ''}${label}</small></button>`
+      })
+      .join('') +
+    '</div>'
   html(
     'inspection',
     !team
       ? '<p>Select a fleet with 1–6 to inspect.</p>'
-      : `<div class="eyebrow">${f} / ${team.policy.strategy ? 'Human' : 'AI'} doctrine</div>
+      : `<div class="eyebrow">${owner === f ? 'Commanding' : 'Inspecting'} ${f} · ${selected.length} selected · T${frame?.state.tick ?? 0} / ${team.policy.strategy ? 'Human' : 'AI'} doctrine</div>
  <strong>${catalog[d][0]}</strong> <small> · ${team.reason} ${team.enemy ? ' · ' + team.enemy : ''}</small>
  <p>${catalog[d][1]}${team.policy.focus ? ' Focus ' + team.policy.focus : ''}</p>${rows}
  ${
    u
      ? `<p><b>${u.id} · ${Object.keys(u.policy).length ? 'Human' : 'AI'}</b> ${pref ? catalog[pref][0] : ''} ${current ? reason(current) : 'Ready'}</p>
- <p> ${action} · ${u.groupReason ?? ''}</p>
+ <p>${u.status ?? ''} ${u.nav ? u.nav.mode + ' ' + u.nav.target + ' ' + (u.nav.left ? u.nav.left + ' steps left' : '') : ''}</p><p> ${action} · ${u.groupReason ?? ''}</p>
  <p>Link ϟ ${sum(group)} · ${group.map((a) => a.id).join(' ')} </p><p>${unavailable}</p><p>${projection ? 'After costs · ' + projection : ''}</p>
  ${['aggression', 'cohesion']
    .map((k) => {
@@ -194,6 +187,8 @@ export function inspect(c: Context, events: Event[], history: string[]) {
          .join('')
  }`,
   )
+  for (const b of document.querySelectorAll<HTMLElement>('[data-ship]'))
+    b.classList.toggle('hover', overlay.hover === b.dataset.ship)
   el('analysis').hidden = !u
   html(
     'scores',
@@ -204,7 +199,17 @@ export function inspect(c: Context, events: Event[], history: string[]) {
   )
   html(
     'events',
-    '<span class="eyebrow">Activity</span>' + history.map((t) => '<div>' + t + '</div>').join(''),
+    '<span class="eyebrow">Activity</span>' +
+      history
+        .map(
+          (t) =>
+            '<div>' +
+            t.replace(/data-cmd="select ([A-F]\d+)"/g, (attr, id) =>
+              ships.some((a) => a.id === id) ? attr : 'disabled',
+            ) +
+            '</div>',
+        )
+        .join(''),
   )
   el('scope').textContent = p.replay ? 'Replay · locked' : owner ? 'Command ' + owner : 'Spectator'
   const quick = edit
@@ -229,7 +234,7 @@ export function results(c: Context) {
   const { result, tick, setup: s, ships, changes } = c.p.state
   html(
     'results',
-    `<div class="eyebrow accent">Battle report · ${tick} ticks</div><h1>${result.length === 1 ? name(result) + ' wins' : result + ' · Draw'}</h1>
+    `<div class="eyebrow accent">Hex Fleet · Battle report · ${tick} ticks</div><h1>${result.length === 1 ? name(result) + ' wins' : result + ' · Draw'}</h1>
  <p>${s.seed} · v${s.version} · ${s.surplus} · ${s.adaptive ? 'Adaptive' : 'Fixed'} · ϟ ${s.energy} · limit ${s.limit}</p>
  ${ids
    .slice(0, s.players)
@@ -250,10 +255,20 @@ export function results(c: Context) {
   )
 }
 export function manual() {
-  document.querySelector('article')!.innerHTML = `<h2>Field manual</h2><h3>Command deck</h3>
- 1–6 inspect · Shift-click multi-select · Shift+digit stores · Enter opens console · Tab completes · Esc dismisses · ↑ ↓ navigate or recall history · + accelerates.
+  document.querySelector('article')!.innerHTML = `<h2>Hex Fleet · Field manual</h2><h3>Command deck</h3>
+ Shift+Space or period steps one tick. Space runs or pauses. N advances an available practice action or steps one tick. Drag to select, right-drag to paint, Shift+right click removes. Watch and Command remember separate rates. Cyan arrows move, amber rings recharge, orange fires, green heals and violet supplies. Directions toggles formation links. Decision Analysis lists scored alternatives. 1–6 inspect · Shift-click multi-select · Shift+digit stores · Enter opens console · Tab completes · Esc dismisses · ↑ ↓ navigate or recall history · + accelerates.
  <p>${Object.entries(keys)
-   .map(([k, v]) => '<kbd>' + (v === ' ' ? 'Space' : v.toUpperCase()) + '</kbd> ' + k)
+   .map(
+     ([k, v]) =>
+       '<kbd>' +
+       (v === ' ' ? 'Space' : v.toUpperCase()) +
+       '</kbd> ' +
+       (k === 'shiftPause'
+         ? 'pause or resume · Shift+Space to step'
+         : k === 'nextAction'
+           ? 'next action'
+           : k),
+   )
    .join(' · ')}</p>
  ${[doctrines, Object.keys(ai.tactics)]
    .map(
@@ -277,8 +292,11 @@ export function manual() {
          .join(''),
    )
    .join('')}
- <h3>Energy and resolution</h3><p>Energy is life. Zero destroys immediately. Orders apply before decisions. Linked allies may pool across a chain. All costs commit together. Movement costs 1. Shots cost their power and still launch on death. Seeded impacts precede refunds, movement and +1 for surviving idle ships.</p>
- <p>Green rings transfer energy to the first ally only. A lost ally wastes the transfer. Hostile beams keep damaging even after their first target disappears. Red dashed lanes warn of potential collateral in Pierce. Refund stops at the original target and returns all unused power, even after an earlier kill. Two equal donors splitting 3 receive 2 and 1 by ID. Dead shares dissipate. Empty shots are lost.</p>
+ <h3>Command Phase</h3><p>Plan while paused. Select your ship and open Navigation &amp; weapons. A new course replaces the previous one. Move NE 3 requests three successful steps. Force move W 2 risks death at 1 energy. Try approach B2, follow A, align B, avoid B, avoid LOS any or cancel movement. Click an officer report to inspect the enemy, then type concentrate fire on that one.</p>
+ <h3>Execution Phase</h3><p>Orders lock for the tick. New instructions wait for the next Command Phase. Pause and use Next batch to inspect a whole timestamp. A burn costs 1 per successful step. Tied claims use weighted draws with bounded wait and crew bonuses. Movement precedes launch, damage, healing and refunds. Braking precedes firing. Recharge energy gives survivors +1 at tick end.</p>
+ <p>ϟ Available energy keeps you alive. ◈ Weapon charge cannot protect you. Charge weapons to 120 transfers points into storage. Cancel charging preserves completed points. Fire NE 4 tops up before firing. Discharge NE releases all storage. A linked volley waits for every donor. Each participant contributes its entire store once.</p>
+ <p>Hold Fire waits on shortage. Safe Fire leaves 1. Adaptive Fire holds on an empty lane, permits an exact lethal trade or reduces power. Last Stand permits a fatal final point. Select a fleet to set defaults, or ships to override. Inherit clears the override.</p>
+ <p>Each beam spends one point every ${defaults.rules.interval} subticks, tracking the lane. Healing only reaches the original ally. Pierce can hit allies behind a kill. Refund divides unused power after a kill by contribution. Equal donors splitting 3 get 2 and 1 by ID. Dead shares and misses dissipate. Launched beams survive their emitter.</p>
  <p>Preferences bias scores. Aggression 0–100 shifts caution to attack. Cohesion 0–100 shifts dispersal to linking. Risk is estimated incoming power. Fleet auto clears commander orders only. Ship auto clears selected preferences. Reset fleet clears both. Experience lasts one battle.</p>
  <h3>Console</h3>${registry.map((s) => '<div><code>' + s.example + '</code> · ' + s.label + '</div>').join('')}`
 }

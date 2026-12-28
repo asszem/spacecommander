@@ -1,3 +1,5 @@
+> Historical 001 measurements. See [current pacing](pacing.md) for updated defaults.
+
 # Playtest and AI notes
 
 Run `npm run simulate -- matrix 100` on v1 defaults for seeds 0–99. Duration and first damage are in ticks, using nearest-rank percentiles. Spawn columns refer to the winner's starting corner. Pooled counts include allied funding of a relay.

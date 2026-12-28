@@ -29,3 +29,17 @@ test('reports invalid config paths and binding conflicts', () => {
   )
   assert.throws(() => validate({ ...defaults, surplus: 'bounce' as 'refund' }), /combat.json.*surplus/)
 })
+test('execution configuration rejects unknown policies, impossible timings and old replays', () => {
+  assert.throws(() => validate({ ...defaults, fire: 'reckless' as 'safe' }))
+  assert.throws(() => validate({ ...defaults, doctrineFire: { focus: 'other' as 'last' } }))
+  for (const rules of [
+    { launch: 0 },
+    { floor: 10 },
+    { travel: 900 },
+    { xpScale: 0 },
+    { waitCap: 0 },
+    { alert: -1 },
+  ]) {
+    assert.throws(() => validate({ ...defaults, rules: { ...defaults.rules, ...rules } }))
+  }
+})

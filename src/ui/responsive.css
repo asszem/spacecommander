@@ -132,3 +132,106 @@
     padding: 18px;
   }
 }
+@media (max-width: 930px) {
+  #transport {
+    flex-wrap: wrap;
+  }
+  #transport button {
+    flex: none;
+  }
+  #transport input {
+    width: 64px;
+  }
+  header .brand {
+    font-size: 13px;
+  }
+}
+#inspection .ships button {
+  grid-template-columns: 53px 53px 53px 1fr;
+  gap: 4px;
+}
+.stored,
+#phase {
+  color: #81e7ff;
+}
+#reports button {
+  white-space: normal;
+  text-align: left;
+  color: #ffcb86;
+}
+#reports:not(:empty) {
+  border-left: 2px solid #ffb155;
+  padding-left: 6px;
+  margin-top: 8px;
+}
+#policies {
+  margin: 10px 0;
+  font-size: 13px;
+}
+#policies button,
+.bridge button,
+#batch {
+  padding: 5px 7px;
+  margin: 2px;
+  font-size: 12px;
+}
+.bridge {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+  margin: 8px 0;
+}
+.bridge label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.bridge select,
+.bridge input {
+  width: auto;
+  max-width: 100px;
+  padding: 4px;
+}
+.bridge input {
+  width: 70px;
+}
+#batches {
+  max-height: 215px;
+  overflow: auto;
+  font: 12px/1.6 monospace;
+  color: #ccd9ed;
+}
+#batches b {
+  color: #72ebff;
+}
+#cost,
+.queued {
+  color: #ffcb86;
+}
+@media (max-width: 550px) {
+  .playing .bar .eyebrow {
+    display: none;
+  }
+  .playing .bar {
+    padding-inline: 6px;
+    gap: 6px;
+  }
+  .playing .bar button {
+    flex-shrink: 0;
+  }
+  .playing aside {
+    top: 150px;
+    bottom: 115px;
+  }
+  #inspection .ships button {
+    grid-template-columns: 48px 45px 45px 1fr;
+  }
+}
+#lesson select {
+  width: auto;
+  max-width: 100%;
+}
+#place {
+  flex-wrap: wrap;
+}

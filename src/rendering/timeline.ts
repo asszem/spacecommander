@@ -1,28 +1,23 @@
-import { view } from '../config'
 import type { Frame } from '../simulation/tick'
 import type { Cell } from '../board'
 import type { Event } from '../combat/resolve'
 export function timing(frame: Frame) {
-  const hits = frame.events.filter((e) => e.kind === 'damage' || e.kind === 'heal' || e.kind === 'lost')
-  return frame.events.map((e) =>
-    e.kind === 'launch'
-      ? 0.09
-      : e.kind === 'spend'
-        ? 0.14
-        : e.kind === 'refund'
-          ? view.moveStart
-          : e.kind === 'rest' || e.kind === 'move'
-            ? 1
-            : e.kind === 'reject' || e.kind === 'idle'
-              ? 0
-              : 0.29 + (0.14 * hits.indexOf(e)) / Math.max(1, hits.length),
-  )
+  const n = frame.state.setup.rules.tick
+  return frame.events.map((e) => (e.at % n) / n)
 }
 export function shown(frame: Frame, t: number, times: number[]) {
   if (t >= 1) return frame.state.ships
   const units = frame.decisions.map((u) => ({ ...u }))
   frame.events.forEach((e, i) => {
-    if (times[i] <= t) units.find((u) => u.id === e.id)!.e = e.after
+    if (times[i] > t) return
+    const u = units.find((a) => a.id === e.id)
+    if (!u) return
+    u.e = e.after
+    u.charge = e.charge
+    if (e.kind === 'move') {
+      u.p = e.p
+      u.nav = frame.state.ships.find((a) => a.id === u.id)?.nav
+    }
   })
   return units.filter((u) => u.e)
 }
@@ -34,6 +29,7 @@ export function describe(e: Event) {
   const s = e.shot
   if (s)
     return (
+      (e.note ? e.note + ' · ' : '') +
       s.source +
       ' → ' +
       (s.first ?? 'void') +
@@ -45,13 +41,16 @@ export function describe(e: Event) {
         .map(([id, n]) => id + ' ×' + n)
         .join(' + ')
     )
+  if (e.kind === 'release') return e.id + ' supplied ' + e.amount + ' to ' + e.source
+  if (e.note) return e.id + ' · ' + e.note + (e.kind === 'destroy' ? ' · lost ' + e.amount + ' stored' : '')
   return (
+    (e.source && e.source !== e.id ? e.source + ' → ' : '') +
     e.id +
     ' · ' +
     (e.kind === 'lost'
       ? e.amount + ' dissipated'
       : e.kind === 'reject'
-        ? 'blocked → rest'
+        ? 'blocked · no cost'
         : e.kind + ' ' + e.amount + (e.after === 0 ? ' · destroyed' : ''))
   )
 }

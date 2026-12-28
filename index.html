@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" href="data:," />
-    <title>Fleet tactics</title>
+    <title>Hex Fleet</title>
   </head>
   <body>
     <header>
@@ -19,20 +19,25 @@
         <span id="tick"></span>
         <button id="pause" data-cmd="pause">Pause</button><button id="step" data-cmd="step">Step</button>
         <input id="speed" type="range" min=".25" max="4" step=".25" value="1" aria-label="Simulation speed" />
-        <button id="rate" title="Reset speed" data-cmd="speed 1">1×</button>
+        <button id="rate" data-hint="Reset speed" data-cmd="speed 1">1×</button>
       </div>
       <div class="spacer"></div>
       <button id="sound">Sound on</button
       ><input id="volume" type="range" min="0" max="1" step=".05" aria-label="Effects volume" />
-      <button id="full" title="Fullscreen" aria-label="Fullscreen">⛶</button>
+      <button id="full" data-hint="Fullscreen" aria-label="Fullscreen">⛶</button>
+      <button id="explore" aria-pressed="false">? Help mode</button>
       <button id="help">Field manual <kbd>?</kbd></button>
     </header>
+    <section id="lesson" hidden></section>
+    <div id="tip" role="tooltip" hidden></div>
     <main>
       <section id="map">
         <div class="bar">
           <span class="eyebrow"><b>⌖</b> Tactical map</span><span id="mapInfo"></span>
           <div class="spacer"></div>
-          <button id="guide" aria-pressed="false">Directions</button><button id="drawer">Intel</button>
+          <button id="exit" hidden>Exit simulation</button>
+          <button id="guide" aria-pressed="false">Directions &amp; links</button
+          ><button id="drawer">Intel</button>
         </div>
         <div class="space">
           <canvas aria-label="Hex arena. Select a fleet and use brackets to inspect ships."></canvas>
@@ -43,7 +48,7 @@
       <aside id="panel">
         <form id="setup">
           <div class="eyebrow accent">01 &nbsp; / &nbsp; Preflight</div>
-          <h1>Battle setup</h1>
+          <h1>Hex Fleet setup</h1>
           <p>Watch the fleets clash or take command.</p>
           <div class="pair">
             <label>Fleets<input id="players" type="number" min="2" max="6" required /></label
@@ -55,14 +60,14 @@
               id="seed"
               required
               pattern="[a-zA-Z0-9_\-]{1,32}"
-              title="1–32 letters, numbers, underscores or hyphens"
-            /><button id="shuffle" type="button" title="Random seed" aria-label="Random seed">↻</button>
+              data-hint="1–32 letters, numbers, underscores or hyphens"
+            /><button id="shuffle" type="button" data-hint="Random seed" aria-label="Random seed">↻</button>
           </div>
           <label>Command<select id="commander"></select></label>
           <details id="advanced">
             <summary>Advanced settings</summary>
             <div class="pair">
-              <label>Initial energy<input id="energy" type="number" min="1" max="100" required /></label
+              <label>Initial energy<input id="energy" type="number" min="1" max="500" required /></label
               ><label>Tick limit<input id="limit" type="number" min="1" max="5000" required /></label>
             </div>
             <label
@@ -80,10 +85,42 @@
             <div id="presets"></div>
           </details>
           <div id="error" role="alert"></div>
+          <button type="button" id="practice">Practice · learn the controls</button>
           <button id="start" class="primary" autofocus>Start battle <span>→</span></button>
         </form>
         <section id="intel" hidden>
+          <div class="row">
+            <strong class="eyebrow" id="phase"></strong
+            ><button id="batch" data-cmd="batch">Next batch</button>
+          </div>
+          <div id="reports"></div>
           <div id="roster"></div>
+          <div id="policies"></div>
+          <details id="orders" hidden>
+            <summary>Navigation &amp; weapons</summary>
+            <div class="bridge">
+              <label
+                >Direction
+                <select id="bearing" aria-label="Direction"></select
+              ></label>
+              <label>Steps <input id="steps" type="number" min="1" max="9999" value="1" /></label>
+              <button data-order="move">Move</button><button data-order="force move">Force move</button>
+              <select id="objective" aria-label="Objective"></select>
+              <select id="target" aria-label="Target"></select>
+              <button data-order="course">Set course</button>
+              <button data-cmd="cancel movement">Cancel movement</button>
+              <label>Power <input id="power" type="number" min="1" max="9999" value="4" /></label>
+              <button data-order="charge">Charge</button><button data-order="fire">Fire</button
+              ><button data-order="discharge">Discharge</button>
+              <button data-cmd="cancel charging">Cancel charging</button
+              ><button data-cmd="recharge energy">Recharge Energy</button>
+              <small id="cost"></small>
+            </div>
+          </details>
+          <details id="trace">
+            <summary>Event timeline</summary>
+            <div id="batches"></div>
+          </details>
           <div id="inspection"></div>
           <details id="analysis">
             <summary>Decision analysis</summary>

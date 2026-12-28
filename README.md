@@ -1,4 +1,4 @@
-# Hex fleet tactics
+# Hex Fleet
 
 A deterministic, local space battle with autonomous fleets and live AI policy commands. Use Node 26 and npm (tested with 26.15 and 12.2).
 
@@ -7,30 +7,26 @@ npm ci
 npm run dev
 ```
 
-Open the printed URL and press **Enter** to start. Choose a fleet in setup or leave all fleets autonomous. Advanced settings include per-fleet opening doctrines, learning, surplus handling, energy and the safety limit.
+Use **Exit simulation** to return to setup during a battle. Open the printed URL and press **Enter** to start. Choose a fleet in setup or leave all fleets autonomous. Advanced settings include per-fleet opening doctrines, learning, surplus handling, energy and the safety limit.
 
 ## Operate the battle
 
-- **1–6** inspects a fleet. **C** assumes command and **F** selects that whole fleet. Click a ship or roster button, Shift-click to toggle, use **[ ]** to cycle and **G** to select a linked group. Shift+digit stores a selection and Q then digit recalls it.
+- **1–6** inspects a fleet. **C** assumes command and **F** selects that whole fleet. Click a ship or roster button, Shift-click to toggle, use **J K** to cycle and **G** to select a linked group. Shift+digit stores a selection and Q then digit recalls it.
 - **A P S D** choose Focus Fire, Phalanx, Skirmish or Preserve for a fleet. With ships selected these choose Line Hunter, Battery, Finisher or Withdraw. **L H** choose Lifeline or Recharge. **R** clears the selected overrides.
-- **Space** pauses or resumes. **.** finishes the current tick or advances one paused tick. **− +** adjust speed. The speed readout resets to 1×.
+- **Space** pauses or resumes. **Shift+Space** or **.** pauses and finishes the current tick or advances one paused tick. **− +** adjust speed. The speed readout resets to 1×.
 - **/** or Enter opens the console. Tab completes, arrows navigate suggestions or history, Enter submits, Esc dismisses suggestions and then exits typing. **?** opens the rules and command list. Leave focused controls with Tab or Esc if they consume gameplay keys.
 
-### Reproduce a changed outcome
+Select your ship and open **Navigation & weapons** or type `A1, move three hexes northeast`, `charge 120`, `fire NE 4`, `discharge NE` or `recharge energy`. Use `cancel movement` or `cancel charging` at the next Command Phase. Select a fleet to set a fire policy, or select ships to override it. Click a charge warning to inspect its lanes and use `concentrate fire on that one`. During the locked Execution Phase, pause and use **Next batch** with **Event timeline** to inspect one timestamp.
 
-Use the default seed `ORION-42`. Press Space immediately after starting, before the first decision. Open the console and enter each line separately.
+### Watch, command and practice
 
-```text
-control A
-fleet A strategy phalanx
-select group A2
-selected cohesion 85
-ship A2 strategy lifeline
-step
-resume
-```
+Watch starts at 1.25×. Taking command switches to 0.5×. The slider, speed command and shortcuts adjust the active profile for this session. Spectate restores Watch. Help mode freezes playback while you explore. Escape leaves it. Field Manual opens the reference.
 
-The first step applies all three policies at T1. Inspect A2 to see its scoring and why a transfer can be unavailable. With default rules C wins at T21. **Replay seed** starts fresh and D wins at T23. **Exact replay** reconstructs the commanded run read-only. **New battle** changes the seed. All experience and logs are in memory.
+Drag a rectangle to select allies or paint over hulls with the right button. Shift adds to a box and Shift+right-click removes one ship. Cyan shows movement, amber recharge, orange damage, green healing and violet support. Directions toggles formation links.
+
+Press **N** for the next available tutorial action or to advance one tick. Choose Practice and step through Read your ship. In Change its mind select A1 with K and press A then period. Retry, press K then H and period. Compare the decisions and energy totals from the same TRAIN position. Preferences bias real decisions. Complete five lessons to unlock a sandbox with editable starting positions. Lesson progress is saved locally when available.
+
+See [pacing measurements](docs/pacing.md). Replay seed discards orders, Exact replay repeats them read-only and New battle changes the seed.
 
 ## Development
 
@@ -51,6 +47,7 @@ Build emits a static `dist/` with relative asset paths. Serve over HTTP from any
 npm run simulate -- ORION-42
 npm run simulate -- ORION-42 demo
 npm run simulate -- ORION-42 adaptive
+npm run pace
 npm run simulate -- matrix 100
 npm run compare -- 25
 ```
@@ -63,8 +60,8 @@ Edit JSON in `configuration/` and rebuild. Startup and tests use `src/config.ts`
 
 | File | Settings |
 | --- | --- |
-| match.json | Board dimensions (150–200 cells), players 2–6, ships 1–10, energy 1–100, seed of 1–32 letters/digits/underscores/hyphens, 1–5000 ticks, tick length in ms |
-| combat.json | pierce or refund |
-| ai.json | Doctrine and tactic descriptions, preferred range, dwell, inactivity threshold, policy bonus, variation and adaptation |
+| match.json | Board dimensions (150–200 cells), players 2–6, ships 1–10, energy 1–500, seed of 1–32 letters/digits/underscores/hyphens, 1–5000 ticks, tick length in ms |
+| combat.json | Pierce or Refund, subtick timing, crew bonuses and alert thresholds. See [rules](docs/rules.md). |
+| ai.json | Default fire policy and doctrine overrides, AI burst and volley limits, doctrine and tactic descriptions, preferred range, dwell, inactivity threshold, policy bonus, variation and adaptation |
 | controls.json | Single-key bindings by scope, short aliases, recall timeout in ms |
-| presentation.json | Display title, six fleet names and colors, motion phase, particles and volume |
+| presentation.json | Watch and Command rates, display title, six fleet names and colors, particles and volume |

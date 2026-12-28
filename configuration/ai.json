@@ -1,4 +1,6 @@
 {
+  "fire": "safe",
+  "doctrineFire": {},
   "doctrines": {
     "focus": ["Focus Fire", "Concentrate on a vulnerable rival."],
     "phalanx": ["Phalanx", "Stay linked for pooled attacks."],
@@ -13,6 +15,8 @@
     "lifeline": ["Lifeline", "Transfer energy to endangered allies."],
     "recharge": ["Recharge", "Rest to rebuild reserves."]
   },
+  "burst": 3,
+  "volley": 6,
   "range": 5,
   "dwell": 4,
   "stall": 7,
@@ -21,6 +25,9 @@
   "increment": 0.04,
   "adaptive": false,
   "$comments": {
+    "doctrineFire": "Optional automatic fleet policies by doctrine. Values are safe, hold, adaptive or last. Operator orders take precedence.",
+    "burst": "Maximum ordinary AI shot power. Finishing shots use volley instead.",
+    "volley": "Maximum preferred lethal shot, including pooled attacks.",
     "range": "Preferred engagement radius in cells before pursuit",
     "dwell": "Minimum autonomous doctrine duration in ticks",
     "stall": "Quiet ticks before forced pursuit",

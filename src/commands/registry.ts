@@ -1,3 +1,4 @@
+import { direct, suggestions, labels } from './direct'
 import { controls, ai, tactics, doctrines } from '../config'
 import type { Order, Ship } from '../simulation/state'
 import { groups } from '../board'
@@ -20,6 +21,7 @@ type Verb =
   | 'spectate'
   | 'pause'
   | 'resume'
+  | 'batch'
   | 'step'
   | 'speed'
   | 'help'
@@ -44,14 +46,51 @@ function policy(c: Context, a: string[]) {
   const field = a[selected ? 1 : 2] as Order['field'],
     value = a[selected ? 2 : 3] ?? ''
   const targets = team ? [] : selected ? [...c.selected] : [id]
+  return queue(c, targets, field, value, '', team ? id : undefined)
+}
+function queue(
+  c: Context,
+  targets: string[],
+  field: Order['field'],
+  value: string,
+  hint = '',
+  fleet?: string,
+) {
+  const team = !!fleet,
+    id = fleet ?? targets[0]
   if (c.p.replay) return 'Read-only replay'
   if (!team && !targets.length) return 'Select living ships first'
   if (!c.owner || (team ? id : targets[0][0]) !== c.owner || targets.some((t) => t[0] !== c.owner))
     return 'Take command of that fleet first'
-  if (c.p.frame?.state.result) return 'Final tick · no more decisions'
+  if (c.p.state.settling || c.p.state.result || c.p.frame?.state.settling)
+    return 'Final tick · no more decisions'
   const tick = c.p.next
+  const superseded = c.p.log.some(
+    (o) =>
+      o.tick === tick &&
+      o.owner === c.owner &&
+      (o.field === field ||
+        (['charge', 'fire', 'recharge'].includes(field) &&
+          ['charge', 'fire', 'recharge'].includes(o.field))) &&
+      (team ? !o.targets.length : o.targets.some((t) => targets.includes(t))),
+  )
+  if (superseded) hint = 'supersedes prior order · ' + hint
   c.p.log.push({ owner: c.owner, targets, tick, seq: c.p.log.length, field, value })
-  return 'Pending T' + tick + ' · ' + (targets.join(' ') || id) + ' ' + field + ' ' + value
+  const title =
+    field === 'strategy'
+      ? ({ ...ai.tactics, ...ai.doctrines } as Record<string, string[]>)[value][0]
+      : field === 'execution'
+        ? (labels[value as keyof typeof labels] ?? 'Inherit')
+        : field + ' ' + value
+  return (
+    'Pending · ' +
+    (targets.join(' ') || 'Fleet ' + id) +
+    ' · ' +
+    title +
+    ' accepted · effective tick ' +
+    tick +
+    (hint ? ' · ' + hint : '')
+  )
 }
 function spec(s: Verb | `${Verb} ${string}`, label: string, example = s, run: Spec['run'] = policy): Spec {
   return { args: s.split(' ') as Token[], label, example, run }
@@ -96,8 +135,12 @@ export const registry = [
     c.p.pause(false)
     return 'Running'
   }),
+  spec('batch', 'Advance timestamp', undefined, (c) => {
+    c.p.batch()
+    return c.p.frame ? 'Execution Phase · ' + c.p.offset : 'Command Phase · T' + c.p.next
+  }),
   spec('step', 'Finish one tick', undefined, (c) => {
-    if (!c.p.paused) return 'Pause first'
+    c.p.pause(true)
     const old = c.p.notice
     c.p.step()
     return c.p.notice !== old || old.startsWith('Pending') ? c.p.notice : 'Tick ' + c.p.state.tick
@@ -170,12 +213,18 @@ export function complete(c: Context, input: string) {
       if (!items.has(text)) items.set(text, title ?? s.label)
     }
   }
-  return [...items].map(([value, label]) => ({ value, label }))
+  return [...items].map(([value, label]) => ({ value, label })).concat(suggestions(c, input))
 }
 export function submit(c: Context, input: string) {
   for (const s of registry) {
     const args = parse(c, s, words(input))
     if (args && args.length >= s.args.length) return { ok: true, text: s.run(c, args) }
+  }
+  const a = direct(c, input)
+  if (typeof a === 'string') return { ok: false, text: a }
+  if (a) {
+    const text = queue(c, a.targets, a.field, a.value, a.hint, a.targets.length ? undefined : c.owner)
+    return { ok: text.startsWith('Pending'), text }
   }
   const hint = complete(c, input + ' ')[0] ?? complete(c, input)[0]
   return {

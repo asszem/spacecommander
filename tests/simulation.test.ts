@@ -76,9 +76,9 @@ test('profiles reset and adapt reproducibly', () => {
     a = one.state
     b = two.state
   }
-  assert.equal(a.adjustments.B5.tick, 3)
-  assert.equal(a.adjustments.B5.cause, 'Pooled kill C3')
-  assert.ok(a.adjustments.B5.to > a.adjustments.B5.from)
+  assert.equal(a.adjustments.A2.tick >= 3, true)
+  assert.equal(a.adjustments.A2.cause, 'Hit for 3')
+  assert.ok(a.adjustments.A2.to < a.adjustments.A2.from)
   assert.equal(JSON.stringify(s), baseline)
   assert.deepEqual(init(s.setup), s)
   assert.throws(() => validate({ ...defaults, energy: 0.5 }))
@@ -98,16 +98,31 @@ test('generated matches preserve ledger, occupancy, decisions and death', () => 
       const trace =
         'seed ' + i + ' tick ' + state.tick + ' ' + events.slice(0, 4).map((e) => e.kind + e.id + e.delta)
       const total = (a: typeof s) => a.ships.reduce((n, u) => n + u.e, 0)
+      const stock = (a: typeof s) =>
+        total(a) + a.ships.reduce((n, u) => n + u.charge, 0) + a.active.reduce((n, b) => n + b.left, 0)
+      const flux = events.reduce(
+        (n, e) =>
+          n +
+          (e.kind === 'rest'
+            ? 1
+            : e.kind === 'damage'
+              ? -2
+              : ['destroy', 'lost', 'spend'].includes(e.kind)
+                ? -e.amount
+                : 0),
+        0,
+      )
+      assert.equal(stock(state), stock(s) + flux, trace)
+      assert.equal(new Set(events.map((e) => e.uid)).size, events.length)
+      assert.ok(state.ships.every((u) => Number.isSafeInteger(u.charge) && u.charge >= 0))
       assert.equal(total(state), total(s) + events.reduce((a, e) => a + e.delta, 0), trace)
       assert.equal(new Set(state.ships.map((u) => u.p.i)).size, state.ships.length, trace)
       assert.equal(groups(state.ships).flat().length, state.ships.length, trace)
       for (const u of s.ships) {
         const acts = new Set(
-          events
-            .filter((e) => e.id === u.id && ['launch', 'spend', 'idle'].includes(e.kind))
-            .map((e) => e.key.split('/')[0]),
+          events.filter((e) => e.id === u.id && e.kind === 'action').map((e) => e.key.split('/')[0]),
         )
-        assert.equal(acts.size, 1, trace + ' ' + u.id)
+        assert.equal(acts.size, s.settling ? 0 : 1, trace + ' ' + u.id)
       }
       for (const u of state.ships) {
         assert.ok(s.ships.some((v) => v.id === u.id) && Number.isSafeInteger(u.e) && u.e > 0, trace)
@@ -139,4 +154,83 @@ test('identical event stream and decisions at different display rates and speeds
   } finally {
     Reflect.deleteProperty(globalThis, 'document')
   }
+})
+test('bridge phrases share canonical scope, validate direction, power and attribution', () => {
+  const p = new Player(),
+    c: Context = { p, owner: 'A', selected: ['B3'], fleet: 'B', ships: p.ships, help: () => {} }
+  for (const text of [
+    'Vega, concentrate fire on B3',
+    'Fire all our power at that one',
+    complete(c, 'focus b3')[0].value,
+  ]) {
+    assert.ok(submit(c, text).ok)
+    assert.deepEqual(p.log.pop(), { field: 'focus', targets: [], owner: 'A', tick: 1, seq: 0, value: 'B3' })
+  }
+  c.selected = ['A1']
+  c.fleet = 'A'
+  for (const [text, field, value] of [
+    ['A1, move three hexes northeast', 'navigation', 'move NE 3'],
+    ['force move W 2', 'navigation', 'force W 2'],
+    ['avoid LOS any', 'navigation', 'avoid-los ANY'],
+    ['A1, charge weapons to 120', 'charge', '120'],
+    ['A2, recharge energy', 'recharge', ''],
+    ['Use Safe Fire for the whole fleet', 'execution', 'safe'],
+    ['Cancel charging on A1', 'cancel', 'charging'],
+  ]) {
+    assert.ok(submit(c, text).ok, text)
+    const o = p.log.pop()!
+    assert.equal(o.field, field)
+    assert.equal(o.value, value)
+  }
+  c.ships[0].charge = 10
+  for (const invalid of [
+    'move north',
+    'fire NE 4',
+    'focus all energy on shields',
+    'focus that one',
+    'follow A1',
+    'charge -4',
+  ]) {
+    assert.equal(submit(c, invalid).ok, false, invalid)
+    assert.equal(p.log.length, 0)
+  }
+  assert.ok(submit(c, 'Discharge northeast').ok)
+  assert.equal(p.log[0].value, 'NE 10')
+})
+test('batch stepping locks decisions and applies the pending tactic once', () => {
+  const p = new Player(),
+    c: Context = { p, owner: 'A', selected: ['A1'], fleet: 'A', ships: p.ships, help: () => {} }
+  submit(c, 'charge 200')
+  p.batch()
+  assert.match(submit(c, 'selected strategy hunter').text, /Line Hunter accepted · effective tick 2/)
+  submit(c, 'cancel charging')
+  assert.equal(p.ships[0].policy.strategy, undefined)
+  p.batch()
+  assert.equal(p.offset, 8)
+  assert.equal(p.ships[0].charge, 1)
+  p.step()
+  p.batch()
+  assert.equal(p.ships[0].policy.strategy, 'hunter')
+  assert.equal(p.ships[0].charge, 124)
+  assert.equal(p.frame!.messages.length, 2)
+})
+test('checkpoint restores locked playhead, queued command and version', () => {
+  const p = new Player()
+  p.log = [
+    { ...order, field: 'charge', value: '160' },
+    { ...order, tick: 2, seq: 1, field: 'cancel', value: 'charging' },
+  ]
+  p.batch()
+  p.batch()
+  const restored = new Player()
+  restored.restore(JSON.parse(JSON.stringify(p.checkpoint())))
+  assert.equal(restored.offset, p.offset)
+  for (let i = 0; i < 2; i++) {
+    p.step()
+    restored.step()
+    assert.equal(JSON.stringify(p.state), JSON.stringify(restored.state))
+  }
+  const old = p.checkpoint()
+  old.state.setup.version = 1
+  assert.throws(() => restored.restore(old), /version/)
 })

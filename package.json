@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "pace": "node --import tsx scripts/pace.ts",
     "dev": "vite",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",

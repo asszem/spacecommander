@@ -1,15 +1,24 @@
 import { advance, type Frame } from '../simulation/tick'
 import { init, type Order } from '../simulation/state'
-import { match, defaults, type Setup } from '../config'
+import { view, match, defaults, validate, type Setup } from '../config'
 import { shown, timing } from '../rendering/timeline'
 import { play, silence } from '../audio/effects'
 export class Player {
+  drill = false
+  single = false
   state = init(defaults)
   frame?: Frame
   times: number[] = []
   paused = true
   replay = false
-  speed = 1
+  profile: 'watch' | 'command' = 'watch'
+  speeds = { watch: view.watch, command: view.command }
+  get speed() {
+    return this.speeds[this.profile]
+  }
+  set speed(n: number) {
+    this.speeds[this.profile] = n
+  }
   t = 0
   log: Order[] = []
   notice = ''
@@ -19,6 +28,27 @@ export class Player {
   }
   get next() {
     return this.state.tick + (this.frame ? 2 : 1)
+  }
+  // The committed boundary and log reconstruct execution without serializing presentation events.
+  checkpoint() {
+    return structuredClone({
+      state: this.state,
+      log: this.log,
+      playhead: this.frame ? this.t : null,
+      replay: this.replay,
+    })
+  }
+  restore(data: ReturnType<Player['checkpoint']>) {
+    validate(data.state.setup)
+    const { state, log, playhead, replay } = structuredClone(data)
+    this.pause(true)
+    this.completed = this.frame = undefined
+    this.state = state
+    this.drill = state.practice
+    this.replay = replay
+    this.log = log
+    this.t = playhead ?? 0
+    if (playhead !== null) this.begin()
   }
   start(setup: Setup, replay = false) {
     this.completed = undefined
@@ -43,6 +73,7 @@ export class Player {
       this.notice = orders
         .map(
           (o, i) =>
+            'Command Phase · ' +
             this.frame!.messages[i] +
             ' T' +
             o.tick +
@@ -58,9 +89,28 @@ export class Player {
   finish() {
     this.completed = this.frame
     this.state = this.frame!.state
+    if (this.drill) {
+      if (this.single || !this.state.ships.length) this.pause(true)
+      this.state.result = ''
+    }
     this.frame = undefined
     this.t = 0
     if (this.state.result) this.pause(true)
+  }
+  get offset() {
+    return Math.floor(this.t * this.state.setup.rules.tick + 1e-8)
+  }
+  batch() {
+    this.pause(true)
+    if (this.state.result) return
+    if (!this.frame) {
+      this.begin()
+      this.t = this.times[0] ?? 0
+      return
+    }
+    const next = this.times.find((time) => time > this.t)
+    if (next === undefined) this.finish()
+    else this.t = next
   }
   step() {
     if (!this.paused || this.state.result) return

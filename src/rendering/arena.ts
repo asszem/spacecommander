@@ -81,14 +81,15 @@ export function base(ships: Unit[], moving: Unit[]) {
       if (Math.hypot(from.x - to.x, from.y - to.y) < 1.9) line(from, to, color(a.id) + '9a', 0.075)
     }
 }
-const hulls = [
+export const silhouettes = [
   'M0 -51L39 35L12 21L0 30L-12 21L-39 35Z',
   'M0 -50L16 -9L38 -25L32 32L0 19L-32 32L-38 -25L-16 -9Z',
   'M0 -53L35 2L22 38L0 20L-22 38L-35 2Z',
   'M0 -51L13 -12L36 8L42 35L0 15L-42 35L-36 8L-13 -12Z',
   'M0 -48L36 -4L30 24L-30 24L-36 -4Z',
   'M0 -50L17 2L42 -22L27 36L-27 36L-42 -22L-17 2Z',
-].map((x) => new Path2D(x))
+]
+const hulls = silhouettes.map((x) => new Path2D(x))
 export function ship(
   s: Unit,
   selected = false,
@@ -125,5 +126,16 @@ export function ship(
   ctx.strokeText(String(s.e), 0, 0.72)
   ctx.fillStyle = 'white'
   ctx.fillText(String(s.e), 0, 0.72)
+  if ('charge' in s && s.charge) {
+    ctx.font = 'bold .37px monospace'
+    ctx.strokeText('◈' + s.charge, 0, -0.65)
+    ctx.fillStyle = '#ffce78'
+    ctx.fillText('◈' + s.charge, 0, -0.65)
+  }
   ctx.restore()
 }
+export function world(e: MouseEvent) {
+  const r = canvas.getBoundingClientRect()
+  return { x: (e.clientX - r.left - ox) / scale, y: (e.clientY - r.top - oy) / scale }
+}
+export const pixels = () => scale

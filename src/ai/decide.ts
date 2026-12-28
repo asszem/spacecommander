@@ -8,9 +8,10 @@ function command(state: State) {
     const own = state.ships.filter((u) => u.id[0] === f)
     if (!own.length) continue
     const enemies = state.ships.filter((u) => u.id[0] !== f)
-    const priority = (v: Ship) => Math.min(...own.map((u) => distance(u.p, v.p))) + v.e * 0.55
+    const priority = (v: Ship) => Math.min(...own.map((u) => distance(u.p, v.p))) + v.e * 0.55 - v.charge
     enemies.sort((a, b) => priority(a) - priority(b))
-    team.enemy = enemies.find((v) => v.id[0] === team.policy.focus)?.id ?? enemies[0]?.id
+    team.enemy =
+      enemies.find((v) => v.id === team.policy.focus || v.id[0] === team.policy.focus)?.id ?? enemies[0]?.id
     if (!team.policy.strategy && state.tick - team.since < ai.dwell) continue
     const linked = groups(own).length < own.length,
       weak = own.some((u) => u.e < 3)
@@ -54,7 +55,7 @@ export function decide(state: State) {
   const lanes = (p: Cell, ignore?: Ship) =>
     rays[p.i].map((path) => path.map((c) => board.get(c.i)).filter((v): v is Ship => !!v && v !== ignore))
   const threat = (p: Cell, u: Ship) =>
-    lanes(p, u).reduce((n, [v]) => n + (v && !ally(u, v) ? Math.max(0, v.e - 1) : 0), 0)
+    lanes(p, u).reduce((n, [v]) => n + (v && !ally(u, v) ? v.charge + Math.max(0, v.e - 1) : 0), 0)
   const opening = (u: Ship, v: Ship) => !rush && distance(u.p, v.p) > ai.range
   for (const g of groups(ships)) {
     const f = g[0].id[0],
@@ -83,6 +84,8 @@ export function decide(state: State) {
       const priority = (v: Ship) =>
         distance(u.p, v.p) +
         v.e * 0.14 -
+        v.charge -
+        (team.policy.focus === v.id ? 1000 : 0) -
         (v.id === team.enemy ? (style === 'focus' ? 5 : 1) : 0) -
         (team.policy.focus === v.id[0] ? 6 : 0)
       const target = enemies.slice().sort((a, b) => priority(a) - priority(b))[0]
@@ -105,12 +108,22 @@ export function decide(state: State) {
         threat: incoming,
       })
       lanes(u.p).forEach(([v, ...behind], d) => {
-        if (!v || opening(u, v)) return
+        if (!v || (opening(u, v) && team.policy.focus !== v.id)) return
         const shoot = (power: number): Plan => ({
           beams: [{ source: u.id, d, power, pay: { [u.id]: power } }],
         })
+        if (u.charge && !ally(u, v)) {
+          add({
+            tactic: 'hunter',
+            score: 40 + (team.policy.focus === v.id ? 100 : 0),
+            power: u.charge,
+            target: v.id,
+            plan: shoot(u.charge),
+          })
+          return
+        }
         if (ally(u, v)) {
-          if (v.e <= 3 && u.e >= 5 && !rush) {
+          if (!u.charge && v.e <= 3 && u.e >= 5 && !rush) {
             const power = Math.min(3, Math.floor((u.e - v.e) / 2))
             if (power > 0)
               add({
@@ -124,18 +137,27 @@ export function decide(state: State) {
           return
         }
         const bonus =
-          (v.id === team.enemy && style === 'focus' ? 5 : 0) + (v.id[0] === team.policy.focus ? 6 : 0)
+          (team.policy.focus === v.id ? 100 : 0) +
+          (v.id === team.enemy && style === 'focus' ? 5 : 0) +
+          (v.id === team.policy.focus || v.id[0] === team.policy.focus ? 6 : 0)
         const collateral =
           setup.surplus === 'pierce' && behind[0] && ally(u, behind[0]) ? Math.min(v.e - 1, behind[0].e) : 0
         pool.push({ u, v, d, score: 14 + bonus + v.e * 0.5 - collateral })
         const reserve = 1 + Math.round((1 - aggression) * 2)
-        for (const power of new Set([1, Math.min(v.e, u.e - reserve), Math.min(v.e, u.e - 1), v.e])) {
-          if (power <= 0 || power > u.e) continue
+        for (const power of new Set([
+          1,
+          Math.min(ai.burst, v.e, u.e - 1),
+          Math.min(v.e, u.e - reserve),
+          Math.min(v.e, u.e - 1),
+          v.e,
+        ])) {
+          if ((power > ai.burst && !(power === v.e && power <= ai.volley)) || power <= 0 || power > u.e)
+            continue
           const lethal = power >= v.e
           const sacrifice = power === u.e
           if (sacrifice && (!lethal || ships.length <= 2 || u.e === 1 || incoming < u.e || aggression < 0.68))
             continue
-          if (ships.length <= 4 && incoming >= u.e && !rush) continue
+          if (ships.length <= 4 && incoming >= u.e && !rush && team.policy.focus !== v.id) continue
           if (
             ships.length <= 5 &&
             v.e === u.e &&
@@ -187,6 +209,7 @@ export function decide(state: State) {
                 3 +
                 progress * (rush ? 12 : 3) +
                 (aligned ? aggression * 5 : 0) +
+                (lanes(p, u).some(([a]) => a?.id === team.policy.focus && a) ? 50 : 0) +
                 Math.min(2, linked) * (link - 0.45) * 4 -
                 Math.min(6, risk * (1 - aggression)) +
                 (tactic === 'withdraw' ? 3 : 0) -
@@ -197,18 +220,31 @@ export function decide(state: State) {
       }
       choices.sort((a, b) => b.score - a.score)
       u.choice = choices[0]
+      // In a late standoff, bank a burst instead of repeatedly rebuilding already deep reserves.
+      if (
+        ships.length <= 4 &&
+        incoming >= u.e &&
+        u.e > ai.volley + ai.burst &&
+        !u.charge &&
+        !pref &&
+        u.choice.tactic === 'recharge'
+      ) {
+        u.choice = { tactic: 'hunter', target: target.id, score: u.choice.score, prime: ai.burst }
+      }
       u.options = choices.slice(0, 4)
       u.groupReason = undefined
     }
     const link = cohesion / g.length
-    if (g.length > 1) {
+    if (g.length > 1 && g.every((u) => !u.work && !u.direct && !u.nav && !u.charge)) {
       const funds = new Map(g.map((u) => [u, Math.max(0, u.e - 1)]))
       const beams: Beam[] = [],
         hit = new Set<string>(),
         used = new Set<Ship>()
       for (const { u, v, d, score } of pool.sort((a, b) => b.score - a.score)) {
         if (
+          used.has(u) ||
           hit.has(v.id) ||
+          v.e > ai.volley ||
           v.e > [...funds.values()].reduce((a, b) => a + b, 0) ||
           (v.e <= funds.get(u)! && link < 0.6)
         )
@@ -232,14 +268,14 @@ export function decide(state: State) {
         beams.push({ source: u.id, power: v.e, d, pay })
         for (const a of participants) {
           used.add(a)
-          funds.set(a, funds.get(a)! - (pay[a.id] ?? 0))
+          funds.set(a, 0)
           a.choice = {
             score: score + link * 10,
             tactic: a === u ? 'finisher' : 'battery',
             target: a === u ? v.id : u.id,
             power: a === u ? v.e : pay[a.id],
           }
-          a.groupReason = 'Volley · ' + (a.e - funds.get(a)!) + ' paid → ' + funds.get(a) + ' left'
+          a.groupReason = 'Volley · ' + (pay[a.id] ?? 0) + ' planned → ' + (a.e - (pay[a.id] ?? 0)) + ' left'
         }
       }
       if (beams.length) plans.push({ beams })

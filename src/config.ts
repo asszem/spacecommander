@@ -9,7 +9,12 @@ export const tactics = ['hunter', 'battery', 'finisher', 'withdraw', 'lifeline',
 export type Doctrine = (typeof doctrines)[number]
 export type Tactic = (typeof tactics)[number]
 export const ids = 'ABCDEF'
+export const policies = ['hold', 'safe', 'adaptive', 'last'] as const
+export type Policy = (typeof policies)[number]
 export type Setup = {
+  rules: typeof combat.rules
+  fire: Policy
+  doctrineFire: Partial<Record<Doctrine, Policy>>
   version: number
   players: number
   ships: number
@@ -28,13 +33,44 @@ export function validate(s: Setup) {
   for (const [key, n, min, max] of [
     ['players', s.players, 2, 6],
     ['ships', s.ships, 1, 10],
-    ['energy', s.energy, 1, 100],
+    ['energy', s.energy, 1, 500],
     ['limit', s.limit, 1, 5000],
     ['rotation', s.rotation, 0, 5],
   ] as const)
     check('match', key, Number.isInteger(n) && n >= min && n <= max)
   check('match', 'seed', typeof s.seed === 'string' && /^[\w-]{1,32}$/.test(s.seed))
-  check('match', 'version', s.version === 1)
+  check('match', 'version', s.version === 2)
+  check('ai', 'fire', policies.includes(s.fire))
+  for (const [key, value] of Object.entries(s.doctrineFire))
+    check('ai', 'doctrineFire', doctrines.includes(key as Doctrine) && policies.includes(value))
+  for (const key of [
+    'tick',
+    'charge',
+    'floor',
+    'launch',
+    'interval',
+    'travel',
+    'accelerate',
+    'decelerate',
+    'turn',
+    'brake',
+    'xpScale',
+    'xpBonus',
+    'waitCap',
+    'alert',
+    'critical',
+  ] as const) {
+    const n = s.rules[key]
+    check('combat', key, Number.isInteger(n) && n > 0 && n <= 10000)
+  }
+  const r = s.rules
+  check(
+    'combat',
+    'durations',
+    r.floor <= r.charge &&
+      r.travel + Math.max(r.turn, r.accelerate) + r.decelerate < r.tick &&
+      r.brake < r.tick,
+  )
   check('match', 'capacity', s.players * s.ships <= match.columns * match.rows)
   check('combat', 'surplus', ['pierce', 'refund'].includes(s.surplus))
   check('ai', 'adaptive', typeof s.adaptive === 'boolean')
@@ -42,11 +78,13 @@ export function validate(s: Setup) {
     check('ai', 'presets.' + f, ids.includes(f) && doctrines.includes(d))
   return s
 }
+export const excludedKeys = '][{}<>;*'
 export function validateConfig(m = match, a = ai, c = controls, v = view) {
+  for (const key of ['watch', 'command'] as const) check('presentation', key, v[key] >= 0.25 && v[key] <= 4)
   for (const k of ['columns', 'rows', 'tickMs'] as const)
     check('match', k, Number.isInteger(m[k]) && m[k] >= (k === 'tickMs' ? 200 : 10))
   check('match', 'columns × rows', m.columns * m.rows >= 150 && m.columns * m.rows <= 200)
-  for (const k of ['dwell', 'stall', 'range', 'preferenceBonus'] as const)
+  for (const k of ['burst', 'volley', 'dwell', 'stall', 'range', 'preferenceBonus'] as const)
     check('ai', k, Number.isInteger(a[k]) && a[k] > 0)
   for (const k of ['variation', 'increment'] as const)
     check('ai', k, typeof a[k] === 'number' && a[k] >= 0 && a[k] <= 0.5)
@@ -65,7 +103,7 @@ export function validateConfig(m = match, a = ai, c = controls, v = view) {
       scope,
       c[scope].length === list.length &&
         keys.length === new Set(keys).size &&
-        keys.every((x) => /^[^0-9A-Z+]$/.test(x)),
+        keys.every((x) => !excludedKeys.includes(x) && /^[^0-9A-Z+]$/.test(x)),
     )
   }
   for (const [k, id] of Object.entries(c.aliases))
@@ -80,15 +118,13 @@ export function validateConfig(m = match, a = ai, c = controls, v = view) {
   check('presentation', 'names', v.names.length === 6 && v.names.every((x) => /^\w+$/.test(x)))
   check('presentation', 'particles', Number.isInteger(v.particles) && v.particles >= 0 && v.particles <= 80)
   check('presentation', 'volume', typeof v.volume === 'number' && v.volume >= 0 && v.volume <= 1)
-  check(
-    'presentation',
-    'moveStart',
-    typeof v.moveStart === 'number' && v.moveStart >= 0.45 && v.moveStart <= 0.7,
-  )
 }
 validateConfig()
 const { players, ships, version, energy, seed, limit } = match
 export const defaults = validate({
+  rules: combat.rules,
+  doctrineFire: ai.doctrineFire,
+  fire: ai.fire as Policy,
   players,
   ships,
   version,

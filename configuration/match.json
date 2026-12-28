@@ -1,10 +1,10 @@
 {
-  "version": 1,
+  "version": 2,
   "columns": 16,
   "rows": 11,
   "players": 4,
   "ships": 5,
-  "energy": 8,
+  "energy": 400,
   "seed": "ORION-42",
   "limit": 600,
   "tickMs": 900,

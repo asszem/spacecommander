@@ -11,14 +11,15 @@ export function learn(s: State, events: Event[]) {
     for (const e of events) {
       if (e.kind !== 'damage') continue
       const b = events.find((a) => a.key === e.key && a.shot)?.shot
-      if (!b) continue
-      if (e.id === u.id && e.amount >= 3) {
+      const hits = events.filter((a) => a.kind === 'damage' && a.id === e.id && a.key === e.key).length
+      if (e.id === u.id && hits >= 3) {
         key = 'aggression'
         direction = -1
-        cause = 'Hit for ' + e.amount
+        cause = 'Hit for ' + hits
         break
       }
       if (
+        b &&
         !e.after &&
         b.source[0] !== e.id[0] &&
         (b.source === u.id || b.pay[u.id]) &&

@@ -1,1 +1,27 @@
-{ "surplus": "pierce", "$comments": { "surplus": "pierce or refund, locked at launch" } }
+{
+  "surplus": "pierce",
+  "rules": {
+    "tick": 1000,
+    "charge": 8,
+    "floor": 3,
+    "launch": 80,
+    "interval": 20,
+    "travel": 600,
+    "accelerate": 150,
+    "decelerate": 150,
+    "turn": 200,
+    "brake": 400,
+    "xpScale": 10,
+    "xpBonus": 2,
+    "waitCap": 4,
+    "alert": 25,
+    "critical": 5
+  },
+  "$comments": {
+    "surplus": "pierce or refund, locked at launch",
+    "rules": "Durations in integer subticks. Charge is per point, launch follows preparation, interval is per beam point.",
+    "xpScale": "XP at half maximum charge improvement and lottery bonus",
+    "waitCap": "Maximum additional lottery weight for repeated losses at one destination",
+    "alert": "Report this much stored energy if it matches remaining supply or supply is critical"
+  }
+}

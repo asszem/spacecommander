@@ -1,4 +1,4 @@
-import { controls, ids } from '../config'
+import { controls, ids, excludedKeys } from '../config'
 import { submit, complete, actions, select, living, type Context } from '../commands/registry'
 export const el = (id: string) => document.getElementById(id)!
 export const input = () => el('command') as HTMLInputElement
@@ -96,6 +96,7 @@ export function bind(c: Context, refresh: () => void, active: () => boolean) {
   document.addEventListener('keydown', (e) => {
     if (
       !active() ||
+      excludedKeys.includes(e.key) ||
       e.isComposing ||
       e.ctrlKey ||
       e.metaKey ||
@@ -152,8 +153,15 @@ export function bind(c: Context, refresh: () => void, active: () => boolean) {
       else c.p.notice = 'Select a living fleet'
     } else if (k === keys.auto) run(c.selected.length ? 'selected auto' : 'fleet ' + c.fleet + ' auto')
     else if (action) run(action.command)
-    else if (k === keys.pause) run(c.p.paused ? 'resume' : 'pause')
-    else if (k === keys.step) run('step')
+    else if ((k === keys.shiftPause || k === keys.step || k === keys.nextAction) && e.repeat) {
+      e.preventDefault()
+      return
+    } else if (k === keys.nextAction) {
+      const next = document.querySelector<HTMLButtonElement>('#nextLesson')
+      if (c.p.drill && next && !next.hidden && !next.disabled) next.click()
+      else run('step')
+    } else if (k === keys.shiftPause && !e.shiftKey) run(c.p.paused ? 'resume' : 'pause')
+    else if (k === keys.shiftPause || k === keys.step) run('step')
     else if ([keys.slower, keys.faster, '+'].includes(k))
       run('speed ' + Math.min(4, Math.max(0.25, c.p.speed + (k === keys.slower ? -0.25 : 0.25))))
     else if (controls.ship.includes(k)) c.p.notice = 'Select a ship first'

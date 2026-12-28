@@ -10,3 +10,7 @@ Original prompt: Read bootstrap.md carefully and execute the project bootstrap a
 Settlement tests separated idle decisions from surviving rest credits. Early matrix runs exposed mirrored two-point exchanges and long-lane opening losses. Added seeded caution, a reserve check and preferred range. Inspected full 1× screenshot sequence, fixed narrow button overlap and frozen resize. Browser checks run against dist under /arena/.
 
 Clean offline npm ci, typecheck, lint, 15 tests, production build and Chromium checks passed. Inspected 1366×768, 1920×1080, 390×844, 60-ship and paused frames. Browser instrumented oscillator starts and mute. Audio quality was not auditioned. Hidden state was simulated. See docs/experiments.md for the matrix, comparison and next design question.
+
+002 implemented playback profiles, accepted action overlays, gestures, exploration help and practice. See docs/pacing.md for seed results. Follow up on attrition variety and dense label placement.
+
+003 · Read prompts/003-command-and-execution-system.md and implement. Baseline npm run browser and npm run pace passed. Added version 2 deadlines, independent beams, atomic movement conflicts, stored power, policies, direct commands, Next batch and a sandbox Charge alert scenario. Checked the bridge flow and playback in Chromium. Seed 15 exposed an endgame recharge loop. Healthy outnumbered ships now bank a burst when waiting under threat. See docs/pacing.md for regression measurements.
