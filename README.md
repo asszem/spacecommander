@@ -9,13 +9,21 @@ npm run dev
 
 Open the printed URL. Send `S1 E 4` with Enter, then press Space in the empty field to pause or resume. Send `E` to resume from pause. Prefix or suffix an order with `!` to replace the current order. Right-click a free hex to pause and add a ship or asteroid. For a blocked order type the report ID, press Tab and enter `wait`, `stop` or `navigate`. Use `S1 resume` after Stop to continue queued orders.
 
-Type `m` to see cell numbers. Use `S1 m H12` to route automatically, `S1 f S2` or `S1 f O1` to maintain adjacency, and `S1 p H92` to patrol from the activation cell. With several waypoints the purple approach runs once. Patrols reverse the actual route. Navigate authorizes a detour to rejoin it. Stop holds the remaining queue.
+Type `XO help` for the command guide or `S1 help` for commands and replies available to that ship. Ask `S1 status` for the ship’s current hex, energy, activity and queue. Use `XO status` or `FO status` for a First Officer summary of all live ships. The short forms `XO` and `FO` also work.
+
+Separate commands with commas to submit them together, for example `s1m23, s2fs1, s3p12-14`. Tab completes the current command. Enter validates the whole line and submits it at one simulation time. While paused, append `, E` to resume on submission. Orders for one ship keep their queue order. A direction and distance alone after a comma continue the preceding plotted route.
+
+With Move or Patrol, hex numbers can omit H. `s1m23` targets H23, while `s1 m ne 3` travels three hexes northeast. Spaces are optional between distinct tokens, as in `s3mh12` and `s1ph12h13`. Type `m` to see cell numbers. Use `S1 m H12` to route automatically, `S1 f S2` or `S1 f O1` to maintain adjacency, and `S1 p H92` to patrol from the activation cell. With several waypoints the purple approach runs once. Patrols reverse the actual route. Navigate authorizes a detour to rejoin it. Stop holds the remaining queue.
 
 At 1×, 1,000 simulation units take 900 ms. Existing playback milliseconds are reused. The old planning timer is ignored. In `configuration/match.json`, `recoveryReserve` is the integer recharge target (minimum 2, default 12) and `reportCooldown` is the positive delay before number reuse (default 2,000 simulation units). Follow and Patrol ask before spending the last point. Recharge resumes at the target, Remain holds the order and Cancel drops it.
 
+Move to an entity with `S1 m S2` or `S1 m O1`. The order remembers its hex at submission. If still occupied by the target, the ship stops adjacent. If the target moved, the captain offers Follow, Move to its new location or Stop on arrival.
+
+After `S1 p`, use arrows or the keypad to position a waypoint. Space pins it and Enter submits the route including the current waypoint. You can also type `S1 p H12-H14 H5`.
+
 Type `S1` or `S1 M`, then plot a route with the arrow keys or keypad (7 northwest, 9 northeast, 1 southwest, 3 southeast). Backspace or the opposite direction retraces one step. Enter queues the displayed legs. A queued route starts at the planned endpoint. Use `! S1 M` to plot from the ship instead. The cursor rejects occupied, off-board and fatal steps. The number row still enters distances.
 
-Tab expands a shortcut or accepts the suggested distance. Green text shows recognized terms and gray text shows missing parameters. Escape clears the draft and route preview. With an empty field, Escape moves focus to Restart scenario.
+Tab expands a case-insensitive prefix or accepts the suggested distance. From an empty field, cycle ships, commands and parameters with Tab or Shift+Tab. Space accepts a highlighted option. The footer tracks the last selected ship. Green text shows recognized terms and gray text shows missing parameters. Escape clears the draft and route preview. With an empty field, Escape moves focus to Restart scenario.
 
 Restart restores the saved layout. New sandbox keeps timing preferences. Reset local storage removes only the sandbox key. Starting energy and seed come from `configuration/match.json` when creating a layout. Run `npm run build` then `npm run browser` for the navigation checks.
 

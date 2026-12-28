@@ -1,10 +1,13 @@
+import { expandCommand, separateTokens } from './commands/spacing'
+import { choices } from './ui/completion'
+import { showShip } from './ui/shipStatus'
 import { Target } from './ui/target'
 import { showHint } from './ui/commandHint'
 import './ui/sandbox.css'
 import { load, save } from './ui/layout'
 import { match, defaults } from './config'
 import { Run, describe, fresh, pilot, type Layout, type Report } from './simulation/sandbox'
-import { parse, type Preview } from './commands/sandbox'
+import { parse, splitOrders, type Preview } from './commands/sandbox'
 import { at, canvas } from './rendering/arena'
 import { draw } from './rendering/sandbox'
 import { cells, type Cell } from './board'
@@ -18,15 +21,16 @@ const execute = el('execute') as HTMLButtonElement
 let run: Run, preview: Preview, hover: Cell | undefined, placement: Cell | undefined
 let fraction = 0,
   previous = performance.now()
-let binding: Report | null | undefined
+const bindings = new Map<string, Report | null>()
+let selected = 'S1'
 let cycle: string[] = [],
   index = 0
-const history: (string | Report | { command: string })[] = []
+const history: (string | Report | { command: string } | { sender: string; ack: string })[] = []
 function add(message: string | Report) {
   history.push(message)
-  renderChat()
+  renderChat(true)
 }
-function renderChat() {
+function renderChat(latest = false) {
   const bottom = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 10
   chat.replaceChildren()
   for (const item of history) {
@@ -36,12 +40,15 @@ function renderChat() {
     if (typeof item === 'string') {
       title.textContent = 'Bridge'
       card.append(item)
+    } else if ('sender' in item) {
+      title.textContent = item.sender
+      card.append(item.ack)
     } else if ('command' in item) {
       card.className = 'outgoing'
       title.textContent = 'You'
       card.append(item.command)
     } else {
-      title.textContent = item.ref + ' · ' + item.ship.id + ' · Helm'
+      title.textContent = item.ref + ' · ' + item.ship.id + ' Bridge'
       card.append(item.text)
       if (item.answered) {
         card.className = 'done'
@@ -60,59 +67,50 @@ function renderChat() {
     }
     chat.append(card)
   }
-  if (bottom) chat.scrollTop = chat.scrollHeight
+  if (bottom || latest) chat.scrollTop = chat.scrollHeight
 }
 function paint() {
   draw(run, preview, hover)
 }
 function interpret() {
-  const ref = input.value.match(/\bn\d+\b/i)?.[0].toUpperCase()
-  if (!ref) binding = undefined
-  else if (binding === undefined || (binding && binding.ref !== ref))
-    binding = run.reports.find((r) => r.ref === ref) ?? null
-  preview =
-    ref && (!binding || binding.answered)
-      ? {
-          text: 'Report expired. Clear this draft and review the current request.',
-        }
-      : parse(run, input.value)
-  target.decorate(preview)
-  if (preview.overlay && !preview.commit && !/\bH\d/i.test(input.value))
-    preview.missing = [preview.missing, 'H1–H' + cells.length].filter(Boolean).join(' · ')
-  showHint(el('hint'), preview)
-  el('orders').textContent = run.ships
-    .filter((u) => u.queue.length || u.held)
-    .map(
-      (u) =>
-        u.id +
-        (u.held
-          ? ' held · ' + u.id + ' resume'
-          : u.report
-            ? ' blocked'
-            : u.recover
-              ? ' recharging to ' + match.recoveryReserve
-              : u.rest
-                ? ' waiting'
-                : '') +
-        ' › ' +
-        (u.interrupt ? [...u.interrupt, ...u.queue.slice(1)] : u.queue).map(describe).join(' → '),
-    )
-    .join('\n')
+  const atBottom = chat.scrollHeight - chat.clientHeight - chat.scrollTop < 10
+  const commands = splitOrders(input.value).map(expandCommand)
+  const expanded = commands.at(-1)!
+  const refs = new Set(
+    commands
+      .join(' ')
+      .toUpperCase()
+      .match(/\bN\d+\b/g),
+  )
+  for (const id of bindings.keys()) if (!refs.has(id)) bindings.delete(id)
+  for (const id of refs)
+    if (!bindings.has(id)) bindings.set(id, run.reports.find((r) => r.ref === id) ?? null)
+  preview = [...bindings.values()].some((r) => !r || r.answered)
+    ? { text: 'Report expired. Clear this draft and review the current request.' }
+    : parse(run, input.value)
+  target.decorate(preview, expanded, run)
+  if (preview.u) selected = preview.u.id
+  const ship = run.ships.find((u) => u.id === selected) ?? run.ships[0]
+  showShip(el('orders'), ship, run.paused)
+  showHint(el('hint'), preview, expanded || input.value, cycle, index)
+  if (atBottom) chat.scrollTop = chat.scrollHeight
   paint()
 }
 function refresh() {
+  const latest = run.events.length > 0
   history.push(...run.events.splice(0))
   el('phase').textContent = run.paused ? 'Paused' : 'Running'
   execute.textContent = run.paused ? 'Resume   E ↵' : 'Pause   Space'
-  renderChat()
   interpret()
+  renderChat(latest)
 }
 function restart(layout: Layout) {
   target.clear()
+  selected = 'S1'
   run = new Run(layout)
   fraction = 0
   previous = performance.now()
-  binding = undefined
+  bindings.clear()
   cycle = []
   input.value = ''
   menu.hidden = true
@@ -122,9 +120,10 @@ function restart(layout: Layout) {
     ms.add(new Option((match.tickMs / layout.ms).toFixed(2) + '×', String(layout.ms)))
   ms.value = String(layout.ms)
   history.length = 0
-  add(
-    'Ready, Captain. Try S1 E 4 and press Enter. Space pauses. E resumes. Try S1 m H12 or S1 p H45.\n\nUse ! to replace an order. Energy is shown below each ship.',
-  )
+  history.push({
+    sender: 'First Officer',
+    ack: 'Welcome aboard, Captain. All systems are nominal. We’re ready to go. If you need help, type XO help.',
+  })
   refresh()
   input.focus()
 }
@@ -146,7 +145,7 @@ function submit(value: string, clicked = false) {
   cycle = []
   const cmd = clicked ? parse(run, value) : preview
   if (cmd.execute || cmd.commit) history.push({ command: value.trim() })
-  if (cmd.execute) {
+  if (cmd.execute && !cmd.batch) {
     input.value = ''
     if (!run.paused) add('Simulation already running.')
     pause(false)
@@ -157,14 +156,20 @@ function submit(value: string, clicked = false) {
     else interpret()
     return
   }
-  const ack = cmd.commit()
+  for (const order of cmd.batch ?? [cmd]) {
+    const ack = order.commit!()
+    if (order.sender) history.push({ sender: order.sender, ack })
+    else
+      history.push(order.u ? { sender: order.u.id + ' Bridge', ack: ack.replace(/^S\d+ (?:· )?/, '') } : ack)
+  }
   if (!clicked) {
     target.clear()
     input.value = ''
-    binding = undefined
+    bindings.clear()
   }
-  add(ack)
-  refresh()
+  if (cmd.execute) pause(false)
+  else refresh()
+  chat.scrollTop = chat.scrollHeight
 }
 input.oninput = () => {
   target.clear()
@@ -172,12 +177,18 @@ input.oninput = () => {
   interpret()
 }
 input.onkeydown = (e) => {
-  if (e.isComposing) return
-  if (e.key !== 'Tab') cycle = []
+  if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return
+  if (e.key === ' ' && cycle.length && input.value.endsWith(' ')) {
+    e.preventDefault()
+    cycle = []
+    interpret()
+    return
+  }
+  if (e.key !== 'Tab' && e.key !== 'Shift') cycle = []
   {
     const result = target.move(e, input, preview, run)
     if (result !== undefined) {
-      if (result) showHint(el('hint'), { ...preview, note: result })
+      if (result) showHint(el('hint'), { ...preview, note: result }, input.value)
       else interpret()
       return
     }
@@ -193,26 +204,17 @@ input.onkeydown = (e) => {
   }
   if (e.key === 'Tab') {
     e.preventDefault()
-    if (e.shiftKey || e.repeat) return
+    if (e.repeat) return
     if (!cycle.length) {
-      const prefix = input.value.match(/\b([hso]\d*|f|p|fo\w*|pa\w*)$/i)?.[0]
-      if (prefix && (!preview.completion || preview.follow)) {
-        const options = [
-          'follow',
-          'patrol',
-          ...cells.map((p) => 'H' + (p.i + 1)),
-          ...run.ships.filter((u) => !preview.follow || u !== preview.u).map((u) => u.id),
-          ...run.layout.objectIds!,
-        ]
-        cycle = options
-          .filter((t) => t.toLowerCase().startsWith(prefix.toLowerCase()))
-          .map((t) => input.value.slice(0, -prefix.length) + t + ' ')
-        index = 0
-      }
-    }
-    if (!cycle.length && !preview.completion) return
+      const tail = splitOrders(input.value).at(-1)!.trimStart()
+      const prefix = input.value.slice(0, input.value.length - tail.length)
+      cycle = choices(run, expandCommand(tail), preview).map((option) => prefix + option)
+      index = e.shiftKey ? cycle.length - 1 : 0
+    } else index = (index + (e.shiftKey ? -1 : 1) + cycle.length) % cycle.length
+    if (!cycle.length) return
     target.clear()
-    input.value = cycle.length ? cycle[index++ % cycle.length] : preview.completion!
+    input.value = cycle[index]
+    if (cycle.length === 1) cycle = []
     input.setSelectionRange(input.value.length, input.value.length)
     interpret()
   }
@@ -298,13 +300,23 @@ canvas.onclick = (e) => {
   if (!p) return
   const ship = run.ships.find((u) => u.p === p)
   const rock = run.layout.rocks.indexOf(p.i)
-  const id = preview.overlay
-    ? 'H' + (p.i + 1)
-    : (ship?.id ?? (preview.follow && rock >= 0 ? run.layout.objectIds![rock] : undefined))
+  const entity = ship?.id ?? (rock >= 0 ? run.layout.objectIds![rock] : undefined)
+  const id =
+    entity &&
+    preview.u &&
+    preview.u !== ship &&
+    /\b(m|move)\b/i.test(expandCommand(splitOrders(input.value).at(-1)!))
+      ? entity
+      : preview.overlay
+        ? 'H' + (p.i + 1)
+        : (ship?.id ?? (preview.follow && rock >= 0 ? run.layout.objectIds![rock] : undefined))
   if (!id) return
   const pos = input.selectionStart ?? 0
   const before = input.value.slice(0, pos)
-  const partial = before.match(preview.overlay ? /\bh\d*$/i : preview.follow ? /\b[so]$/i : /$/)?.[0] ?? ''
+  const partial =
+    separateTokens(before).match(
+      preview.overlay ? /\b(?:h\d*|\d+)$/i : preview.follow ? /\b[so]$/i : /$/,
+    )?.[0] ?? ''
   const start = pos - partial.length
   input.setRangeText(
     (start && !/\s/.test(before[start - 1]) ? ' ' : '') + id + ' ',

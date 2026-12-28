@@ -1,3 +1,5 @@
+import { inquiry } from './status'
+import { expandCommand } from './spacing'
 import { location, projected } from './location'
 import {
   persistent,
@@ -14,6 +16,8 @@ export const short = ['e', 'ne', 'nw', 'w', 'sw', 'se', 'n', 's']
 const aliases = new Map([...short, ...headings.slice(0, 8)].map((s, i) => [s, i % 8]))
 aliases.set('right', 0).set('left', 3).set('up', 6).set('down', 7)
 export type Preview = {
+  sender?: string
+  batch?: Preview[]
   approach?: number
   overlay?: boolean
   follow?: boolean
@@ -27,6 +31,7 @@ export type Preview = {
   route?: Cell[]
   danger?: number
   canTarget?: boolean
+  waypoints?: Cell[]
   cursor?: Cell
   invalidTarget?: string
   commit?: () => string
@@ -34,6 +39,44 @@ export type Preview = {
   execute?: boolean
 }
 export function parse(run: Run, input: string): Preview {
+  const commands = splitOrders(input)
+  if (commands.length === 1) return single(run, input)
+  const batch = commands.map((command) => single(run, command))
+  const last = batch.at(-1)!
+  const seen = new Set<Pilot>()
+  for (const [i, item] of batch.entries()) {
+    if (item.execute && i === batch.length - 1) break
+    if (!item.commit) {
+      if (i === batch.length - 1)
+        return commands[i].trim()
+          ? last
+          : { text: 'Next command', missing: 'Next command · Tab to choose a ship' }
+      return { text: 'Command ' + (i + 1) + ' · ' + (item.execute ? 'Put Execute last.' : item.text) }
+    }
+    if (item.u && !item.sender) {
+      if (item.report && seen.has(item.u))
+        return { text: 'Reply to ' + item.report.ref + ' before other orders for ' + item.u.id + '.' }
+      seen.add(item.u)
+    }
+  }
+  // All commands are validated before any queue changes. No time passes between submissions.
+  const orders = last.execute ? batch.slice(0, -1) : batch
+  return { ...last, batch: orders, commit: () => orders.map((item) => item.commit!()).join('\n') }
+}
+
+export function splitOrders(input: string) {
+  const commands: string[] = []
+  for (const part of input.split(',')) {
+    const leg = /^\s*([a-z]+)\s+(\d+)\s*!?\s*$/i.exec(part)
+    if (commands.length && leg && aliases.has(leg[1].toLowerCase()))
+      commands[commands.length - 1] += ',' + part
+    else commands.push(part)
+  }
+  return commands
+}
+
+function single(run: Run, input: string): Preview {
+  input = expandCommand(input)
   const result = interpret(run, input)
   result.overlay = /\b(m|move|p|patrol|h\d*)\b/i.test(input)
   result.follow = /\b(f|follow)\b/i.test(input)
@@ -42,6 +85,7 @@ export function parse(run: Run, input: string): Preview {
 }
 function interpret(run: Run, input: string): Preview {
   const raw = input.trim().toLowerCase()
+  if (/help|status|^(xo|fo)$/.test(raw)) return inquiry(run, raw)
   if (raw === 'e' || raw === 'execute')
     return {
       text: run.paused ? 'Resume simulation' : 'Already running',
@@ -51,8 +95,18 @@ function interpret(run: Run, input: string): Preview {
       execute: true,
     }
   if (raw.indexOf('!') !== raw.lastIndexOf('!')) return { text: 'Use a single ! before or after the order.' }
+  const response = /^(n\d+|s\d+)(?:\s+(s\d+))?\s+(follow|move)$/.exec(raw)
+  if (response) {
+    const [, id, attached, verb] = response
+    const report = run.reports.find((r) => [r.ref, r.ship.id].includes(id.toUpperCase()))
+    if (report?.choices.includes('Follow') && (!attached || attached.toUpperCase() === report.ship.id)) {
+      const text = report.ship.id + ' · ' + verb + ' ' + report.order.entityId
+      return { text, recognized: text, u: report.ship, report, commit: () => run.answer(report, verb) }
+    }
+  }
   const urgent = raw.startsWith('!') || raw.endsWith('!')
-  if (/\b(f|follow|p|patrol|[oh]\d*)\b/.test(raw)) return location(run, raw, urgent)
+  if (/\b(f|follow|p|patrol|[oh]\d*)\b/.test(raw) || (raw.match(/\bs(?:hip)?\d+\b/g)?.length ?? 0) > 1)
+    return location(run, raw, urgent)
   let u: Pilot | undefined,
     ref: Report | undefined,
     d: number | undefined,
@@ -193,7 +247,7 @@ function interpret(run: Run, input: string): Preview {
         commit: () => {
           ship.held = false
           run.schedule()
-          return ship.id + ' resumed.'
+          return ship.id + ' · Yes, Captain. We will resume the queue.'
         },
       }
     const r = ship.report
@@ -204,7 +258,7 @@ function interpret(run: Run, input: string): Preview {
         commit: () => run.issue(ship, [], true, true),
       }
     if (!r || verb === 'resume') return error('No matching request from ' + ship.id)
-    const title = r.ref + ' · ' + ship.id + ' · Helm — ' + r.text
+    const title = r.ref + ' · ' + ship.id + ' Bridge — ' + r.text
     if (!verb)
       return {
         u,

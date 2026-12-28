@@ -25,20 +25,20 @@
           <option value="3000">0.3×</option>
         </select></label
       >
+      <button id="execute">Pause</button>
+      <button id="reset">Reset local storage</button>
+      <button id="new">New sandbox</button>
       <button id="restart">↻ Restart scenario</button>
     </header>
     <main>
       <canvas aria-label="Navigation arena"></canvas>
-      <footer>
-        <span>Right-click to pause and choose a hex to place a ship or asteroid</span
-        ><button id="new">New sandbox</button><button id="reset">Reset local storage</button>
-      </footer>
+      <footer id="orders" aria-label="Selected ship"></footer>
     </main>
     <aside>
       <h2><i></i>Crew channel</h2>
       <div id="chat" role="log"></div>
       <section>
-        <div id="orders"></div>
+        <div class="syntax">Ship <span>›</span> Command <span>›</span> Parameters</div>
         <div id="hint" aria-live="polite"></div>
         <form>
           <input
@@ -51,7 +51,6 @@
             autofocus
           /><button aria-label="Send order">↵</button>
         </form>
-        <button id="execute">Pause</button>
       </section>
     </aside>
     <div id="menu" hidden>

@@ -29,7 +29,7 @@ header {
   grid-column: 1/-1;
   padding: 13px 20px;
   border-bottom: 1px solid var(--line);
-  gap: 2vw;
+  gap: 1vw;
   flex-wrap: wrap;
 }
 strong {
@@ -99,11 +99,27 @@ footer {
   flex-wrap: wrap;
   border-top: 1px solid var(--line);
 }
-footer span {
-  margin-right: auto;
+footer {
+  min-height: 56px;
+  overflow-wrap: anywhere;
 }
-footer button {
+#reset {
   background: transparent;
+  color: var(--dim);
+  border-color: transparent;
+  font-size: 13px;
+}
+.syntax {
+  color: var(--dim);
+  font-size: 13px;
+  font-weight: 600;
+  word-spacing: 3px;
+}
+.syntax span {
+  color: #6991ab;
+}
+#hint:empty {
+  margin: 0 0 10px;
 }
 aside {
   border-left: 1px solid var(--line);
@@ -162,7 +178,7 @@ section {
 }
 #hint {
   font-size: 14px;
-  color: #ffdc95;
+  color: var(--dim);
   margin: 10px 0;
   overflow-wrap: anywhere;
 }
@@ -180,17 +196,10 @@ input {
   outline: 2px solid var(--cyan);
 }
 #execute {
-  margin-top: 12px;
+  min-width: 138px;
   background: var(--cyan);
   color: #082035;
-  width: 100%;
-  padding: 11px;
-}
-kbd {
-  margin-left: 12px;
-  border: 1px solid #167088;
-  padding: 2px 6px;
-  border-radius: 4px;
+  padding: 11px 18px;
 }
 #menu {
   position: fixed;

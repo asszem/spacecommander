@@ -28,3 +28,4 @@ M1 · prompts/005-navigation-sandbox.md · mechanics 0.1.0
 M1 · 006 Phase A
 - Added continuous per-ship scheduling, location orders, Follow, reversible Patrol, safety recovery and reusable crew references. Retained 005 keyboard plotting and authored layouts.
 - Typecheck, lint, 45 tests, production build and isolated Chromium checks passed. Tested H88 → H92 with H90 blocked on return and a three-ship run with S2 at H87 and S3 at H120. Manual evaluation pending. Phase B deferred.
+- Owner follow-up moved controls to the header and selected-ship status to the footer, muted cell labels, added notification autoscroll and contextual Tab / Shift+Tab completion. Production Chromium checks, build, lint and 45 tests passed.

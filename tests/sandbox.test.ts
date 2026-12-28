@@ -251,3 +251,120 @@ test('reject malformed locations and self follow', () => {
   ])
     assert.equal(parse(r, cmd).commit, undefined, cmd)
 })
+test('entity moves snapshot the original hex and offer explicit retargeting', () => {
+  for (const reply of ['follow', 'move', 'stop']) {
+    const layout = fresh()
+    layout.ships.push({ id: 'S2', i: 91, e: 100 })
+    const run = new Run(layout),
+      u = run.ships[0]
+    send(run, 'S1 E')
+    assert.match(send(run, 'S1 move S2'), /move to H92/)
+    send(run, 'S2 E 3')
+    run.advance(6000)
+    assert.equal(u.p.i, 91)
+    assert.match(u.report!.text, /moved away/)
+    assert.deepEqual(u.report!.choices, ['Follow', 'Move', 'Stop'])
+    send(run, 'N1 S1 ' + reply)
+    run.advance(3000)
+    assert.equal(u.p.i, reply === 'stop' ? 91 : 93)
+    assert.equal(u.queue.length, reply === 'follow' ? 1 : 0)
+  }
+})
+test('asteroid move ends adjacent and patrol accepts mixed separators', () => {
+  const l = fresh()
+  l.rocks.push(91)
+  const r = new Run(l),
+    u = r.ships[0]
+  send(r, 'S1 m O1')
+  r.advance(4000)
+  assert.equal(u.p.i, 90)
+  assert.equal(u.queue.length, 0)
+  send(r, 'S1 p H12-h14 h5')
+  assert.deepEqual(
+    u.queue[0].patrol?.map((p) => p.i),
+    [11, 13, 4],
+  )
+})
+
+test('compact orders preserve full IDs, distances and waypoint order', () => {
+  const l = fresh()
+  l.ships.push({ id: 'S3', i: 50, e: 100 }, { id: 'S12', i: 70, e: 100 })
+  l.rocks.push(20)
+  const run = new Run(l)
+  for (const [compact, spaced] of [
+    ['s3mh12', 'S3 m H12'],
+    ['s1m23', 'S1 m H23'],
+    ['S1 move 23!', 'S1 move H23!'],
+    ['s1 m ne 3', 'S1 NE 3'],
+    ['s1 m 3 ne', 'S1 NE 3'],
+    ['s1p12-14 5', 'S1 p H12 H14 H5'],
+    ['s1ph12h13', 'S1 p H12 H13'],
+    ['S12PatrolH12-H14h5', 'S12 patrol H12 H14 H5'],
+    ['s1fs3', 'S1 f S3'],
+    ['s3moveo1', 'S3 move O1'],
+    ['s1mne2!', 'S1 m NE 2!'],
+    ['s1east12', 'S1 east 12'],
+    ['h12s3', 'H12 S3'],
+  ]) {
+    const p = parse(run, compact)
+    assert.ok(p.commit, compact)
+    assert.equal(p.text, parse(run, spaced).text)
+    assert.deepEqual(p.route, parse(run, spaced).route)
+  }
+  assert.equal(parse(run, 's1mh12h13').commit, undefined)
+  send(run, 's1ph12h13')
+  assert.deepEqual(
+    run.ships[0].queue[0].patrol?.map((p) => p.i),
+    [11, 12],
+  )
+})
+test('comma orders share one clock instant, preserve legs and validate before submission', () => {
+  const layout = fresh()
+  layout.ships.push({ id: 'S2', i: 20, e: 100 })
+  const run = new Run(layout)
+  run.advance(321)
+  for (const line of ['S1 E,', 'S1 E,,S2 E', 'S1 E, S2 junk', 'S1 E, E, S2 E']) {
+    assert.equal(parse(run, line).commit, undefined, line)
+  }
+  assert.equal(run.ships[0].queue.length, 0)
+  const line = 'S1 E 2, NE 1, s2w2, S1 p 12-14'
+  assert.equal(parse(run, line).u?.id, 'S1')
+  send(run, line)
+  const [a, b] = run.ships
+  assert.equal(a.action!.start, 471)
+  assert.equal(a.action!.at, b.action!.at)
+  assert.equal(a.queue.length, 3)
+  assert.equal(b.queue.length, 1)
+  run.advance(750)
+  assert.equal(a.p.i, 88)
+  assert.equal(b.p.i, 19)
+})
+test('status reports live positions and pending instructions without advancing orders', () => {
+  const l = fresh()
+  l.rocks.push(89)
+  const r = new Run(l)
+  send(r, 'S1 E 3')
+  send(r, 'S1 W')
+  r.advance(2000)
+  const snapshot = JSON.stringify([r.now, r.ships[0].queue, r.ships[0].e])
+  assert.match(send(r, 's1status'), /H89.*399 energy.*N1.*Queued.*west/)
+  assert.equal(send(r, 'status xo'), send(r, 'FO status'))
+  assert.equal(JSON.stringify([r.now, r.ships[0].queue, r.ships[0].e]), snapshot)
+  for (const invalid of ['S5 status', 'S1 status E', 'status', 'S1 status status'])
+    assert.equal(parse(r, invalid).commit, undefined)
+})
+test('help reflects available replies and held queues without changing orders', () => {
+  const l = fresh()
+  l.rocks.push(88)
+  const r = new Run(l)
+  assert.equal(send(r, 'FO help'), send(r, 'xo help'))
+  assert.doesNotMatch(send(r, 'S1 help'), /S1 stop/)
+  send(r, 'S1 E')
+  send(r, 'S1 W')
+  r.advance(1000)
+  assert.match(send(r, 'help S1'), /N1.*Wait, Stop, Navigate/)
+  send(r, 'N1 stop')
+  assert.match(send(r, 's1help'), /S1 resume/)
+  assert.equal(r.ships[0].queue.length, 1)
+  assert.equal(parse(r, 'S2 help').commit, undefined)
+})

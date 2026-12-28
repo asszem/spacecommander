@@ -1,5 +1,7 @@
 import { parse, short, type Preview } from '../commands/sandbox'
-import { hex } from '../simulation/sandbox'
+import { cells } from '../board'
+import { projected } from '../commands/location'
+import { hex, trace } from '../simulation/sandbox'
 import type { Run } from '../simulation/sandbox'
 
 // Physical keypad codes keep diagonal controls available with Num Lock off.
@@ -21,9 +23,11 @@ const directions = new Map(
 )
 const opposite = [3, 4, 5, 0, 1, 2, 7, 6]
 export class Target {
+  private plotting = false
   private base = ''
   private steps: number[] = []
   clear() {
+    this.plotting = false
     this.steps = []
     this.base = ''
   }
@@ -39,8 +43,15 @@ export class Target {
     const prefix = this.base.trim().replace(/!$/, '').trimEnd()
     return prefix + ' ' + legs.join(', ') + (this.base.trim().endsWith('!') ? '!' : '')
   }
-  decorate(p: Preview) {
+  decorate(p: Preview, value: string, run: Run) {
     if (!p.u) return
+    if (/\b(p|patrol)\b/i.test(value)) {
+      const points = Array.from(value.matchAll(/\bh(\d+)\b/gi), (m) => cells[+m[1] - 1]).filter(Boolean)
+      p.waypoints = points
+      p.cursor = points.at(-1) ?? trace(p.u, projected(run, p.u, value.includes('!'))).route.at(-1) ?? p.u.p
+      p.note = [p.note, 'Arrows or keypad · Space pins · Enter submits'].filter(Boolean).join(' · ')
+      return
+    }
     if (p.canTarget) {
       p.cursor = p.route?.at(-1) ?? p.u.p
       const hint = p.u.report
@@ -66,7 +77,7 @@ export class Target {
   move(e: KeyboardEvent, input: HTMLInputElement, p: Preview, run: Run) {
     if (
       !p.u ||
-      (!p.canTarget && !this.steps.length) ||
+      (!p.waypoints && !p.canTarget && !this.steps.length) ||
       e.ctrlKey ||
       e.altKey ||
       e.metaKey ||
@@ -76,6 +87,21 @@ export class Target {
       return
     if (input.selectionStart !== input.value.length || input.selectionEnd !== input.value.length) return
     const d = directions.get(e.code || e.key)
+    if (p.waypoints && p.cursor) {
+      if (e.key === ' ') {
+        this.plotting = false
+        return
+      }
+      if (d === undefined) return
+      e.preventDefault()
+      if (!this.plotting) this.base = input.value
+      const next = trace({ ...p.u, p: p.cursor, vertical: undefined }, [{ d, left: 1 }]).route[0]
+      if (!next) return 'Board edge'
+      const prefix = this.base.trimEnd().replace(/!$/, '').trimEnd()
+      input.value = prefix + ' ' + hex(next) + (this.base.trimEnd().endsWith('!') ? '!' : '')
+      this.plotting = true
+      return ''
+    }
     const undo = e.key === 'Backspace' && this.steps.length
     if (d === undefined && !undo) return
     e.preventDefault()

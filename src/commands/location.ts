@@ -3,6 +3,7 @@ import { describe, hex, persistent, trace, type Run, type Pilot, type Order } fr
 import type { Preview } from './sandbox'
 
 export function location(run: Run, raw: string, urgent: boolean): Preview {
+  if (/\b(p|patrol)\b/.test(raw)) raw = raw.replace(/(h\d+)\s*-\s*(?=h\d+\b)/g, '$1 ')
   const tokens = raw
     .replace(/^!|!$/g, '')
     .trim()
@@ -22,7 +23,13 @@ export function location(run: Run, raw: string, urgent: boolean): Preview {
   const order: Order = { d: 8, left: 0 }
   const goals = points.map((t) => cells[+t.slice(1) - 1])
   if (goals.some((p, i) => !p || hex(p) !== points[i])) return fail('Choose H1–H' + cells.length)
-  if (follow) {
+  if (!patrol && !follow && !points.length && ids.length + rocks.length === 2) {
+    const id = ids[1] ?? rocks[0]
+    const goal = run.entity(id)
+    if (!goal || id === u.id) return fail('Choose another ship or asteroid.')
+    order.goal = goal
+    order.entityId = id
+  } else if (follow) {
     if (points.length) return fail('Use Move for a hex. Follow a ship or asteroid.')
     const id = ids[1] ?? rocks[0]
     if (ids.length + rocks.length !== 2 || u.id === id || !run.entity(id))
@@ -58,7 +65,7 @@ export function location(run: Run, raw: string, urgent: boolean): Preview {
       ? goals.length === 1
         ? 'Patrol ' + hex(start) + ' ↔ ' + points[0]
         : (copy.approach ? 'Approach ' + points[0] + ', then ' : '') + describe(order)
-      : describe(order)
+      : describe(order) + (order.entityId ? ' · ' + order.entityId + ' · Stop adjacent if occupied' : '')
   const text =
     'Ship ' +
     u.id +

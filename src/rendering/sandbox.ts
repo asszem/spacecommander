@@ -38,18 +38,31 @@ export function draw(run: Run, preview: Preview, hover?: Cell) {
     if (edge) dot(last.x, last.y, 0.79, '#ff836740')
     c.globalAlpha = 1
   }
-  const occupied = (p: Cell) =>
-    run.ships.some((u) => u.p === p || u.action?.to === p) || run.layout.rocks.includes(p.i)
   if (preview.overlay) {
+    // Use whole font sizes so small labels survive browser font rounding.
+    c.save()
+    c.scale(1 / 32, 1 / 32)
     c.textAlign = 'center'
     c.textBaseline = 'middle'
-    for (const p of cells) {
-      if (occupied(p)) continue
-      const hit = preview.match && ('H' + (p.i + 1)).startsWith(preview.match)
-      c.fillStyle = hit ? '#ffe09b' : '#c3d6e8'
-      c.font = hit ? 'bold .52px system-ui' : '.42px system-ui'
-      c.fillText(String(p.i + 1), p.x, p.y, 1.35)
+    const occupied = new Set(run.layout.rocks)
+    for (const ship of run.ships) {
+      occupied.add(ship.p.i)
+      const action = ship.action
+      if (action?.to && run.now > action.start) occupied.add(action.to.i)
     }
+    c.strokeStyle = '#091528'
+    c.lineWidth = 2
+    c.lineJoin = 'round'
+    for (const p of cells) {
+      const hit = preview.match && preview.match.length > 1 && ('H' + (p.i + 1)).startsWith(preview.match)
+      c.fillStyle = hit ? '#93caff' : '#628bc0'
+      c.font = hit ? 'bold 15px system-ui' : '500 13px system-ui'
+      const label = String(p.i + 1)
+      const y = p.y * 32 - (occupied.has(p.i) ? 17 : 0)
+      c.strokeText(label, p.x * 32, y, 36)
+      c.fillText(label, p.x * 32, y, 36)
+    }
+    c.restore()
   }
   for (const i of run.layout.rocks) {
     const { x, y } = cells[i]
@@ -118,17 +131,11 @@ export function draw(run: Run, preview: Preview, hover?: Cell) {
     c.restore()
   }
 
-  if (preview.overlay) {
-    c.font = 'bold .39px system-ui'
-    c.textAlign = 'center'
-    c.textBaseline = 'middle'
-    for (const p of cells)
-      if (occupied(p)) {
-        c.fillStyle = '#08182d'
-        c.fillRect(p.x - 0.55, p.y - 0.77, 1.1, 0.45)
-        c.fillStyle = '#ffe09b'
-        c.fillText(String(p.i + 1), p.x, p.y - 0.55, 1)
-      }
+  for (const point of preview.waypoints ?? []) {
+    dot(point.x, point.y, 0.39, '#ffe09b33')
+    c.strokeStyle = '#ffe09b'
+    c.lineWidth = 0.055
+    c.stroke()
   }
   if (preview.cursor) {
     const { x, y } = preview.cursor
