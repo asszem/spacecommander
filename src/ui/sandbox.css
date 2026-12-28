@@ -109,15 +109,6 @@ footer {
   border-color: transparent;
   font-size: 13px;
 }
-.syntax {
-  color: var(--dim);
-  font-size: 13px;
-  font-weight: 600;
-  word-spacing: 3px;
-}
-.syntax span {
-  color: #6991ab;
-}
 #hint:empty {
   margin: 0 0 10px;
 }
@@ -257,7 +248,7 @@ article.outgoing {
   color: #bac3cf;
 }
 .missing {
-  border-bottom: 1px dashed #8290a4;
+  border-bottom: 1px dotted #bac3cf;
 }
 .suggestion {
   font: 12px monospace;
@@ -268,4 +259,23 @@ article.outgoing {
 .note {
   width: 100%;
   font-size: 13px;
+}
+.guide h3 {
+  color: var(--cyan);
+  margin: 14px 0 5px;
+  font-size: 15px;
+}
+.guide div {
+  margin-bottom: 7px;
+  color: #bac3cf;
+}
+.guide code {
+  color: white;
+  font-size: 14px;
+}
+.guide kbd {
+  color: #ffe09b;
+  font-weight: bold;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }

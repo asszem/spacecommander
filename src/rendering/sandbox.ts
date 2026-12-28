@@ -109,6 +109,13 @@ export function draw(run: Run, preview: Preview, hover?: Cell) {
       c.translate(0, 0.27)
       c.scale(0.66, 0.66)
     }
+    const member = preview.groupMembers?.includes(u.id)
+    if (member) {
+      dot(0, 0, 0.95, '#ffe09b36')
+      c.strokeStyle = '#ffe09b'
+      c.lineWidth = 0.065
+      c.stroke()
+    }
     dot(0, 0, 0.81, '#08182dea')
     c.strokeStyle = u.report ? '#ff9672' : preview.u === u || preview.follow ? '#ffe09b' : cyan
     c.lineWidth = 0.05
@@ -117,7 +124,7 @@ export function draw(run: Run, preview: Preview, hover?: Cell) {
     c.save()
     if (next) c.rotate(Math.atan2(next.y - u.p.y, next.x - u.p.x) + Math.PI / 2)
     c.scale(0.008, 0.008)
-    c.fillStyle = cyan
+    c.fillStyle = member ? '#ffe09b' : cyan
     c.fill(hull)
     c.restore()
     c.textAlign = 'center'

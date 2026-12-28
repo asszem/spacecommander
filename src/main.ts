@@ -1,5 +1,9 @@
-import { expandCommand, separateTokens } from './commands/spacing'
-import { choices } from './ui/completion'
+import { firstOfficer } from './commands/status'
+import { guideText } from './commands/help'
+import { showGuide } from './ui/commandGuide'
+import { CommandHistory } from './ui/commandHistory'
+import { expandCommand, namePrefix, separateTokens } from './commands/spacing'
+import { choices, type Choice } from './ui/completion'
 import { showShip } from './ui/shipStatus'
 import { Target } from './ui/target'
 import { showHint } from './ui/commandHint'
@@ -23,7 +27,7 @@ let fraction = 0,
   previous = performance.now()
 const bindings = new Map<string, Report | null>()
 let selected = 'S1'
-let cycle: string[] = [],
+let cycle: Choice[] = [],
   index = 0
 const history: (string | Report | { command: string } | { sender: string; ack: string })[] = []
 function add(message: string | Report) {
@@ -42,7 +46,8 @@ function renderChat(latest = false) {
       card.append(item)
     } else if ('sender' in item) {
       title.textContent = item.sender
-      card.append(item.ack)
+      if (item.ack === guideText) showGuide(card, run.paused)
+      else card.append(item.ack)
     } else if ('command' in item) {
       card.className = 'outgoing'
       title.textContent = 'You'
@@ -78,6 +83,7 @@ function interpret() {
   const expanded = commands.at(-1)!
   const refs = new Set(
     commands
+      .filter((command) => !namePrefix.test(command))
       .join(' ')
       .toUpperCase()
       .match(/\bN\d+\b/g),
@@ -92,7 +98,7 @@ function interpret() {
   if (preview.u) selected = preview.u.id
   const ship = run.ships.find((u) => u.id === selected) ?? run.ships[0]
   showShip(el('orders'), ship, run.paused)
-  showHint(el('hint'), preview, expanded || input.value, cycle, index)
+  showHint(el('hint'), run, preview, expanded, cycle, index)
   if (atBottom) chat.scrollTop = chat.scrollHeight
   paint()
 }
@@ -105,6 +111,7 @@ function refresh() {
   renderChat(latest)
 }
 function restart(layout: Layout) {
+  commandHistory.finish()
   target.clear()
   selected = 'S1'
   run = new Run(layout)
@@ -121,13 +128,14 @@ function restart(layout: Layout) {
   ms.value = String(layout.ms)
   history.length = 0
   history.push({
-    sender: 'First Officer',
+    sender: firstOfficer,
     ack: 'Welcome aboard, Captain. All systems are nominal. We’re ready to go. If you need help, type XO help.',
   })
   refresh()
   input.focus()
 }
 function pause(value: boolean) {
+  cycle = []
   run.paused = value
   previous = performance.now()
   menu.hidden = true
@@ -144,7 +152,11 @@ function submit(value: string, clicked = false) {
   input.focus()
   cycle = []
   const cmd = clicked ? parse(run, value) : preview
-  if (cmd.execute || cmd.commit) history.push({ command: value.trim() })
+  if (cmd.execute || cmd.commit) {
+    const command = value.trim()
+    history.push({ command })
+    commandHistory.record(command)
+  }
   if (cmd.execute && !cmd.batch) {
     input.value = ''
     if (!run.paused) add('Simulation already running.')
@@ -169,36 +181,68 @@ function submit(value: string, clicked = false) {
   }
   if (cmd.execute) pause(false)
   else refresh()
-  chat.scrollTop = chat.scrollHeight
+  const guide = chat.querySelector('.guide:last-child')
+  if (guide) guide.scrollIntoView({ block: 'start' })
+  else chat.scrollTop = chat.scrollHeight
 }
-input.oninput = () => {
+input.oninput = (event) => {
+  commandHistory.finish()
+  // Select only on entry into rename mode. Deletion and cursor edits stay native.
+  const tail = splitOrders(input.value).at(-1)!
+  const prefix = namePrefix.exec(tail)
+  if (prefix?.[0] === tail && event instanceof InputEvent && event.inputType === 'insertText') {
+    const name = run.groups.get(prefix[1].toUpperCase())?.name
+    if (name && input.selectionStart === input.value.length) {
+      if (!input.value.endsWith(' ')) input.value += ' '
+      const start = input.value.length
+      input.value += name
+      input.setSelectionRange(start, input.value.length)
+    }
+  }
   target.clear()
   cycle = []
   interpret()
 }
 input.onkeydown = (e) => {
   if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return
-  if (e.key === ' ' && cycle.length && input.value.endsWith(' ')) {
+  if (e.key === ' ' && cycle.length) {
     e.preventDefault()
+    if (cycle[index].label === 'Ship' && input.value.endsWith('Ship')) input.value += ' '
     cycle = []
     interpret()
     return
   }
   if (e.key !== 'Tab' && e.key !== 'Shift') cycle = []
-  {
+  const vertical = e.key === 'ArrowUp' || e.key === 'ArrowDown'
+  const recall = vertical && !e.shiftKey && !e.code.startsWith('Numpad')
+  // Recalled movement commands must not capture the next history keystroke.
+  if (!recall || !commandHistory.browsing) {
     const result = target.move(e, input, preview, run)
     if (result !== undefined) {
-      if (result) showHint(el('hint'), { ...preview, note: result }, input.value)
+      commandHistory.finish()
+      if (result) showHint(el('hint'), run, { ...preview, note: result }, input.value)
       else interpret()
       return
     }
+  }
+  if (recall) {
+    const command = commandHistory.recall(input.value, e.key === 'ArrowUp' ? -1 : 1)
+    if (command !== undefined) {
+      e.preventDefault()
+      target.clear()
+      bindings.clear()
+      input.value = command
+      input.setSelectionRange(command.length, command.length)
+      interpret()
+    }
+    return
   }
   if (e.key === 'Enter' && e.repeat) e.preventDefault()
   if (e.key === 'Escape' && !e.isComposing && !e.repeat) {
     e.preventDefault()
     if (!input.value) el('restart').focus()
     else {
-      input.value = ''
+      input.value = commandHistory.finish()
       input.dispatchEvent(new Event('input'))
     }
   }
@@ -208,12 +252,17 @@ input.onkeydown = (e) => {
     if (!cycle.length) {
       const tail = splitOrders(input.value).at(-1)!.trimStart()
       const prefix = input.value.slice(0, input.value.length - tail.length)
-      cycle = choices(run, expandCommand(tail), preview).map((option) => prefix + option)
+      const expanded = expandCommand(tail)
+      const { options } = choices(run, expanded, preview)
+      if (!options.length && preview.completion && !preview.sender)
+        options.push({ label: preview.completion, value: preview.completion })
+      cycle = options.map((option) => ({ ...option, value: prefix + option.value }))
       index = e.shiftKey ? cycle.length - 1 : 0
     } else index = (index + (e.shiftKey ? -1 : 1) + cycle.length) % cycle.length
     if (!cycle.length) return
     target.clear()
-    input.value = cycle[index]
+    commandHistory.finish()
+    input.value = cycle[index].value
     if (cycle.length === 1) cycle = []
     input.setSelectionRange(input.value.length, input.value.length)
     interpret()
@@ -230,9 +279,10 @@ el('new').onclick = () => {
   save(run.layout, add)
 }
 el('reset').onclick = () => {
-  if (confirm('Remove this sandbox and its saved playback settings?')) {
+  if (confirm('Remove this sandbox, saved playback settings and command history?')) {
     restart(fresh())
     save(null, add)
+    commandHistory.clear()
   }
 }
 ms.onchange = () => {
@@ -347,9 +397,10 @@ function frame(now: number) {
   if (!document.hidden && delta > 0 && delta < 500) advance(delta)
   requestAnimationFrame(frame)
 }
-let warning = ''
-restart(load((message) => (warning = message)))
-if (warning) add(warning)
+const warnings: string[] = []
+const commandHistory = new CommandHistory((message) => (run ? add(message) : warnings.push(message)))
+restart(load((message) => warnings.push(message)))
+warnings.forEach(add)
 new ResizeObserver(paint).observe(canvas)
 Object.assign(window, {
   advanceTime: (ms: number) => {
@@ -361,6 +412,7 @@ Object.assign(window, {
       phase: run.paused ? 'paused' : 'running',
       time: run.now,
       overlay: preview.overlay ? cells.length : 0,
+      groups: Object.fromEntries(run.groups),
       objects: run.layout.objectIds,
       rocks: run.layout.rocks,
       ships: run.ships.map((u) => ({

@@ -299,6 +299,9 @@ test('compact orders preserve full IDs, distances and waypoint order', () => {
     ['s1 m 3 ne', 'S1 NE 3'],
     ['s1p12-14 5', 'S1 p H12 H14 H5'],
     ['s1ph12h13', 'S1 p H12 H13'],
+    ['Ship 12 m ne 2', 'S12 move NE 2'],
+    ['Ship s12 m ne 2', 'S12 move NE 2'],
+    ['ShipS12mne2', 'S12 move NE 2'],
     ['S12PatrolH12-H14h5', 'S12 patrol H12 H14 H5'],
     ['s1fs3', 'S1 f S3'],
     ['s3moveo1', 'S3 move O1'],
@@ -348,16 +351,16 @@ test('status reports live positions and pending instructions without advancing o
   r.advance(2000)
   const snapshot = JSON.stringify([r.now, r.ships[0].queue, r.ships[0].e])
   assert.match(send(r, 's1status'), /H89.*399 energy.*N1.*Queued.*west/)
-  assert.equal(send(r, 'status xo'), send(r, 'FO status'))
+  assert.equal(send(r, 'status xo'), send(r, 'XO status'))
   assert.equal(JSON.stringify([r.now, r.ships[0].queue, r.ships[0].e]), snapshot)
-  for (const invalid of ['S5 status', 'S1 status E', 'status', 'S1 status status'])
+  for (const invalid of ['FO', 'FO status', 'fo help', 'foh', 'status fo', 'S5 status', 'S1 status E', 'status', 'S1 status status'])
     assert.equal(parse(r, invalid).commit, undefined)
 })
 test('help reflects available replies and held queues without changing orders', () => {
   const l = fresh()
   l.rocks.push(88)
   const r = new Run(l)
-  assert.equal(send(r, 'FO help'), send(r, 'xo help'))
+  assert.equal(send(r, 'xoh'), send(r, 'xo help'))
   assert.doesNotMatch(send(r, 'S1 help'), /S1 stop/)
   send(r, 'S1 E')
   send(r, 'S1 W')

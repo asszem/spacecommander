@@ -1,6 +1,7 @@
 {
   "developmentPlayback": true,
   "enemySchedule": true,
+  "commandHistoryLimit": 100,
   "historyTicks": 5,
   "title": "Space Commander",
   "colors": ["#55e8fd", "#ff8669", "#c098ff", "#fbd563", "#80f698", "#ff83cf"],

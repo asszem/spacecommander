@@ -50,6 +50,8 @@ test('execution configuration rejects unknown policies, impossible timings and o
   }
 })
 test('bounded inspection settings', () => {
+  for (const commandHistoryLimit of [0, -1, 1.5])
+    assert.throws(() => validateConfig(match, ai, controls, { ...view, commandHistoryLimit }))
   for (const historyTicks of [-1, 51, 2.1])
     assert.throws(() => validateConfig(match, ai, controls, { ...view, historyTicks }))
   for (const k of ['developmentPlayback', 'enemySchedule'])

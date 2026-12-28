@@ -36,17 +36,19 @@ function summary(u: Pilot, paused: boolean) {
     .join(' · ')
 }
 
+export const firstOfficer = 'First Officer (XO)'
+
 export function inquiry(run: Run, input: string): Preview {
   const guide = input.includes('help')
   const request =
-    /^(?:(xo|fo)(?:\s*(?:help|status))?|((?:ship|s)\d+)\s+(?:help|status)|(?:help|status)\s+(xo|fo|(?:ship|s)\d+))$/.exec(
+    /^(?:(xo)(?:\s*(?:help|status))?|((?:ship|s)\d+)\s+(?:help|status)|(?:help|status)\s+(xo|(?:ship|s)\d+))$/.exec(
       input,
     )
   const target = request?.slice(1).find(Boolean)?.replace(/^ship/, 's').toUpperCase()
-  if (target === 'XO' || target === 'FO') {
+  if (target === 'XO') {
     return {
-      text: guide ? 'First Officer · Command guide' : 'First Officer · Fleet status',
-      sender: 'First Officer',
+      text: firstOfficer + (guide ? ' · Command guide' : ' · Fleet status'),
+      sender: firstOfficer,
       commit: () =>
         guide
           ? help(run)
@@ -54,7 +56,7 @@ export function inquiry(run: Run, input: string): Preview {
     }
   }
   const u = run.ships.find((ship) => ship.id === target)
-  if (!u) return { text: 'Request ' + (guide ? 'help' : 'status') + ' from a live ship, XO or FO.' }
+  if (!u) return { text: 'Request ' + (guide ? 'help' : 'status') + ' from a live ship or XO.' }
   return {
     u,
     text: u.id + (guide ? ' · Ship commands' : ' · Ship status'),

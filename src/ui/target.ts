@@ -49,19 +49,18 @@ export class Target {
       const points = Array.from(value.matchAll(/\bh(\d+)\b/gi), (m) => cells[+m[1] - 1]).filter(Boolean)
       p.waypoints = points
       p.cursor = points.at(-1) ?? trace(p.u, projected(run, p.u, value.includes('!'))).route.at(-1) ?? p.u.p
-      p.note = [p.note, 'Arrows or keypad · Space pins · Enter submits'].filter(Boolean).join(' · ')
+      p.note = [p.note, 'Space pins · Enter submits'].filter(Boolean).join(' · ')
       return
     }
     if (p.canTarget) {
       p.cursor = p.route?.at(-1) ?? p.u.p
-      const hint = p.u.report
+      p.note = p.u.report
         ? p.u.report.choices.join(' / ')
         : p.u.held
           ? 'Resume'
           : p.route
             ? 'From queue end · ! to replace'
             : ''
-      p.note = [hint, 'Arrows or keypad 7 9 1 3 to plot'].filter(Boolean).join(' · ')
     } else if (this.steps.length && p.route) {
       if (p.invalidTarget) {
         p.commit = undefined

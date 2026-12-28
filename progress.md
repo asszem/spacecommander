@@ -29,3 +29,11 @@ M1 · 006 Phase A
 - Added continuous per-ship scheduling, location orders, Follow, reversible Patrol, safety recovery and reusable crew references. Retained 005 keyboard plotting and authored layouts.
 - Typecheck, lint, 45 tests, production build and isolated Chromium checks passed. Tested H88 → H92 with H90 blocked on return and a three-ship run with S2 at H87 and S3 at H120. Manual evaluation pending. Phase B deferred.
 - Owner follow-up moved controls to the header and selected-ship status to the footer, muted cell labels, added notification autoscroll and contextual Tab / Shift+Tab completion. Production Chromium checks, build, lint and 45 tests passed.
+
+- Added run-scoped overlapping ship groups, collective commands and keyboard name editing. Verified production build, lint, 53 tests and Chromium navigation checks.
+- Group replies now identify the commander. Verified gold group highlights and clearing in Chromium, build, lint and 53 tests.
+- Added persistent command recall with wraparound and Escape draft recovery. Verified reload, reset and plotting in Chromium. Build, lint and 53 tests passed.
+- Added contextual dotted parameter hints, mixed compact and hyphenated syntax, and formatted XO help with shortcut prefixes. S1 S requests status, S1 M S moves south. Verified guide rendering and hints in Chromium, production build, lint and 55 tests.
+- Removed the static command breadcrumb and made XO the sole First Officer ID. Verified the crew panel, build, lint, 55 tests and Chromium checks.
+- Tab and Shift+Tab cycle visible choices. Execute appears only when paused. Disband with G1 d. Verified with Chromium, game client, build, lint and 55 tests.
+- Expanded recognized shortcuts in green, removed plotting reminders and accepted numeric or S-prefixed IDs after Ship. Verified build, lint, 55 tests, Chromium and game client.

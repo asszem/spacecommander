@@ -1,5 +1,6 @@
+import { groupAdd, groupCommand } from './groups'
 import { inquiry } from './status'
-import { expandCommand } from './spacing'
+import { expandCommand, separateTokens, shortcuts } from './spacing'
 import { location, projected } from './location'
 import {
   persistent,
@@ -17,6 +18,7 @@ const aliases = new Map([...short, ...headings.slice(0, 8)].map((s, i) => [s, i 
 aliases.set('right', 0).set('left', 3).set('up', 6).set('down', 7)
 export type Preview = {
   sender?: string
+  groupMembers?: string[]
   batch?: Preview[]
   approach?: number
   overlay?: boolean
@@ -40,8 +42,14 @@ export type Preview = {
 }
 export function parse(run: Run, input: string): Preview {
   const commands = splitOrders(input)
-  if (commands.length === 1) return single(run, input)
-  const batch = commands.map((command) => single(run, command))
+  // Stage membership edits so later commands see them without mutating a draft.
+  const groups = new Map(run.groups)
+  const batch = commands.map((command) =>
+    /^\s*g/i.test(command)
+      ? groupCommand(run, groups, separateTokens(command).trim(), (value) => single(run, value))
+      : single(run, command),
+  )
+  if (batch.length === 1) return batch[0]
   const last = batch.at(-1)!
   const seen = new Set<Pilot>()
   for (const [i, item] of batch.entries()) {
@@ -67,8 +75,11 @@ export function parse(run: Run, input: string): Preview {
 export function splitOrders(input: string) {
   const commands: string[] = []
   for (const part of input.split(',')) {
-    const leg = /^\s*([a-z]+)\s+(\d+)\s*!?\s*$/i.exec(part)
-    if (commands.length && leg && aliases.has(leg[1].toLowerCase()))
+    const leg = /^\s*([a-z]+)\s+(\d+)\s*!?\s*$/i.exec(separateTokens(part))
+    const member =
+      groupAdd.test(separateTokens(commands.at(-1) ?? '')) &&
+      /^\s*S\d+(?:\s+S\d+)*\s*$/i.test(separateTokens(part))
+    if (member || (commands.length && leg && aliases.has(leg[1].toLowerCase())))
       commands[commands.length - 1] += ',' + part
     else commands.push(part)
   }
@@ -84,14 +95,14 @@ function single(run: Run, input: string): Preview {
   return result
 }
 function interpret(run: Run, input: string): Preview {
-  const raw = input.trim().toLowerCase()
-  if (/help|status|^(xo|fo)$/.test(raw)) return inquiry(run, raw)
+  const raw = shortcuts(input.trim().toLowerCase())
+  if (/help|status|^xo$/.test(raw)) return inquiry(run, raw)
   if (raw === 'e' || raw === 'execute')
     return {
       text: run.paused ? 'Resume simulation' : 'Already running',
       note: run.paused ? 'Resume simulation' : 'Already running',
-      recognized: 'execute',
-      completion: raw === 'e' ? 'execute ' : undefined,
+      recognized: run.paused ? 'execute' : undefined,
+      completion: run.paused && raw === 'e' ? 'execute ' : undefined,
       execute: true,
     }
   if (raw.indexOf('!') !== raw.lastIndexOf('!')) return { text: 'Use a single ! before or after the order.' }

@@ -1,10 +1,54 @@
-import type { Preview } from '../commands/sandbox'
+import { choices, type Choice } from './completion'
+import { namePrefix, shortcuts } from '../commands/spacing'
+import { headings, type Run } from '../simulation/sandbox'
+import { short, type Preview } from '../commands/sandbox'
+
+const identifiers: Record<string, string> = {
+  s: 'Ship',
+  g: 'Group',
+  h: 'Hex',
+  o: 'Asteroid',
+  n: 'Report',
+}
+
+function longForm(text: string) {
+  return text
+    .replace(/\b(?:Ship )?([sghon])(\d+)\b/gi, (_, kind, number) => identifiers[kind.toLowerCase()] + number)
+    .replace(/\bship(\d+)\b/gi, 'Ship$1')
+}
+
+function commandLabel(input: string) {
+  const name = namePrefix.exec(input)
+  if (name) return longForm(name[1]) + ' name ' + input.slice(name[0].length)
+  if (/^(ship|s)$/i.test(input)) return 'Ship'
+  if (/^(group|g)$/i.test(input)) return 'Group'
+  const expanded = shortcuts(input.trim().toLowerCase())
+  const words = expanded.split(/[,\s]+/)
+  if (/^g\d/i.test(input.trim())) {
+    if (words[1] === 'a') words[1] = 'add'
+    if (words[1] === 'd') words[1] = 'disband'
+    if (words[1] === 'add' && words[2] === 'a') words[2] = 'all'
+  }
+  return longForm(
+    words
+      .map((word, i) => {
+        if (word === 'xo') return 'XO'
+        if (word === 'm') return 'move'
+        if (word === 'p') return 'patrol'
+        if (word === 'f') return 'follow'
+        const direction = short.indexOf(word)
+        return i && direction >= 0 ? headings[direction] : word
+      })
+      .join(' '),
+  )
+}
 
 export function showHint(
   target: HTMLElement,
+  run: Run,
   preview: Preview,
   input: string,
-  cycle: string[] = [],
+  cycle: Choice[] = [],
   index = 0,
 ) {
   target.replaceChildren()
@@ -15,29 +59,40 @@ export function showHint(
     span.textContent = text
     target.append(span)
   }
-  if (!input.trim()) return
-  if (preview.sender) return part('recognized', preview.text)
-  if (/\bh$/i.test(input.trim())) return part('missing', 'Hex number')
-  if (cycle.length) {
-    const start = Math.max(0, Math.min(index - 2, cycle.length - 5))
-    cycle
-      .slice(start, start + 5)
-      .forEach((value, i) =>
-        part(i + start === index ? 'recognized' : 'missing', value.trim().split(/\s+/).at(-1)),
-      )
-    part('suggestion', 'Tab / ⇧ Tab · Space to accept')
-  } else {
-    part('recognized', preview.recognized)
-    part(
-      'missing',
-      preview.canTarget
-        ? preview.overlay
-          ? 'Direction or H destination'
-          : 'Move · Patrol · Follow · Status · Help'
-        : preview.missing,
-    )
-    if (preview.completion && !input.endsWith(' ')) part('suggestion', 'Tab ↹ ' + preview.completion.trim())
+  const next = cycle.length ? { accepted: '', options: cycle } : choices(run, input, preview)
+  if (next.options.length) {
+    part('recognized', next.accepted ? commandLabel(next.accepted) : '')
+    const start =
+      cycle.length && next.options.length > 16 ? Math.max(0, Math.min(index - 3, next.options.length - 8)) : 0
+    next.options.slice(start, start + (next.options.length > 16 ? 8 : 16)).forEach(({ label }, i) => {
+      if (cycle.length && i + start === index) {
+        const direction = short.indexOf(label.toLowerCase())
+        part('recognized', direction >= 0 ? headings[direction] : longForm(label))
+      } else part('missing', label)
+    })
+    if (cycle.length) part('suggestion', 'Tab / ⇧ Tab · Space to accept')
+    else if (preview.commit || preview.sender || preview.report || preview.text.includes('unavailable'))
+      part('note', preview.text)
+    else if (preview.canTarget || preview.waypoints) part('note', preview.note)
+    return
   }
+  if (!input.trim()) return
+  if (preview.sender) {
+    part('recognized', commandLabel(input))
+    part('note', preview.text)
+    return
+  }
+  if (preview.recognized) part('recognized', longForm(preview.recognized))
+  else if (preview.commit) part('recognized', commandLabel(input))
+  part(
+    'missing',
+    preview.canTarget
+      ? preview.overlay
+        ? 'Direction or H destination'
+        : 'Move · Patrol · Follow · Status · Help'
+      : preview.missing,
+  )
+  if (preview.completion && !input.endsWith(' ')) part('suggestion', 'Tab ↹ ' + preview.completion.trim())
   if (preview.waypoints && !preview.commit) part('note', preview.text + ' · ' + preview.note)
   else if (preview.report || preview.commit || preview.execute || preview.invalidTarget)
     part('note', preview.report ? preview.text : preview.note)

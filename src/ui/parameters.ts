@@ -1,0 +1,120 @@
+import { cells } from '../board'
+import { headings, hex, type Run } from '../simulation/sandbox'
+import { short, type Preview } from '../commands/sandbox'
+import { namePrefix } from '../commands/spacing'
+
+const actions = ['move', 'patrol', 'follow', 'status', 'help']
+export const directions = short.map((d) => d.toUpperCase())
+
+export function parameters(run: Run, input: string, preview: Preview) {
+  if (/^(Command \d+ ·|Report expired)/.test(preview.text)) return
+  const clean = input
+    .replace(/^\s*!|!\s*$/g, '')
+    .trim()
+    .replace(/\bship(?=\d)/gi, 'S')
+  const [id, ...args] = clean.toUpperCase().split(/[\s,]+/)
+  const [verb, ...values] = args
+  const hint = (accepted: string, ...options: string[]) => ({ accepted, options })
+  const live = run.ships.map((u) => u.id)
+  const groups = [...run.groups.keys()]
+  const root = ['Ship', 'Group', 'XO', ...(run.paused ? ['Execute'] : [])]
+  if (!id) return hint('', ...root)
+  if (/^(HELP|STATUS)$/.test(id) && verb === 'S') return hint(id, ...live)
+  if (id === 'S' || id === 'SHIP') return hint('Ship', ...live)
+  if (id === 'N') return hint(id, ...run.reports.map((r) => r.ref))
+  if (id === 'O') return hint(id, ...(run.layout.objectIds ?? []))
+  if (id === 'H') return hint(id, ...cells.filter((p) => !run.layout.rocks.includes(p.i)).map(hex))
+  if (!verb && !/^(XO|GROUP|G|HELP|STATUS)$/.test(id) && /^[A-Z]+$/.test(id)) {
+    const matches = [...root, ...actions].filter((option) => option.toUpperCase().startsWith(id))
+    if (matches.length) return hint('', ...matches)
+  }
+  if (/^(G|GROUP)$/.test(id)) {
+    if (!verb) return hint(id, 'Group number', ...groups)
+    return
+  }
+  if (id === 'XO') {
+    if (!verb) return hint(id, 'Help', 'Status')
+    if (!preview.commit) return hint(id, ...['Help', 'Status'].filter((v) => v.startsWith(verb[0])))
+    return
+  }
+  if (/^(HELP|STATUS)$/.test(id) && !verb) return hint(id, 'Ship', 'XO')
+  if (/^N\d+$/.test(id)) {
+    const report = run.reports.find((r) => r.ref === id)
+    if (report && !preview.commit) {
+      const attached = verb === report.ship.id
+      const prefix = (attached ? values[0] : verb) ?? ''
+      return hint(
+        attached ? id + ' ' + verb : id,
+        ...report.choices.filter((c) => c.toUpperCase().startsWith(prefix)),
+      )
+    }
+    return
+  }
+  const group = /^G\d+$/.test(id)
+  const memberIds = group ? preview.groupMembers : [id]
+  const ships = run.ships.filter((u) => memberIds?.includes(u.id))
+  if (group) {
+    if (/^(A|ADD)$/.test(verb)) {
+      if (/^(ALL|A)$/.test(values[0])) return
+      const available = live.filter((s) => !values.includes(s))
+      if (available.length && values.every((value) => live.includes(value) || value === 'S'))
+        return hint(
+          [id, 'add', ...values.filter((v) => v !== 'S')].join(' '),
+          ...(values.at(-1) === 'S' ? [] : ['Ship']),
+          ...available,
+          ...(!values.length ? ['All'] : []),
+        )
+      return
+    }
+    if (!memberIds) return hint(id, 'Add', 'Ship', 'All')
+    if (namePrefix.test(clean)) return
+  }
+  if (!group && !ships.length) return
+  const options = [...(group ? ['add', 'name', 'disband'] : []), ...actions]
+  if (ships.length && ships.every((u) => u.queue.length)) options.push('stop')
+  if (ships.length && ships.every((u) => u.held)) options.push('resume')
+  const address = input.trim().replace(/^!\s*/, '').split(/\s+/)[0].replace(/!$/, '')
+  if (!verb)
+    return hint(
+      address,
+      ...new Set([
+        ...options,
+        ...directions,
+        ...(!group ? (ships[0].report?.choices.map((c) => c.toLowerCase()) ?? []) : []),
+      ]),
+    )
+  const targets = [...live.filter((s) => !memberIds?.includes(s)), ...(run.layout.objectIds ?? [])]
+  if (/^(M|MOVE)$/.test(verb) && !values.length)
+    return hint(address + ' move', ...directions, 'H destination', ...targets)
+  if (/^(P|PATROL)$/.test(verb) && (!values.length || preview.commit))
+    return hint([id, 'patrol', ...values].join(' '), values.length ? 'Next H waypoint' : 'H waypoint')
+  if (/^(F|FOLLOW)$/.test(verb) && !preview.commit && (!values.length || /^[SO]$/.test(values[0])))
+    return hint(id + ' follow', ...targets.filter((t) => t.startsWith(values[0] ?? '')))
+  const destination = /\bH\d*$/i.exec(clean)
+  if (destination && !input.endsWith(' ')) {
+    const prefix = destination[0].toUpperCase()
+    return hint(
+      clean.slice(0, destination.index).trimEnd(),
+      ...cells
+        .filter((p) => !run.layout.rocks.includes(p.i))
+        .map(hex)
+        .filter((t) => t.startsWith(prefix)),
+    )
+  }
+  if (
+    group &&
+    /^(?:M |MOVE )?(?:E|W|N|S|NE|NW|SE|SW)$/.test(args.join(' ')) &&
+    preview.commit &&
+    verb !== 'S'
+  )
+    return hint(clean, 'Distance')
+  if (!preview.commit && /^(M|MOVE)$/.test(verb) && values.length === 1) {
+    const prefix = values[0]
+    const matches = [...headings.slice(0, 8), ...targets].filter((v) => v.toUpperCase().startsWith(prefix))
+    if (matches.length) return hint(address + ' move', ...matches)
+  }
+  if (!preview.commit && !values.length) {
+    const matches = options.filter((v) => v.startsWith(verb.toLowerCase()))
+    if (matches.length) return hint(id, ...matches)
+  }
+}

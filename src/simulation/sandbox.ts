@@ -139,6 +139,7 @@ export const hex = (p: Cell) => 'H' + (p.i + 1)
 export const persistent = (o: Order) => !!(o.follow || o.patrol)
 const rules = defaults.rules
 export class Run {
+  groups = new Map<string, { name: string; members: string[] }>()
   ships: Pilot[]
   now = 0
   paused = false
