@@ -14,7 +14,10 @@ export function shown(frame: Frame, t: number, times: number[]) {
     if (!u) return
     u.e = e.after
     u.charge = e.charge
+    if (e.kind === 'ready' && frame.events.some((a) => a.kind === 'brake' && a.id === u.id && a.at <= e.at))
+      u.heading = undefined
     if (e.kind === 'move') {
+      u.heading = frame.state.ships.find((a) => a.id === u.id)?.heading
       u.p = e.p
       u.nav = frame.state.ships.find((a) => a.id === u.id)?.nav
     }

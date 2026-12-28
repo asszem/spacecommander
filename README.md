@@ -11,18 +11,25 @@ Use **Exit simulation** to return to setup during a battle. Open the printed URL
 
 ## Operate the battle
 
+**Manual** waits for **Execute tick**. Choose 0–10 seconds in Command Phase for automatic decisions. Execution Phase controls the duration of a complete tick independently, from 0.5 to 30 seconds. The initial setting is 10 seconds. New commands during execution wait for the following tick. Pause and use Next batch to inspect a timestamp.
+
+Click a linked ship to select its formation and click a member again to inspect that ship. Split formations clear selection. Fleet Telemetry selects all living members. The console tabs use **O** Overview, **T** Timeline, **I** Orders, **Y** Strategy and **V** Analysis. Use the arrow keys on a focused tab. Timeline opens when you pause with one ship selected. Its tick picker only changes the report. On narrow screens use Intel and Back to map.
+
+See [Phase A manual checks](docs/phase-a.md) for staged exchanges, expected timing and screenshots.
+
+
 - **1–6** inspects a fleet. **C** assumes command and **F** selects that whole fleet. Click a ship or roster button, Shift-click to toggle, use **J K** to cycle and **G** to select a linked group. Shift+digit stores a selection and Q then digit recalls it.
 - **A P S D** choose Focus Fire, Phalanx, Skirmish or Preserve for a fleet. With ships selected these choose Line Hunter, Battery, Finisher or Withdraw. **L H** choose Lifeline or Recharge. **R** clears the selected overrides.
-- **Space** pauses or resumes. **Shift+Space** or **.** pauses and finishes the current tick or advances one paused tick. **− +** adjust speed. The speed readout resets to 1×.
+- **Space** pauses or resumes. **Shift+Space** starts timed execution from planning or finishes execution immediately. **.** advances one tick and pauses. Timeline ms labels count logical subticks. **− +** adjust saved profile speeds.
 - **/** or Enter opens the console. Tab completes, arrows navigate suggestions or history, Enter submits, Esc dismisses suggestions and then exits typing. **?** opens the rules and command list. Leave focused controls with Tab or Esc if they consume gameplay keys.
 
-Select your ship and open **Navigation & weapons** or type `A1, move three hexes northeast`, `charge 120`, `fire NE 4`, `discharge NE` or `recharge energy`. Use `cancel movement` or `cancel charging` at the next Command Phase. Select a fleet to set a fire policy, or select ships to override it. Click a charge warning to inspect its lanes and use `concentrate fire on that one`. During the locked Execution Phase, pause and use **Next batch** with **Event timeline** to inspect one timestamp.
+Select your ship and open **Orders → Navigation & weapons** or type `A1, move three hexes northeast`, `charge 120`, `fire NE 4`, `discharge NE` or `recharge energy`. Use `cancel movement` or `cancel charging` at the next Command Phase. Select a fleet to set a fire policy, or select ships to override it. Click a charge warning to inspect its lanes and use `concentrate fire on that one`. During the locked Execution Phase, pause and use **Next batch** with **Event timeline** to inspect one timestamp.
 
 ### Watch, command and practice
 
-Watch starts at 1.25×. Taking command switches to 0.5×. The slider, speed command and shortcuts adjust the active profile for this session. Spectate restores Watch. Help mode freezes playback while you explore. Escape leaves it. Field Manual opens the reference.
+With development playback off or during practice, Watch starts at 1.25×. Taking command switches to 0.5×. The slider, speed command and shortcuts adjust the active profile for this session. Spectate restores Watch. Help mode freezes playback while you explore. Escape leaves it. Field Manual opens the reference.
 
-Drag a rectangle to select allies or paint over hulls with the right button. Shift adds to a box and Shift+right-click removes one ship. Cyan shows movement, amber recharge, orange damage, green healing and violet support. Directions toggles formation links.
+Drag a rectangle to select allies or paint over hulls with the right button. Shift adds to a box and Shift+right-click removes one ship. Gold collects at a charging emitter. Green pulses flow inward during recharge. Solid fleet-colored beams attack and segmented beams heal. White circles show selection.
 
 Press **N** for the next available tutorial action or to advance one tick. Choose Practice and step through Read your ship. In Change its mind select A1 with K and press A then period. Retry, press K then H and period. Compare the decisions and energy totals from the same TRAIN position. Preferences bias real decisions. Complete five lessons to unlock a sandbox with editable starting positions. Lesson progress is saved locally when available.
 
@@ -64,4 +71,4 @@ Edit JSON in `configuration/` and rebuild. Startup and tests use `src/config.ts`
 | combat.json | Pierce or Refund, subtick timing, crew bonuses and alert thresholds. See [rules](docs/rules.md). |
 | ai.json | Default fire policy and doctrine overrides, AI burst and volley limits, doctrine and tactic descriptions, preferred range, dwell, inactivity threshold, policy bonus, variation and adaptation |
 | controls.json | Single-key bindings by scope, short aliases, recall timeout in ms |
-| presentation.json | Watch and Command rates, display title, six fleet names and colors, particles and volume |
+| presentation.json | Watch and Command rates, display title, six fleet names and colors, particles and volume. Boolean developmentPlayback enables phase controls and fixtures. Boolean enemySchedule enables predicted incoming launches. historyTicks keeps 0–50 completed ticks (default 5). |

@@ -1,3 +1,4 @@
+import { exchange } from './simulation/exchange'
 import { bridge, prepareBridge } from './ui/bridge'
 import { help } from './ui/help'
 import { lessons } from './ui/lessons'
@@ -7,7 +8,9 @@ import { controls, defaults, match, view, type Setup } from './config'
 import { init } from './simulation/state'
 import { draw, position } from './rendering/effects'
 import { gestures } from './ui/gestures'
-import { activity } from './rendering/actions'
+import './ui/console.css'
+import { consoleUI } from './ui/console'
+import { selection } from './ui/selection'
 import { sound, silence, unlock } from './audio/effects'
 import { Player } from './ui/player'
 import { bind, el } from './ui/input'
@@ -23,18 +26,18 @@ let mode = 'setup',
   last = performance.now(),
   stamp = '',
   dirty = true
-let history: string[] = [],
-  lastEvents: import('./combat/resolve').Event[] = []
 const input = bind(
   c,
   () => render(true),
   () => mode === 'play',
 )
+const tactical = consoleUI(c, input.run, () => render(true))
 const transport = el('transport'),
   footer = document.querySelector('footer')!
 function layout() {
   document.body.classList.toggle('playing', mode === 'play')
   el('panel').classList.remove('open')
+  el('playback').hidden = mode !== 'play'
   el('exit').hidden = mode !== 'play' || p.drill
   el('setup').hidden = mode !== 'setup'
   el('results').hidden = mode !== 'results'
@@ -63,15 +66,15 @@ function start(s: Setup, replay = false, owner = '') {
   c.owner = owner
   c.fleet = owner || 'A'
   c.selected = []
-  history = []
-  lastEvents = []
+  c.kind = 'none'
+  tactical.reset()
   stamp = ''
   legend(s)
   layout()
   ;(document.activeElement as HTMLElement)?.blur()
   last = performance.now()
   // Leave a full interval for opening orders.
-  opening = 1
+  opening = p.development ? 0 : 1
   render(true)
 }
 let opening = 0
@@ -79,43 +82,26 @@ function render(force = false) {
   p.profile = c.owner ? 'command' : 'watch'
   c.ships = p.ships
   if (p.drill) legend(p.state.setup)
-  if (p.completed && p.completed.events !== lastEvents) {
-    opening = 0
-    lastEvents = p.completed.events
-    const orders = p.log
-      .filter((o) => o.tick === p.state.tick)
-      .map(
-        (o, i) =>
-          'Command Phase T' +
-          o.tick +
-          ' · ' +
-          (o.targets.join(' ') || o.owner) +
-          ' ' +
-          o.field +
-          ' ' +
-          o.value +
-          ' · ' +
-          p.completed!.messages[i],
-      )
-    history = [...activity(lastEvents, p.state.tick).reverse(), ...orders, ...history].slice(0, 80)
-  }
-  const visible = p.frame?.events.filter((_, i) => p.times[i] <= p.t) ?? lastEvents
-  // Coalesce charging-only telemetry in live play. Pausing always shows the exact ledger.
+  if (p.completed) opening = 0
+  const visible = p.frame?.events.filter((_, i) => p.times[i] <= p.t) ?? p.completed?.events ?? []
+  if (mode === 'play') tactical.clock()
+  // The board and panel consume the same atomic prefix.
   const key = [
+    p.paused,
     p.state.tick,
     !!p.frame,
-    visible.findLastIndex((e) => e.kind !== 'charge'),
-    p.paused ? visible.length : Math.floor(p.t * 12),
+    visible.length,
+    el('timeline').hidden ? Math.floor(p.t * 12) : p.offset,
     mode,
   ].join()
   if (mode === 'play' && (key !== stamp || force)) {
     input.prune()
     course.update()
-    const recent = visible === lastEvents ? [] : activity(visible, p.state.tick + 1).reverse()
+    tactical.update(visible)
     bridge(c, visible)
-    inspect(c, visible, [...recent, ...history].slice(0, 80))
-    el('tick').textContent = 'T ' + (p.state.tick + Number(!!p.frame))
-    el('pause').textContent = (p.paused ? '▶ Resume' : 'Ⅱ Pause') + ' · Space'
+    inspect(c, visible)
+    el('tick').textContent = 'T ' + (p.state.tick + 1)
+    el('pause').innerHTML = (p.paused ? '▶ Resume' : 'Ⅱ Pause') + ' <kbd>Space</kbd>'
     el('pause').dataset.cmd = p.paused ? 'resume' : 'pause'
     field('step').disabled = false
     field('speed').value = String(p.speed)
@@ -123,7 +109,7 @@ function render(force = false) {
     el('echo').textContent = p.notice || '1–6 inspect · J K cycle ships · / console'
   }
   stamp = key
-  if (force || dirty || el('status').dataset.paused !== String(p.paused)) {
+  if (force || dirty || mode === 'play' || el('status').dataset.paused !== String(p.paused)) {
     el('status').dataset.paused = String(p.paused)
     el('status').textContent =
       mode === 'setup'
@@ -134,9 +120,11 @@ function render(force = false) {
             ? 'Paused'
             : p.replay
               ? 'Replay'
-              : 'Live'
+              : p.development && !p.frame && p.planning < 0
+                ? 'Waiting'
+                : 'Live'
   }
-  draw(c.ships, c.selected, guide, p.frame, p.t, p.times, p.speed, p.completed)
+  draw(c.ships, selection(c), guide, p.frame, p.t, p.times, p.speed, p.completed)
   if (mode === 'play' && p.state.result) {
     mode = 'results'
     results(c)
@@ -148,7 +136,14 @@ function render(force = false) {
 }
 
 function update(ms: number) {
-  if (mode === 'play' && !exploring && !dialog.open && !p.paused && !document.hidden) {
+  if (
+    mode === 'play' &&
+    !exploring &&
+    !dialog.open &&
+    !p.paused &&
+    !document.hidden &&
+    !(p.development && !p.frame && p.planning < 0)
+  ) {
     if (opening) {
       const part = Math.min(ms, (opening * match.tickMs) / p.speed)
       opening = Math.max(0, opening - (part * p.speed) / match.tickMs)
@@ -188,7 +183,7 @@ el('shuffle').onclick = () => {
   preview()
 }
 el('help').querySelector('kbd')!.textContent = controls.keys.help
-el('step').textContent = 'Step · ⇧Space'
+el('step').innerHTML = 'Step <kbd>.</kbd>'
 field('command').placeholder = 'Type a command  ' + controls.keys.console
 el('help').onclick = c.help
 el('close').onclick = () => dialog.close()
@@ -280,7 +275,8 @@ Object.assign(window, {
       speed: p.speed,
       replay: p.replay,
       owner: c.owner,
-      selected: c.selected,
+      kind: c.kind,
+      selected: selection(c),
       notice: p.notice,
       result: p.state.result,
       coordinates: 'axial q east, r southeast, top left origin',
@@ -294,7 +290,7 @@ Object.assign(window, {
         policy: u.policy,
         tactic: u.choice?.tactic,
       })),
-      fleets: (p.frame?.state ?? p.state).fleets,
+      fleets: p.frame?.committed ?? p.state.fleets,
     }),
 })
 const endHelp = help(c, (on) => {
@@ -334,3 +330,9 @@ el('practice').onclick = practice
 dialog.insertAdjacentHTML('beforeend', '<button id=learn>Practice lessons</button>')
 el('learn').onclick = practice
 requestAnimationFrame(loop)
+if (view.developmentPlayback && ['?fixture=exchange', '?fixture=interruption'].includes(location.search)) {
+  start(defaults, false, 'A')
+  p.state = exchange()
+  if (location.search.endsWith('interruption')) p.state.ships[0].e = 16
+  render(true)
+}

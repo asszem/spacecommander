@@ -331,8 +331,7 @@ button.primary {
   margin-top: 6px;
   justify-content: space-between;
 }
-#inspection,
-#events {
+#inspection {
   margin-top: 15px;
 }
 #inspection button {
@@ -340,7 +339,6 @@ button.primary {
 }
 #inspection p,
 #scores,
-#events,
 #results small {
   font-size: 13px;
   margin: 4px 0;
@@ -349,10 +347,6 @@ button.primary {
 #analysis {
   margin: 10px 0;
   padding: 10px 0;
-}
-#events div {
-  padding: 4px 0;
-  border-bottom: 1px solid var(--edge);
 }
 footer {
   background: var(--panel);
@@ -444,10 +438,6 @@ article h3 {
 }
 .ships button.hover {
   outline: 2px solid white;
-}
-#events button {
-  padding: 1px 3px;
-  border: none;
 }
 canvas {
   touch-action: none;

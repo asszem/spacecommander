@@ -1,3 +1,4 @@
+import { exchangeChecks, timingChecks } from './phase'
 import { chromium } from 'playwright'
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
@@ -6,7 +7,8 @@ import assert from 'node:assert/strict'
 import type { AddressInfo } from 'node:net'
 import type { State } from '../src/simulation/state'
 const server = createServer(async (req, res) => {
-  const file = req.url === '/arena/' ? 'index.html' : req.url?.match(/^\/arena\/(assets\/[\w.-]+)$/)?.[1]
+  const file =
+    req.url?.split('?')[0] === '/arena/' ? 'index.html' : req.url?.match(/^\/arena\/(assets\/[\w.-]+)$/)?.[1]
   try {
     if (!file) throw Error()
     const data = await readFile('dist/' + file)
@@ -58,9 +60,17 @@ try {
     }
   })
   await page.goto(url)
+  const automatic = async () => {
+    await page.selectOption('#planning', '0')
+    await page.selectOption('#duration', '1')
+  }
   await shot('setup')
-  if (process.argv.includes('--watch')) {
+  if (process.argv.includes('--timing')) await timingChecks(page, url)
+  else if (process.argv.includes('--phase'))
+    await page.clock.install().then(() => page.clock.pauseAt(new Date(Date.now() + 1000)))
+  else if (process.argv.includes('--watch')) {
     await key('Enter')
+    await automatic()
     const began = Date.now()
     for (let i = 0; i < 1300; i++) {
       await page.waitForTimeout(360)
@@ -91,7 +101,7 @@ try {
     await command('ship A2 strategy lifeline')
     assert.match((await state()).notice, /Pending/)
     await key('Escape')
-    await key('Shift+Space')
+    await key('.')
     const a = await state()
     assert.equal(a.tick, 1)
     assert.equal(a.ships.find((u) => u.id === 'A2')?.policy.strategy, 'lifeline')
@@ -112,6 +122,7 @@ try {
       assert.ok(box && box.y + box.height <= 844 && box.width > 0)
     }
     await page.setViewportSize({ width: 1366, height: 768 })
+    await automatic()
     await page.fill('#command', 'select A')
     await advance(12000)
     assert.equal(await page.inputValue('#command'), 'select A')
@@ -127,7 +138,7 @@ try {
     await command('control B')
     assert.match((await state()).notice, /Read-only/)
     await command('speed 4')
-    await advance(140000)
+    await advance(610000)
     const replay = await state()
     assert.equal(replay.result, end.result)
     assert.equal(replay.tick, end.tick)
@@ -135,7 +146,7 @@ try {
     await page.locator('#same').evaluate((b: HTMLButtonElement) => b.click())
     await command('speed 1')
     await key('Escape')
-    await advance(1450)
+    await advance(550)
     await shot('move1')
     await advance(130)
     await shot('move2')
@@ -346,6 +357,7 @@ try {
     await click('practice')
     assert.ok(await page.locator('#lesson option').last().isEnabled())
   }
+  if (!process.argv.includes('--watch') && !process.argv.includes('--timing')) await exchangeChecks(page, url)
   assert.deepEqual(errors, [])
   console.log('Browser passed', url)
 } finally {

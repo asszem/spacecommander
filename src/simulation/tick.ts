@@ -60,6 +60,7 @@ export function advance(prev: State, orders: Order[] = []) {
       }
     }
   }
+  const committed = structuredClone(state.fleets)
   const decisions = state.ships
   const { ships, result, events, active, settling } = resolve(
     decisions,
@@ -88,6 +89,6 @@ export function advance(prev: State, orders: Order[] = []) {
   }
   learn(state, events)
   stats.casualties += decisions.length - ships.length
-  return { initial: prev.active, state, events, decisions, messages }
+  return { orders, committed, initial: prev.active, state, events, decisions, messages }
 }
 export type Frame = ReturnType<typeof advance>

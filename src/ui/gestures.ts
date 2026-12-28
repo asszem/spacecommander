@@ -1,3 +1,5 @@
+import { selection } from './selection'
+import { groups } from '../board'
 import { canvas, world } from '../rendering/arena'
 import { overlay as o, hit } from '../rendering/actions'
 import { select, type Context } from '../commands/registry'
@@ -60,11 +62,21 @@ export function gestures(
       o.path.every((a) => Math.hypot(a.x - o.path[0].x, a.y - o.path[0].y) < 0.18) &&
       Math.hypot(e.clientX - start.clientX, e.clientY - start.clientY) < 5
     ) {
-      if (id && (!e.button || (e.shiftKey && c.selected.includes(id)))) toggle(id, e.shiftKey)
+      if (!id && !e.button && !e.shiftKey) select(c, '')
+      else if (id && !e.button && !e.shiftKey && !(c.kind === 'formation' && c.selected.includes(id))) {
+        const g = groups(c.ships).find((g) => g.some((u) => u.id === id))
+        if (g)
+          select(
+            c,
+            id[0],
+            g.map((u) => u.id),
+            true,
+          )
+      } else if (id && (!e.button || (e.shiftKey && selection(c).includes(id)))) toggle(id, e.shiftKey)
     } else {
       canvas.onpointermove?.(e)
       const f = o.preview[0]?.[0]
-      if (f) select(c, f, [...new Set([...(e.shiftKey && f === c.fleet ? c.selected : []), ...o.preview])])
+      if (f) select(c, f, [...new Set([...(e.shiftKey && f === c.fleet ? selection(c) : []), ...o.preview])])
     }
     clear()
   }

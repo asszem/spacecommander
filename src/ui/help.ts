@@ -34,7 +34,7 @@ export function help(c: Context, change: (on: boolean) => void) {
     orders: 'Choose a ship course or prepare its weapon. A new course replaces the previous one.',
     trace: 'Inspect the current or most recently completed Execution Phase.',
     reports: 'Select a reported ship or focus your fleet on it.',
-    step: 'Shift+Space or period finishes one tick and pauses.',
+    step: 'Period finishes one tick and pauses. Shift+Space starts execution or finishes it immediately.',
     pause: 'Space toggles playback.',
     sound: 'Toggle battle effects.',
     volume: 'Set audio gain.',
@@ -44,7 +44,11 @@ export function help(c: Context, change: (on: boolean) => void) {
     roster: 'Energy totals sum all living ships. Select a fleet with 1–6.',
     inspection: 'Inspect a ship and its accepted decision. Shift-click toggles membership.',
     analysis: 'Compare candidate scores, weights and learning adjustments.',
-    events: 'Actual combat outcomes by tick. Click a living ID to inspect.',
+    planning: 'Manual waits for Execute tick. Zero runs unattended.',
+    duration: 'Real seconds per complete execution. A change preserves progress.',
+    execute: 'Lock decisions once and run this tick.',
+    expand: 'Resize the command console.',
+    past: 'Inspect recorded decisions without changing the map.',
     command: 'Type / to focus. Tab completes, Enter submits and Escape exits.',
     seed: 'Same seed and settings reproduce the opening.',
     shuffle: 'Generate a different seed.',
@@ -58,7 +62,7 @@ export function help(c: Context, change: (on: boolean) => void) {
     lesson: 'Practice independently. Retry restores the initial positions and policies.',
     transport: 'Current decision tick and playback controls.',
     quick: 'Set a preference for the commanded selection.',
-    map: 'Select ships to see accepted actions. Cyan move, amber recharge, orange fire, green heal, violet supply.',
+    map: 'Select ships to see accepted actions. Solid fleet beams attack. Segmented beams transfer energy.',
   }
   function toggle() {
     on = !on
@@ -88,7 +92,11 @@ export function help(c: Context, change: (on: boolean) => void) {
     const text = b.matches(':disabled')
       ? 'Unavailable until the lesson goal is met or a living fleet is selected.'
       : u
-        ? actions(c.p.frame ?? c.p.completed, u.id)
+        ? actions(
+            c.p.frame ?? c.p.completed,
+            u.id,
+            c.p.frame?.events.filter((_, i) => c.p.times[i] <= c.p.t),
+          )
             .map((a) => a.label)
             .join(' · ') || 'Awaiting first decision'
         : hints[b.id] ||

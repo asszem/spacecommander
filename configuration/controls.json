@@ -2,6 +2,11 @@
   "fleet": ["a", "p", "s", "d"],
   "ship": ["a", "p", "s", "d", "l", "h"],
   "keys": {
+    "overview": "o",
+    "timeline": "t",
+    "orders": "i",
+    "strategy": "y",
+    "analysis": "v",
     "control": "c",
     "whole": "f",
     "previous": "j",

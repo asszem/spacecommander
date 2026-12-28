@@ -17,6 +17,7 @@ import { silhouettes, color } from '../rendering/arena'
 import { describe } from '../rendering/timeline'
 import type { Choice } from '../simulation/state'
 import type { Event } from '../combat/resolve'
+import { directions } from '../simulation/navigation'
 import { stage } from './bridge'
 import { el } from './input'
 const keys = controls.keys
@@ -95,27 +96,13 @@ function reason(a: Choice) {
     (a.collateral ? ' · ally risk ' + a.collateral : '')
   )
 }
-export function inspect(c: Context, events: Event[], history: string[]) {
+export function inspect(c: Context, events: Event[]) {
   const { p, fleet: f, owner, selected, ships } = c,
     state = p.frame?.state ?? p.state
-  const team = state.fleets[f],
+  const team = (p.frame?.committed ?? state.fleets)[f],
     members = ships.filter((u) => u.id[0] === f)
-  const u = ships.find((a) => a.id === selected.at(-1))
+  const u = selected.length === 1 ? ships.find((a) => a.id === selected[0]) : undefined
   const group = u ? groups(ships).find((g) => g.includes(u))! : members
-  const snapshot = p.frame?.decisions ?? ships
-  const participants = u ? (groups(snapshot).find((g) => g.some((a) => a.id === u.id)) ?? []) : []
-  const projection =
-    p.frame && u
-      ? participants
-          .map((a) => {
-            const costs = p
-              .frame!.events.filter((e) => ['spend', 'charge', 'release'].includes(e.kind) && e.id === a.id)
-              .reduce((n, e) => n - e.delta, 0)
-            return costs ? a.id + ' → ' + (a.e - costs) : ''
-          })
-          .filter(Boolean)
-          .join(' · ')
-      : ''
   const sum = (units: typeof ships) => units.reduce((n, a) => n + a.e, 0)
   const edit = owner === f && !!owner && !p.replay && members.length > 0
   const own = events.filter((e) => e.id === u?.id)
@@ -125,13 +112,13 @@ export function inspect(c: Context, events: Event[], history: string[]) {
   const d = team?.doctrine
   html(
     'roster',
-    '<div class="eyebrow">Fleet telemetry</div>' +
-      Object.keys(state.fleets)
-        .map((id, i) => {
-          const g = ships.filter((u) => u.id[0] === id)
-          return `<button class="fleet ${id === f ? 'on' : ''}" data-cmd="select ${id}" ${g.length ? '' : 'disabled'}>${badge(id)}<span>${owner === id ? 'YOU · ' : ''}${g.length} ship${g.length === 1 ? '' : 's'}</span><span>${sum(g)} energy</span><kbd>${i + 1}</kbd></button>`
-        })
-        .join(''),
+
+    Object.keys(state.fleets)
+      .map((id, i) => {
+        const g = ships.filter((u) => u.id[0] === id)
+        return `<button class="fleet ${id === f && c.kind !== 'none' ? 'on' : ''}" title="Living ships · available energy · armed ships · ${g.reduce((n, a) => n + a.charge, 0)} stored" aria-description="Living count, available energy, armed count. ${g.reduce((n, a) => n + a.charge, 0)} stored" data-cmd="select ${id}" ${g.length ? '' : 'disabled'}>${badge(id)}<span>${owner === id ? 'YOU · ' : ''}${g.length} ship${g.length === 1 ? '' : 's'}</span><span>ϟ ${sum(g)} · ◈ ${g.filter((a) => a.charge).length} armed</span><kbd>${i + 1}</kbd></button>`
+      })
+      .join(''),
   )
   const pref = u?.policy.strategy
   const current = u?.choice
@@ -153,29 +140,57 @@ export function inspect(c: Context, events: Event[], history: string[]) {
     : (own.findLast((e) => e.kind === 'ready' || e.kind === 'hold')?.note ?? intent ?? 'Awaiting orders')
   const adjustment = u && p.state.adjustments[u.id]
   const frame = p.frame ?? p.completed
+  const context = events.filter((e) => e.id === u?.id && ['damage', 'heal'].includes(e.kind))
+  const incoming = [...new Set(context.map((e) => e.source))]
+    .map(
+      (id) =>
+        id + ' → ' + u?.id + ' ' + context.filter((e) => e.source === id).reduce((s, e) => s + e.delta, 0),
+    )
+    .join(' · ')
   const rows =
     '<div class="ships">' +
     members
+      .slice()
+      .sort((a, b) => Number(selected.includes(b.id)) - Number(selected.includes(a.id)))
       .map((a) => {
-        const items = decisions(frame, a.id)
+        const items = decisions(frame, a.id, events)
         const label = stage(a, events, !!p.frame) || items.map((x) => x.label).join(' ') || 'Awaiting orders'
+        const work = events.find((e) => e.id === a.id && e.schedule)?.schedule?.work
+        const contribution =
+          p.frame && work?.beam
+            ? work.beam.source === a.id
+              ? ' · emitter ' + directions[work.beam.d]
+              : ' · supplying ' + work.beam.source
+            : ''
         const pending = p.log.some((o) => !p.replay && o.tick === p.next && o.targets.includes(a.id))
-        return `<button data-ship="${a.id}" data-cmd="select ${a.id}" class="${selected.includes(a.id) ? 'on' : ''}" aria-label="${name(f)} ${a.id}, ${a.e} available energy, ${a.charge} weapon charge, ${label}"><b style="color:${color(f)}"><svg width="16" height="16" viewBox="-55 -55 110 110" fill="currentColor"><path d="${silhouettes[ids.indexOf(f)]}"/></svg> ${a.id}</b> <span title="Available energy">ϟ ${a.e}</span><span class="stored" title="Weapon charge">◈ ${a.charge}</span><small>${pending ? 'Pending · ' : ''}${label}</small></button>`
+        return `<button data-ship="${a.id}" data-cmd="select ${a.id}" class="${selected.includes(a.id) || c.kind === 'fleet' ? 'on' : ''}" aria-label="${name(f)} ${a.id}, ${a.e} available energy, ${a.charge} weapon charge, ${label}"><b style="color:${color(f)}"><svg width="16" height="16" viewBox="-55 -55 110 110" fill="currentColor"><path d="${silhouettes[ids.indexOf(f)]}"/></svg> ${a.id}</b> <span title="Available energy">ϟ ${a.e}</span><span class="stored" title="Weapon charge">◈ ${a.charge}</span><small>${pending ? 'Pending · ' : ''}${label}${contribution}</small></button>`
       })
       .join('') +
     '</div>'
   html(
     'inspection',
     !team
-      ? '<p>Select a fleet with 1–6 to inspect.</p>'
-      : `<div class="eyebrow">${owner === f ? 'Commanding' : 'Inspecting'} ${f} · ${selected.length} selected · T${frame?.state.tick ?? 0} / ${team.policy.strategy ? 'Human' : 'AI'} doctrine</div>
+      ? '<p>Select a fleet with 1–6 to inspect.</p>' +
+          Object.entries(state.fleets)
+            .map(
+              ([id, t]) =>
+                '<p>' +
+                name(id) +
+                ' · ' +
+                t.doctrine +
+                ' · ' +
+                ships.filter((a) => a.id[0] === id).length +
+                ' ships</p>',
+            )
+            .join('')
+      : `<div class="eyebrow">${owner === f ? 'Commanding' : 'Inspecting'} ${f} · ${c.kind === 'fleet' ? members.length : selected.length} selected · T${frame?.state.tick ?? 0} / ${team.policy.strategy ? 'Human' : 'AI'} doctrine</div>
  <strong>${catalog[d][0]}</strong> <small> · ${team.reason} ${team.enemy ? ' · ' + team.enemy : ''}</small>
- <p>${catalog[d][1]}${team.policy.focus ? ' Focus ' + team.policy.focus : ''}</p>${rows}
+ <p>${catalog[d][1]}${team.policy.focus ? ' Focus ' + team.policy.focus : ''}</p>${incoming}${rows}
  ${
    u
      ? `<p><b>${u.id} · ${Object.keys(u.policy).length ? 'Human' : 'AI'}</b> ${pref ? catalog[pref][0] : ''} ${current ? reason(current) : 'Ready'}</p>
  <p>${u.status ?? ''} ${u.nav ? u.nav.mode + ' ' + u.nav.target + ' ' + (u.nav.left ? u.nav.left + ' steps left' : '') : ''}</p><p> ${action} · ${u.groupReason ?? ''}</p>
- <p>Link ϟ ${sum(group)} · ${group.map((a) => a.id).join(' ')} </p><p>${unavailable}</p><p>${projection ? 'After costs · ' + projection : ''}</p>
+ <p>Link ϟ ${sum(group)} · ${group.map((a) => a.id).join(' ')} </p><p>${unavailable}</p><p>Momentum · ${u.heading === undefined ? 'stopped' : directions[u.heading]}</p>
  ${['aggression', 'cohesion']
    .map((k) => {
      const n = u.policy[k as 'aggression' | 'cohesion']
@@ -189,34 +204,20 @@ export function inspect(c: Context, events: Event[], history: string[]) {
   )
   for (const b of document.querySelectorAll<HTMLElement>('[data-ship]'))
     b.classList.toggle('hover', overlay.hover === b.dataset.ship)
-  el('analysis').hidden = !u
+  el('analysis').hidden = false
   html(
     'scores',
     u
       ? `<p>Base aggression ${u.weights.aggression.toFixed(2)} · cohesion ${u.weights.cohesion.toFixed(2)} · preference bonus +${ai.preferenceBonus}</p>${u.options?.map((a) => '<div>' + reason(a) + '</div>').join('') ?? ''}
  ${adjustment ? '<p>T' + adjustment.tick + ' ' + adjustment.cause + ' · ' + adjustment.key + ' ' + adjustment.from.toFixed(2) + ' → ' + adjustment.to.toFixed(2) + '</p>' : ''}`
-      : '',
-  )
-  html(
-    'events',
-    '<span class="eyebrow">Activity</span>' +
-      history
-        .map(
-          (t) =>
-            '<div>' +
-            t.replace(/data-cmd="select ([A-F]\d+)"/g, (attr, id) =>
-              ships.some((a) => a.id === id) ? attr : 'disabled',
-            ) +
-            '</div>',
-        )
-        .join(''),
+      : 'Select an individual ship to inspect its decision.',
   )
   el('scope').textContent = p.replay ? 'Replay · locked' : owner ? 'Command ' + owner : 'Spectator'
   const quick = edit
     ? actions(c)
         .map((a) => button(a.command, a.info[0], a.key, a.info[1]))
         .join('') +
-      button(u ? 'selected auto' : 'fleet ' + f + ' auto', 'Auto', keys.auto) +
+      button(selected.length ? 'selected auto' : 'fleet ' + f + ' auto', 'Auto', keys.auto) +
       button('fleet ' + f + ' reset', 'Reset fleet') +
       button('spectate', 'Spectate')
     : !p.replay && members.length
@@ -256,7 +257,7 @@ export function results(c: Context) {
 }
 export function manual() {
   document.querySelector('article')!.innerHTML = `<h2>Hex Fleet · Field manual</h2><h3>Command deck</h3>
- Shift+Space or period steps one tick. Space runs or pauses. N advances an available practice action or steps one tick. Drag to select, right-drag to paint, Shift+right click removes. Watch and Command remember separate rates. Cyan arrows move, amber rings recharge, orange fires, green heals and violet supplies. Directions toggles formation links. Decision Analysis lists scored alternatives. 1–6 inspect · Shift-click multi-select · Shift+digit stores · Enter opens console · Tab completes · Esc dismisses · ↑ ↓ navigate or recall history · + accelerates.
+ Shift+Space starts timed execution or finishes the running tick. Period steps one tick. Space runs or pauses. N advances an available practice action or steps one tick. Drag to select, right-drag to paint, Shift+right click removes. Manual waits for Execute tick. Choose 0 seconds for uninterrupted play. Execution duration overrides Watch and Command rates in development. Solid beams attack, segmented beams heal. Green inward pulses recharge available energy. Gold marks weapon charging. Click a formation, then a member to drill down. Timeline retains completed ticks without moving the map. Decision Analysis lists scored alternatives. 1–6 inspect · Shift-click multi-select · Shift+digit stores · Enter opens console · Tab completes · Esc dismisses · ↑ ↓ navigate or recall history · + adjusts the saved profile.
  <p>${Object.entries(keys)
    .map(
      ([k, v]) =>
@@ -264,7 +265,7 @@ export function manual() {
        (v === ' ' ? 'Space' : v.toUpperCase()) +
        '</kbd> ' +
        (k === 'shiftPause'
-         ? 'pause or resume · Shift+Space to step'
+         ? 'pause or resume · Shift+Space to execute or finish'
          : k === 'nextAction'
            ? 'next action'
            : k),

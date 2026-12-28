@@ -37,6 +37,8 @@ export type Event = {
     | 'destroy'
     | 'hold'
   id: string
+  schedule?: { work?: Work; move?: Arrival; eta: number; period: number }
+  ended?: string[]
   uid: string
   at: number
   key: string
@@ -276,6 +278,7 @@ export function resolve(
             ? 'Preparing ' + w.goal + ' · ' + w.stage + (w.stage === 'held' ? '' : ' · estimated @' + eta)
             : u.status,
       )
+      events.at(-1)!.schedule = { work: w && { ...w }, move, eta, period: period(u) }
     }
   }
   function removeDead() {
@@ -413,7 +416,11 @@ export function resolve(
     }
     removeDead()
     const due = active.filter((b) => b.left && b.next === at)
-    if (due.length) transfer(due, ships, s, at, record)
+    if (due.length) {
+      transfer(due, ships, s, at, record)
+      const ended = due.filter((b) => !b.left).map((b) => b.key)
+      if (ended.length) events.at(-1)!.ended = ended
+    }
     removeDead()
     at++
   }

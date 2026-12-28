@@ -80,6 +80,13 @@ export function validate(s: Setup) {
 }
 export const excludedKeys = '][{}<>;*'
 export function validateConfig(m = match, a = ai, c = controls, v = view) {
+  for (const key of ['developmentPlayback', 'enemySchedule'] as const)
+    check('presentation', key, typeof v[key] === 'boolean')
+  check(
+    'presentation',
+    'historyTicks',
+    Number.isInteger(v.historyTicks) && v.historyTicks >= 0 && v.historyTicks <= 50,
+  )
   for (const key of ['watch', 'command'] as const) check('presentation', key, v[key] >= 0.25 && v[key] <= 4)
   for (const k of ['columns', 'rows', 'tickMs'] as const)
     check('match', k, Number.isInteger(m[k]) && m[k] >= (k === 'tickMs' ? 200 : 10))

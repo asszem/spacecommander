@@ -6,6 +6,7 @@ import type { Player } from '../ui/player'
 export type Context = {
   p: Player
   fleet: string
+  kind?: 'fleet' | 'formation' | 'individual' | 'multi' | 'none'
   selected: string[]
   owner: string
   ships: Ship[]
@@ -34,7 +35,9 @@ type Spec = {
 }
 export const living = (c: Context) => [...new Set(c.ships.map((u) => u.id[0]))]
 const words = (s: string) => s.trim().toLowerCase().split(/\s+/)
-export function select(c: Context, f: string, ids: string[] = []) {
+export function select(c: Context, f: string, ids: string[] = [], formation = false) {
+  c.kind =
+    ids.length > 1 ? (formation ? 'formation' : 'multi') : ids.length ? 'individual' : f ? 'fleet' : 'none'
   c.fleet = f
   c.selected = ids
   return 'Inspecting ' + (ids.join(' ') || f)
@@ -75,7 +78,7 @@ function queue(
       (team ? !o.targets.length : o.targets.some((t) => targets.includes(t))),
   )
   if (superseded) hint = 'supersedes prior order · ' + hint
-  c.p.log.push({ owner: c.owner, targets, tick, seq: c.p.log.length, field, value })
+  c.p.log.push({ owner: c.owner, targets, tick, seq: (c.p.log.at(-1)?.seq ?? -1) + 1, field, value })
   const title =
     field === 'strategy'
       ? ({ ...ai.tactics, ...ai.doctrines } as Record<string, string[]>)[value][0]
@@ -112,6 +115,7 @@ export const registry = [
         .find((g) => g.some((u) => u.id === id))!
         .map((u) => u.id)
         .sort((a, b) => Number(a === id) - Number(b === id)),
+      true,
     ),
   ),
   spec('fleet :fleet strategy :doctrine', 'Set doctrine', 'fleet A strategy phalanx'),

@@ -14,16 +14,18 @@ export function stage(a: Ship, events: Event[], executing: boolean) {
   const own = events.filter((e) => e.id === a.id)
   const last = own.findLast((e) => !['action', 'damage', 'heal', 'refund', 'lost'].includes(e.kind))
   if (last?.kind === 'reject') return 'Blocked'
-  if (last?.kind === 'brake') return 'Braking'
-  if (last?.kind === 'rest') return 'Recharge Energy · +1'
-  if (last?.kind === 'move') return 'Move completed'
-  if (last?.kind === 'release') return (last.source === a.id ? 'Firing' : 'Supply') + ' · ' + last.amount
-  if (last?.kind === 'idle') return 'Recharge Energy'
-  if (a.charge && (!executing || last?.note?.startsWith('Charged') || last?.kind === 'hold'))
-    return 'Charged · ' + a.charge
-  if (executing && own.some((e) => e.note?.startsWith('Preparing'))) return 'Charging Weapon'
-  if (executing && own.some((e) => e.note?.startsWith('Arrival scheduled'))) return 'Moving'
-  if (last?.kind === 'hold') return 'Awaiting orders'
+  if (last?.kind === 'brake') return '↘ Braking'
+  if (last?.kind === 'rest' || last?.kind === 'idle')
+    return '◉ Recharge Energy' + (last.kind === 'rest' ? ' · +1' : '')
+  if (last?.kind === 'move') return '➜ Move completed'
+  if (last?.kind === 'release')
+    return (last.source === a.id ? '➤ Released' : '⇢ Supply') + ' · ' + last.amount
+  if (last?.kind === 'hold') return last.note ?? 'Hold'
+  const s = own.find((e) => e.schedule)?.schedule
+  if (executing && s?.move) return '➜ Moving · ' + directions[s.move.d]
+  if (executing && s?.work && a.charge < s.work.goal) return '◇ Charging Weapon'
+  if (a.charge) return '◈ Charged · ' + a.charge
+  if (own.some((e) => e.kind === 'idle')) return '◉ Recharge Energy'
   return ''
 }
 const options = (list: string[]) => list.map((x) => '<option>' + x + '</option>').join('')
@@ -65,11 +67,12 @@ export function bridge(c: Context, events: Event[]) {
     r = state.setup.rules
   const units = ships.filter((u) => selected.includes(u.id))
   const u = units[0],
-    team = state.fleets[fleet]
+    team = (p.frame?.committed ?? state.fleets)[fleet]
   const editable = owner && owner === fleet && !p.replay
   const open = el('orders') as HTMLDetailsElement
   open.hidden = !editable || !u
-  overlay.bearing = open.open && !open.hidden ? directions.indexOf(field('bearing').value) : -1
+  overlay.bearing =
+    open.open && !open.hidden && !el('instructions').hidden ? directions.indexOf(field('bearing').value) : -1
   if (!open.hidden) {
     const objective = field('objective').value
     const choices = [...new Set(ships.flatMap((a) => [a.id[0], a.id]))].filter((t) =>
@@ -97,7 +100,6 @@ export function bridge(c: Context, events: Event[]) {
       )
       .join(' / ')
   }
-  el('phase').textContent = p.frame ? 'Execution Phase · ' + p.offset : 'Command Phase · T' + p.next
   field('batch').disabled = !p.paused
   const visible = ships.filter(
     (a) => a.id[0] !== owner && a.charge >= r.alert && (a.e <= r.critical || a.e <= a.charge),

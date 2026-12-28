@@ -106,7 +106,7 @@ export function ship(
     ctx.stroke()
   }
   ctx.save()
-  ctx.translate(0, -0.17)
+
   ctx.rotate(angle)
   ctx.scale(0.011, 0.011)
   ctx.shadowBlur = 10
@@ -119,19 +119,43 @@ export function ship(
   ctx.fill(new Path2D('M0 -28 L12 15 L0 9 L-12 15Z'))
   dot(0, -4, 4, '#fff')
   ctx.restore()
-  ctx.font = 'bold .45px monospace'
+  ctx.restore()
+}
+export function values(s: Unit, exact: boolean, occupied: { x: number; y: number; w: number }[]) {
+  const size = Math.max(12, Math.round(scale * 0.44))
+  ctx.save()
+  // Draw labels at CSS pixel size so glyph rasterization never uses a fractional pixel font.
+  ctx.translate(s.p.x, s.p.y)
+  ctx.scale(1 / scale, 1 / scale)
+  ctx.font = 'bold ' + size + 'px monospace'
   ctx.textAlign = 'center'
-  ctx.lineWidth = 0.13
-  ctx.strokeStyle = '#040916'
-  ctx.strokeText(String(s.e), 0, 0.72)
-  ctx.fillStyle = 'white'
-  ctx.fillText(String(s.e), 0, 0.72)
-  if ('charge' in s && s.charge) {
-    ctx.font = 'bold .37px monospace'
-    ctx.strokeText('◈' + s.charge, 0, -0.65)
-    ctx.fillStyle = '#ffce78'
-    ctx.fillText('◈' + s.charge, 0, -0.65)
+  ctx.textBaseline = 'middle'
+  function label(text: string, y: number, c: string) {
+    const w = (ctx.measureText(text).width + 2) / scale
+    const offset =
+      [0, -0.38, 0.38, -0.75, 0.75].find((dx) => {
+        const x = s.p.x + dx
+        return (
+          x >= w / 2 &&
+          x <= width - w / 2 &&
+          !occupied.some(
+            (p) => Math.abs(p.x - x) < (p.w + w) / 2 && Math.abs(p.y - s.p.y - y) < (size * 1.04) / scale,
+          )
+        )
+      }) ?? 0
+    occupied.push({ x: s.p.x + offset, y: s.p.y + y, w })
+    ctx.save()
+    ctx.translate(Math.round(offset * scale), Math.round(y * scale))
+    ctx.strokeStyle = '#040916'
+    ctx.lineJoin = 'round'
+    ctx.lineWidth = 3
+    ctx.strokeText(text, 0, 0)
+    ctx.fillStyle = c
+    ctx.fillText(text, 0, 0)
+    ctx.restore()
   }
+  label(String(s.e), 0.57, 'white')
+  if ('charge' in s && s.charge) label(scale < 23 && !exact ? '◈' : '◈' + s.charge, -0.58, '#ffce78')
   ctx.restore()
 }
 export function world(e: MouseEvent) {

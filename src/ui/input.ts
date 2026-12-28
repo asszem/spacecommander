@@ -1,3 +1,4 @@
+import { formation, selection } from './selection'
 import { controls, ids, excludedKeys } from '../config'
 import { submit, complete, actions, select, living, type Context } from '../commands/registry'
 export const el = (id: string) => document.getElementById(id)!
@@ -90,7 +91,8 @@ export function bind(c: Context, refresh: () => void, active: () => boolean) {
       refresh()
       return
     }
-    select(c, id[0], c.selected.includes(id) ? c.selected.filter((a) => a !== id) : [...c.selected, id])
+    const current = selection(c)
+    select(c, id[0], current.includes(id) ? current.filter((a) => a !== id) : [...current, id])
     refresh()
   }
   document.addEventListener('keydown', (e) => {
@@ -105,6 +107,17 @@ export function bind(c: Context, refresh: () => void, active: () => boolean) {
     )
       return
     const target = e.target as HTMLElement
+    if (
+      e.key === keys.shiftPause &&
+      !target.closest('textarea,[contenteditable],input:not([type=range]):not([type=number])')
+    ) {
+      e.preventDefault()
+      if (e.repeat) return
+      if (!e.shiftKey) run(c.p.paused ? 'resume' : 'pause')
+      else if (c.p.development && !c.p.frame) el('execute').click()
+      else run('step')
+      return
+    }
     if (e.key === 'Escape' && target.matches('input[type=range]')) {
       target.blur()
       return
@@ -119,15 +132,17 @@ export function bind(c: Context, refresh: () => void, active: () => boolean) {
     const u = c.ships.filter((s) => s.id[0] === c.fleet),
       id = c.selected.at(-1)
     const action = actions(c).find((a) => a.key === k)
-    if (digit) {
+    const tab = document.querySelector<HTMLButtonElement>('#tabs [data-key="' + CSS.escape(k) + '"]')
+    if (tab) tab.click()
+    else if (digit) {
       if (prefix) {
         cancel()
         if (saved[digit]?.length) run('select ' + saved[digit].join(' '))
         else c.p.notice = 'Group empty'
       } else if (e.shiftKey) {
-        if (c.selected.length) {
-          saved[digit] = [...c.selected]
-          c.p.notice = 'Stored ' + digit + ' · ' + c.selected.join(' ')
+        if (selection(c).length) {
+          saved[digit] = [...selection(c)]
+          c.p.notice = 'Stored ' + digit + ' · ' + saved[digit].join(' ')
         } else c.p.notice = 'Select ships first'
       } else if (living(c).includes(ids[+digit - 1])) run('select ' + ids[+digit - 1])
       else c.p.notice = 'Fleet unavailable'
@@ -153,15 +168,14 @@ export function bind(c: Context, refresh: () => void, active: () => boolean) {
       else c.p.notice = 'Select a living fleet'
     } else if (k === keys.auto) run(c.selected.length ? 'selected auto' : 'fleet ' + c.fleet + ' auto')
     else if (action) run(action.command)
-    else if ((k === keys.shiftPause || k === keys.step || k === keys.nextAction) && e.repeat) {
+    else if ((k === keys.step || k === keys.nextAction) && e.repeat) {
       e.preventDefault()
       return
     } else if (k === keys.nextAction) {
       const next = document.querySelector<HTMLButtonElement>('#nextLesson')
       if (c.p.drill && next && !next.hidden && !next.disabled) next.click()
       else run('step')
-    } else if (k === keys.shiftPause && !e.shiftKey) run(c.p.paused ? 'resume' : 'pause')
-    else if (k === keys.shiftPause || k === keys.step) run('step')
+    } else if (k === keys.step) run('step')
     else if ([keys.slower, keys.faster, '+'].includes(k))
       run('speed ' + Math.min(4, Math.max(0.25, c.p.speed + (k === keys.slower ? -0.25 : 0.25))))
     else if (controls.ship.includes(k)) c.p.notice = 'Select a ship first'
@@ -169,9 +183,16 @@ export function bind(c: Context, refresh: () => void, active: () => boolean) {
     e.preventDefault()
     refresh()
   })
+  c.p.onTopology = (ships) => {
+    if (c.kind !== 'formation') return
+    const next = formation(ships, c.selected)
+    if (!next.length) select(c, '')
+    else c.selected = next
+  }
   let last = ''
   function prune() {
     const ids = c.ships.map((s) => s.id)
+    c.p.onTopology?.(c.ships)
     if (last === ids.join()) return
     last = ids.join()
     const survivors = (list: string[]) => list.filter((id) => ids.includes(id))
@@ -179,7 +200,7 @@ export function bind(c: Context, refresh: () => void, active: () => boolean) {
     if (c.selected.length) {
       c.selected = survivors(c.selected)
       if (!c.selected.length) {
-        c.fleet = ''
+        select(c, '')
         c.p.notice = 'Selection destroyed'
       }
     }

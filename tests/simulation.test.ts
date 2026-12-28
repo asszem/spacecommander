@@ -140,6 +140,8 @@ test('identical event stream and decisions at different display rates and speeds
     p.start(defaults)
     p.log = [order]
     p.speed = speed
+    p.planning = 0
+    p.duration = 1 / speed
     const frames = []
     while (!p.state.result) {
       const old = p.state.tick

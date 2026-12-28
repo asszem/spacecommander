@@ -14,3 +14,7 @@ Clean offline npm ci, typecheck, lint, 15 tests, production build and Chromium c
 002 implemented playback profiles, accepted action overlays, gestures, exploration help and practice. See docs/pacing.md for seed results. Follow up on attrition variety and dense label placement.
 
 003 · Read prompts/003-command-and-execution-system.md and implement. Baseline npm run browser and npm run pace passed. Added version 2 deadlines, independent beams, atomic movement conflicts, stored power, policies, direct commands, Next batch and a sandbox Charge alert scenario. Checked the bridge flow and playback in Chromium. Seed 15 exposed an endgame recharge loop. Healthy outnumbered ships now bank a burst when waiting under threat. See docs/pacing.md for regression measurements.
+
+Phase A · prompts/004-battlefield-visualization-and-tactical-console.md
+- Added independent phase timing, live selection and formation rendering, tactical tabs and bounded inspection history. See docs/phase-a.md for manual checks and fixtures.
+- Functional tests, typecheck, lint, production build and Chromium checks passed. Await explicit owner approval for Phase B.

@@ -5,11 +5,11 @@ import type { Event } from '../combat/resolve'
 import { ctx, line, color, dot, pixels, canvas } from './arena'
 const dirs = ['east', 'northeast', 'northwest', 'west', 'southwest', 'southeast']
 export const palette = ['#62ecff', '#ffcd60', '#ff865e', '#62ffae', '#cc97ff']
-export function actions(frame: Frame | undefined, id: string) {
+export function actions(frame: Frame | undefined, id: string, events = frame?.events ?? []) {
   const out: { kind: number; label: string; end?: Cell; origin?: Cell }[] = []
   if (!frame) return out
   const origin = frame.decisions.find((u) => u.id === id)?.p
-  for (const e of frame.events) {
+  for (const e of events) {
     const b = e.shot
     if (b && b.source !== id && b.pay[id])
       out.push({ kind: 4, label: '⇢ Supply ' + b.pay[id] + ' → ' + b.source, end: b.origin })
@@ -38,62 +38,15 @@ export function actions(frame: Frame | undefined, id: string) {
     if (e.kind === 'idle')
       out.push({
         kind: 1,
-        label:
-          (frame.events.some((x) => x.id === id && x.kind === 'reject') ? 'Blocked · ' : '') + '◉ Recharge',
+        label: (events.some((x) => x.id === id && x.kind === 'reject') ? 'Blocked · ' : '') + '◉ Recharge',
       })
   }
   return out
 }
-export function activity(events: Event[], tick: number) {
-  return events.flatMap((e) => {
-    const src = e.source
-    let msg = ''
-    if (e.kind === 'destroy' && e.note?.startsWith('Interrupted'))
-      msg = e.id + ' destroyed before launch · ' + e.amount + ' stored lost'
-    if (e.kind === 'launch') msg = e.id + ' discharged ' + e.amount + ' ' + dirs[e.shot!.d]
-    if (e.kind === 'ready' && e.note?.startsWith('Charged'))
-      msg = e.id + ' charged to ' + e.charge + ' · ' + e.after + ' energy remains'
-    if (e.kind === 'reject' || e.kind === 'hold') msg = e.id + ' ' + e.note
-    if (e.kind === 'damage')
-      msg =
-        src +
-        ' hit ' +
-        e.id +
-        ' for ' +
-        e.amount +
-        (src?.[0] === e.id[0] ? ' collateral' : ' damage') +
-        (e.after ? ' · ' + e.after + ' energy left' : ' · destroyed')
-    if (e.kind === 'heal') msg = src + ' transferred ' + e.amount + ' energy to ' + e.id
-    if (e.kind === 'refund') msg = e.id + ' recovered ' + e.amount + ' energy'
-    if (e.kind === 'lost') msg = e.id + ' lost ' + e.amount + ' unused power'
-    if (e.kind === 'spend' || e.kind === 'release')
-      msg =
-        e.id +
-        (src === e.id
-          ? ' released ' + e.amount + ' stored power'
-          : src
-            ? ' contributed ' + e.amount + ' to ' + src
-            : ' spent 1 moving') +
-        (!e.after ? ' · sacrifice' : '')
-    if (e.kind === 'rest') msg = e.id + ' recharged +1 to ' + e.after
-    return msg
-      ? [
-          'Execution Phase T' +
-            tick +
-            ' @' +
-            e.at +
-            ' · ' +
-            msg.replace(
-              /\b[A-F]\d+\b/g,
-              (id) =>
-                '<button data-cmd="select ' + id + '" style="color:' + color(id) + '">' + id + '</button>',
-            ),
-        ]
-      : []
-  })
-}
 type Point = { x: number; y: number }
 export const overlay = {
+  lane: -1,
+  source: '',
   dir: -1,
   bearing: -1,
   hover: '',
@@ -105,7 +58,7 @@ export const overlay = {
 export function hit(p: Point) {
   return overlay.poses.find((u) => Math.hypot(u.p.x - p.x, u.p.y - p.y) < 0.79)?.id
 }
-export function annotate(units: Unit[], selected: string[], frame?: Frame) {
+export function annotate(units: Unit[], selected: string[], frame?: Frame, events?: Event[]) {
   overlay.poses = units
   const { hover, path, preview } = overlay
   ctx.save()
@@ -116,6 +69,14 @@ export function annotate(units: Unit[], selected: string[], frame?: Frame) {
       ctx.strokeStyle = '#fff'
       ctx.lineWidth = 0.07
       ctx.stroke()
+    }
+    if (overlay.source === u.id && overlay.lane >= 0) {
+      const end = rays[p.i][overlay.lane]?.at(-1)
+      if (end) {
+        ctx.setLineDash([0.2, 0.1])
+        line(p, end, color(u.id), 0.08)
+        ctx.setLineDash([])
+      }
     }
     if (!selected.includes(u.id) && hover !== u.id) continue
     if (selected.includes(u.id) && 'charge' in u && u.charge) {
@@ -129,8 +90,8 @@ export function annotate(units: Unit[], selected: string[], frame?: Frame) {
       dot(neighbor.x, neighbor.y, 0.75, '#68fff34d')
       line(p, neighbor, '#77ffeb', 0.08)
     }
-    for (const a of actions(frame, u.id)) {
-      const c = palette[a.kind],
+    for (const a of actions(frame, u.id, events)) {
+      const c = a.kind === 2 || a.kind === 3 ? color(u.id) + '80' : palette[a.kind],
         b = a.end,
         start = a.origin ?? p
       if (!b) {
@@ -140,6 +101,7 @@ export function annotate(units: Unit[], selected: string[], frame?: Frame) {
         ctx.stroke()
         continue
       }
+      if (a.kind === 2 || a.kind === 3) continue
       line(start, b, c, hover === u.id ? 0.115 : 0.065)
       const angle = Math.atan2(b.y - start.y, b.x - start.x)
       for (const d of [-0.5, 0.5])

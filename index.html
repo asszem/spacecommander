@@ -6,7 +6,7 @@
     <link rel="icon" href="data:," />
     <title>Hex Fleet</title>
   </head>
-  <body>
+  <body class="expanded">
     <header>
       <div class="brand">
         <svg width="37" height="40" viewBox="0 0 40 40" fill="#67e4ff" aria-hidden="true">
@@ -42,6 +42,19 @@
         <div class="space">
           <canvas aria-label="Hex arena. Select a fleet and use brackets to inspect ships."></canvas>
           <div id="compass" hidden>E ↗ NE ↖ NW · W ↙ SW ↘ SE</div>
+        </div>
+        <div id="playback" hidden>
+          <label
+            >Command Phase
+            <select id="planning"></select
+          ></label>
+          <label
+            >Execution Phase
+            <select id="duration"></select
+          ></label>
+          <button id="execute" class="primary">Execute tick</button>
+          <button id="batch" data-cmd="batch" title="Pause to step one timestamp">Next batch</button>
+          <strong id="phase"></strong><progress id="progress" max="1"></progress>
         </div>
         <div id="legend"></div>
       </section>
@@ -90,43 +103,66 @@
         </form>
         <section id="intel" hidden>
           <div class="row">
-            <strong class="eyebrow" id="phase"></strong
-            ><button id="batch" data-cmd="batch">Next batch</button>
+            <strong class="eyebrow">Fleet telemetry</strong><button id="expand" aria-expanded="true">Collapse</button
+            ><button id="back">Back to map</button>
           </div>
-          <div id="reports"></div>
           <div id="roster"></div>
-          <div id="policies"></div>
-          <details id="orders" hidden>
-            <summary>Navigation &amp; weapons</summary>
-            <div class="bridge">
+          <div id="summary"></div>
+          <div id="tabs" role="tablist" aria-label="Tactical command console"></div>
+          <div id="views">
+            <section id="overview">
+              <div id="reports"></div>
+              <div id="inspection"></div>
+            </section>
+            <section id="timeline">
               <label
-                >Direction
-                <select id="bearing" aria-label="Direction"></select
+                >Inspect tick
+                <select id="past"></select
               ></label>
-              <label>Steps <input id="steps" type="number" min="1" max="9999" value="1" /></label>
-              <button data-order="move">Move</button><button data-order="force move">Force move</button>
-              <select id="objective" aria-label="Objective"></select>
-              <select id="target" aria-label="Target"></select>
-              <button data-order="course">Set course</button>
-              <button data-cmd="cancel movement">Cancel movement</button>
-              <label>Power <input id="power" type="number" min="1" max="9999" value="4" /></label>
-              <button data-order="charge">Charge</button><button data-order="fire">Fire</button
-              ><button data-order="discharge">Discharge</button>
-              <button data-cmd="cancel charging">Cancel charging</button
-              ><button data-cmd="recharge energy">Recharge Energy</button>
-              <small id="cost"></small>
-            </div>
-          </details>
-          <details id="trace">
-            <summary>Event timeline</summary>
-            <div id="batches"></div>
-          </details>
-          <div id="inspection"></div>
-          <details id="analysis">
-            <summary>Decision analysis</summary>
-            <div id="scores"></div>
-          </details>
-          <div id="events"></div>
+              <div id="journal"></div>
+              <details id="trace">
+                <summary>Event timeline · live batches</summary>
+                <div id="batches"></div>
+              </details>
+            </section>
+            <section id="instructions">
+              <div id="queue"></div>
+              <details id="orders" hidden>
+                <summary>Navigation &amp; weapons</summary>
+                <div class="bridge">
+                  <label
+                    >Direction
+                    <select id="bearing" aria-label="Direction"></select
+                  ></label>
+                  <label>Steps <input id="steps" type="number" min="1" max="9999" value="1" /></label>
+                  <button data-order="move">Move</button><button data-order="force move">Force move</button>
+                  <select id="objective" aria-label="Objective"></select>
+                  <select id="target" aria-label="Target"></select>
+                  <button data-order="course">Set course</button>
+                  <button data-cmd="cancel movement">Cancel movement</button>
+                  <label>Power <input id="power" type="number" min="1" max="9999" value="4" /></label>
+                  <button data-order="charge">Charge</button><button data-order="fire">Fire</button
+                  ><button data-order="discharge">Discharge</button>
+                  <button data-cmd="cancel charging">Cancel charging</button
+                  ><button data-cmd="recharge energy">Recharge Energy</button>
+                  <small id="cost"></small>
+                </div>
+              </details>
+            </section>
+            <section id="strategy">
+              <div id="preferences"></div>
+              <div id="policies"></div>
+              <div id="bias"></div>
+              <div id="quick"></div>
+            </section>
+            <section id="diagnostics">
+              <div id="analysis">
+                <strong>Decision analysis</strong>
+                <div id="scores"></div>
+              </div>
+            </section>
+          </div>
+          <div id="context"></div>
         </section>
         <section id="results" hidden></section>
       </aside>
@@ -134,7 +170,6 @@
     <footer hidden>
       <div class="row">
         <strong class="eyebrow" id="scope"></strong>
-        <div id="quick"></div>
       </div>
       <div class="row">
         <div id="terminal">
