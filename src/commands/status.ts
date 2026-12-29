@@ -38,12 +38,16 @@ export function shipDetails(u: Pilot, paused: boolean) {
                   : 'In progress'
   const items = [
     u.e + ' energy',
-    u.weapons.length ? weaponStatus(u) : '',
-    u.duty === 'now' ? 'Individual assignment' : u.duty ? u.duty + (active ? ' order' : ' · Waiting for group') : '',
-    ...(u.personal?.queue ?? []).map((order, i) => 'Individual Q' + (i + 1) + ' · ' + describe(order)),
-    active ? 'Q1 · ' + describe(active) : '',
-    (paused ? 'Paused · ' : '') + (busy(u)&&u.action?.kind==='rest'?'Stationary':state),
-    ...[...(u.interrupt ?? []), ...queue].map((order, i) => 'Q' + (i + 2) + ' · ' + describe(order)),
+    u.weapons.length || u.charge ? (u.weapons.length ? 'WQ1 · ' : '') + weaponStatus(u) : '',
+    u.duty === 'now'
+      ? 'Individual assignment'
+      : u.duty
+        ? u.duty + (active ? ' order' : ' · Waiting for group')
+        : '',
+    ...(u.personal?.queue ?? []).map((order, i) => 'Individual NQ' + (i + 1) + ' · ' + describe(order)),
+    active ? 'NQ1 · ' + describe(active) : '',
+    (paused ? 'Paused · ' : '') + (busy(u) && u.action?.kind === 'rest' ? 'Stationary' : state),
+    ...[...(u.interrupt ?? []), ...queue].map((order, i) => 'NQ' + (i + 2) + ' · ' + describe(order)),
   ]
   return items.filter(Boolean)
 }
@@ -51,38 +55,77 @@ export function shipDetails(u: Pilot, paused: boolean) {
 function summary(u: Pilot, run: Run) {
   const [active, ...remaining] = orderMap(run, u)
   const lines = [`We are at ${hex(u.p)} with ${u.e} energy remaining.`]
+  if (u.charge && !u.weapons.length) lines.push(weaponStatus(u))
   if (u.weapons.length) {
-    lines.push('Here is our weapon queue.\n' + u.weapons.map((s, i) =>
-      'QW' + (i + 1) + ' · ' + (i ? 'Fire ' + s.target + ' P' + s.power : weaponStatus(u))).join('\n'))
+    lines.push(
+      'Here is our weapon queue.\n' +
+        u.weapons
+          .map(
+            (s, i) =>
+              'WQ' +
+              (i + 1) +
+              ' · ' +
+              (i
+                ? (s.target ? 'Fire ' + s.target : 'Charge') +
+                  (s.power === 'stored' ? ' · stored charge' : ' P' + s.power)
+                : weaponStatus(u)),
+          )
+          .join('\n'),
+    )
   }
-  for(const r of run.crew.weaponAlerts) if(r.weapon?.amounts[u.id]) lines.push('We need your reply to '+r.ref+'.')
-  const group = [...run.groups].filter(([, g]) => g.members.includes(u.id)).map(([id]) => id).join(', ')
-  if (group) lines.push(u.duty === 'now' ? `We will rejoin ${group} after this assignment.` :
-    u.duty && !active ? `We are waiting for the rest of ${u.duty}.` : `We belong to ${group}.`)
-  if (u.personal?.queue.length) lines.push('My individual queue is suspended.\n' +
-    u.personal.queue.map((order, i) => 'Q' + (i + 1) + ' · ' + describe(order)).join('\n'))
+  for (const r of run.crew.weaponAlerts)
+    if (r.weapon?.amounts[u.id]) lines.push('We need your reply to ' + r.ref + '.')
+  const group = [...run.groups]
+    .filter(([, g]) => g.members.includes(u.id))
+    .map(([id]) => id)
+    .join(', ')
+  if (group)
+    lines.push(
+      u.duty === 'now'
+        ? `We will rejoin ${group} after this assignment.`
+        : u.duty && !active
+          ? `We are waiting for the rest of ${u.duty}.`
+          : `We belong to ${group}.`,
+    )
+  if (u.personal?.queue.length)
+    lines.push(
+      'My individual queue is suspended.\n' +
+        u.personal.queue.map((order, i) => 'NQ' + (i + 1) + ' · ' + describe(order)).join('\n'),
+    )
   if (run.paused) lines.push('The simulation is paused.')
-  if (active) lines.push(`The current order Q1 is “${active.description}”.`)
+  if (active) lines.push(`The current order NQ1 is “${active.description}”.`)
   if (u.report) lines.push(`We need your reply to ${u.report.ref}.`)
   else if (u.action?.kind === 'yield') lines.push('We are waiting for another ship to take position.')
   else if (u.action?.kind === 'brake') lines.push('We are braking.')
   else if (u.held) lines.push('We are holding position until you tell us to resume.')
-  else if (busy(u) && u.action?.kind === 'rest') lines.push('We are stationary while we prepare to fire.')
+  else if (busy(u) && u.action?.kind === 'rest')
+    lines.push(
+      u.weapons[0]?.target
+        ? 'We are stationary while we prepare to fire.'
+        : 'We are stationary while we charge the laser.',
+    )
   else if (u.recover) lines.push(`We are recharging to ${match.recoveryReserve} energy.`)
   else if (u.action?.kind === 'retry') {
     lines.push('We are waiting for the route to clear.')
     if (u.action.reportEveryMs)
       lines.push('We will report back every ' + intervalLabel(u.action.reportEveryMs) + ' while blocked.')
-  }
-  else if (u.rest) lines.push('We are waiting before trying again.')
+  } else if (u.rest) lines.push('We are waiting before trying again.')
   else if (u.action?.kind === 'rest')
     lines.push(
-      u.queue[0]?.follow ? `We are recharging alongside ${u.queue[0].follow}.` : 'We are idle and recharging.',
+      u.queue[0]?.follow
+        ? `We are recharging alongside ${u.queue[0].follow}.`
+        : 'We are idle and recharging.',
     )
   else lines.push('We are underway.')
-  if (u.interrupt) lines.push(u.interrupt.length ? 'We will switch orders after this step.' : 'We will stop after this step.')
+  if (u.interrupt)
+    lines.push(
+      u.interrupt.length ? 'We will switch orders after this step.' : 'We will stop after this step.',
+    )
   if (remaining.length)
-    lines.push('We have queued these orders.\n' + remaining.map((o) => 'Q' + (o.index + 1) + ' · ' + o.description).join('\n'))
+    lines.push(
+      'We have queued these orders.\n' +
+        remaining.map((o) => 'NQ' + (o.index + 1) + ' · ' + o.description).join('\n'),
+    )
   else if (!u.weapons.length) lines.push('No further orders are queued.')
   return lines.join(' ')
 }

@@ -1,3 +1,4 @@
+import { hierarchy } from './hierarchy'
 import { weaponCommand } from './weapon'
 import { cancelWeapons } from '../simulation/weaponOrders'
 import { contactCommand, playerCommand } from './player'
@@ -10,7 +11,16 @@ import { shipNames, shipAddress, renameShip } from './shipAddress'
 import { groupAddress } from './groupAddress'
 import { commitMembers, groupAdd, groupCommand, combineGroups } from './groups'
 import { alertTitle, inquiry } from './status'
-import { expandCommand, groupSelection, hexPrefix, namedAddition, namePrefix, separateTokens, shipSelection, shortcuts } from './spacing'
+import {
+  expandCommand,
+  groupSelection,
+  hexPrefix,
+  namedAddition,
+  namePrefix,
+  separateTokens,
+  shipSelection,
+  shortcuts,
+} from './spacing'
 import { location, projected } from './location'
 import {
   persistent,
@@ -27,7 +37,9 @@ export const short = ['e', 'ne', 'nw', 'w', 'sw', 'se', 'n', 's']
 const aliases = new Map([...short, ...headings.slice(0, 8)].map((s, i) => [s, i % 8]))
 aliases.set('right', 0).set('left', 3).set('up', 6).set('down', 7)
 export type Preview = {
-  aim?: {target:string;key?:string}
+  path?: string
+  plot?: string
+  aim?: { target: string; key?: string }
   switchId?: number
   contactName?: string
   contactChoices?: Preview['playerChoices']
@@ -74,7 +86,8 @@ export function parse(run: Run, input: string): Preview {
   // Group edits and queue commands also carry authority, even without a pilot preview.
   for (const item of new Set([draft, ...(draft.batch ?? [])])) {
     const commit = item.commit
-    if (commit) item.commit = () => run.active === issuer ? commit() : 'This command belongs to another player.'
+    if (commit)
+      item.commit = () => (run.active === issuer ? commit() : 'This command belongs to another player.')
   }
   return draft
 }
@@ -83,12 +96,30 @@ function parseOrders(run: Run, input: string): Preview {
   const commands = splitOrders(input, run.groups)
   // Stage membership edits so later commands see them without mutating a draft.
   const groups = new Map(run.groups)
+  const pendingCharge = new Map<Pilot, number>()
   const group = (value: string) => groupCommand(run, groups, value, (order) => single(run, order))
   const names = shipNames(run)
   const batch = commands.map((input): Preview => {
     const { command, matches } = shipAddress(input, names)
     if (matches) return { text: 'Choose a ship with Tab.', shipChoices: matches }
-    const result = renameShip(run, names, command) ?? parseCommand(command)
+    const named = groupAddress(command.replace(/^\s*!\s*/, ''), groups)
+    if (named.matches)
+      return {
+        text: 'Choose a group with Tab.',
+        groupChoices: named.matches.map((option) => ({
+          ...option,
+          value: (/^\s*!/.test(command) ? '!' : '') + option.value,
+        })),
+      }
+    const attached = /^((?:s\d+\s*)+)(g\D.*)$/i.exec(named.command)
+    if (attached) named.command = attached[1] + ' ' + groupAddress(attached[2], groups).command
+    const value = (/^\s*!/.test(command) ? '!' : '') + named.command
+    const result = hierarchy(run, groups, value, (internal) => {
+      const target = shipAddress(internal, names)
+      if (target.matches) return { text: 'Choose a ship with Tab.', shipChoices: target.matches }
+      return renameShip(run, names, target.command) ?? parseCommand(target.command)
+    })
+    if (value !== command) result.resolvedCommand ??= value
     if (command !== input) result.resolvedCommand ??= command
     return result
   })
@@ -99,11 +130,11 @@ function parseOrders(run: Run, input: string): Preview {
     command = command.replace(/^\s*((?:g(?:roup)?\s*\d+\s*)+)![ \t]*(?=\S)/i, '!$1 ')
     const urgentGroup = /^\s*!\s*g/i.test(command)
     const address = groupAddress(urgentGroup ? command.replace(/^\s*!\s*/, '') : command, groups)
-    const weapon = weaponCommand(run,(urgentGroup?'!':'')+address.command,groups)
-    if(weapon)return weapon
+    const weapon = weaponCommand(run, (urgentGroup ? '!' : '') + address.command, groups, pendingCharge)
+    if (weapon) return weapon
     const spaced = separateTokens(address.command).trim()
     if (/^!?\s*c\d|^g\d+\s+(?:add|a|remove)\s+.*\bc\d/i.test(spaced) && !namedAddition(spaced))
-      return { text: 'A contact belongs to another player. Use it as a Move, Follow or Fire target.' }
+      return { text: 'A contact belongs to another player. Use it as a Travel, Follow or Fire target.' }
     const combine = combineGroups(run, groups, spaced, urgentGroup)
     if (combine) return combine
     // Joint moves enqueue one operation per selected group.
@@ -122,28 +153,38 @@ function parseOrders(run: Run, input: string): Preview {
       const draft = drafts.find((item) => !item.issuedOrders) ?? drafts[0]
       const ready = drafts.every((item) => item.issuedOrders)
       return {
-        ...draft, groupMembers: [...members], memberPreviews: drafts,
-        commit: ready ? () => {
-          run.batch(() => {
-            const addressed = new Set<string>()
-            for (const id of new Set(combined.ids)) {
-              const members = run.groups.get(id)!.members
-              const omit = members.filter(member => addressed.has(member))
-              if (omit.length < members.length)
-                enqueueGroup(run, id, draft.issuedOrders!.map(order => ({ ...order, omit })), urgent)
-              for (const member of members) addressed.add(member)
+        ...draft,
+        groupMembers: [...members],
+        memberPreviews: drafts,
+        commit: ready
+          ? () => {
+              run.batch(() => {
+                const addressed = new Set<string>()
+                for (const id of new Set(combined.ids)) {
+                  const members = run.groups.get(id)!.members
+                  const omit = members.filter((member) => addressed.has(member))
+                  if (omit.length < members.length)
+                    enqueueGroup(
+                      run,
+                      id,
+                      draft.issuedOrders!.map((order) => ({ ...order, omit })),
+                      urgent,
+                    )
+                  for (const member of members) addressed.add(member)
+                }
+              })
+              return 'I have sent the move order to ' + combined.ids.join(', ') + '.'
             }
-          })
-          return 'I have sent the move order to ' + combined.ids.join(', ') + '.'
-        } : undefined,
+          : undefined,
       }
     }
     if (urgentGroup) {
       // Only orders may carry a leading !, never group management commands.
-      if (address.matches) return {
-        text: 'Choose a group with Tab.',
-        groupChoices: address.matches.map(({ label, value }) => ({ label, value: '!' + value })),
-      }
+      if (address.matches)
+        return {
+          text: 'Choose a group with Tab.',
+          groupChoices: address.matches.map(({ label, value }) => ({ label, value: '!' + value })),
+        }
       if (!/^g\d+\s+/i.test(spaced) || groupAdd.test(spaced) || namePrefix.test(spaced))
         return { text: 'Use ! with a movement order.' }
       return { ...group(spaced + '!'), resolvedCommand: '!' + spaced }
@@ -179,11 +220,12 @@ function parseOrders(run: Run, input: string): Preview {
     if (!urgent && /^g/i.test(body)) {
       const target = groupAddress(body, groups)
       const prefix = ids.join(' ') + ' '
-      if (target.matches) return {
-        text: 'Choose a group with Tab.',
-        groupChoices: target.matches.map(({ label, value }) => ({ label, value: prefix + value })),
-        groupMembers: ids,
-      }
+      if (target.matches)
+        return {
+          text: 'Choose a group with Tab.',
+          groupChoices: target.matches.map(({ label, value }) => ({ label, value: prefix + value })),
+          groupMembers: ids,
+        }
       const add = /^(g\d+)\s+(?:a|add)(\s+n(?:\s+.*)?)?$/i.exec(target.command)
       if (add) return { ...group(add[1] + ' add ' + ids.join(' ') + (add[2] ?? '')), groupMembers: ids }
       if (/^g\d+\s*$/i.test(target.command) && target.command !== body)
@@ -192,20 +234,25 @@ function parseOrders(run: Run, input: string): Preview {
     if (!multiple) {
       const draft = individual(run, groups, ids[0], command, (value) => single(run, value))
       // Keep directional targeting and Tab completion until the address is submitted.
-      if (!urgent && !body && draft.u) return { ...draft, ...inquiry(run, draft.u.id.toLowerCase() + ' status') }
+      if (!urgent && !body && draft.u)
+        return { ...draft, ...inquiry(run, draft.u.id.toLowerCase() + ' status') }
       return draft
     }
 
     const unavailable = ids.find((id) => !run.fleet.some((ship) => ship.id === id))
     if (unavailable) return { text: unavailable + ' is unavailable.', groupMembers: ids }
-    const orders = ids.map((id) => individual(run, groups, id, urgent + id + ' ' + body, (value) => single(run, value)))
+    const orders = ids.map((id) =>
+      individual(run, groups, id, urgent + id + ' ' + body, (value) => single(run, value)),
+    )
     const invalid = orders.findIndex((order, i) => !order.commit || order.u?.id !== ids[i])
     const first = orders[0]
     const result = invalid < 0 ? first : orders[invalid]
     return {
       ...result,
-      commandOptions: orders.every((order) => order.commandOptions) && first.commandOptions
-        ? { ...first.commandOptions, address: command.trim() } : undefined,
+      commandOptions:
+        orders.every((order) => order.commandOptions) && first.commandOptions
+          ? { ...first.commandOptions, address: command.trim() }
+          : undefined,
       statusIds: result.statusIds && ids,
       groupMembers: ids,
       batch: orders,
@@ -257,13 +304,19 @@ export function splitOrders(input: string, groups?: Run['groups']) {
   for (const part of input.replace(hexPrefix, '').split(/,(?!\s*then rejoin\b)/i)) {
     const leg = /^\s*([a-z]+)\s+(\d+)\s*!?\s*$/i.exec(separateTokens(part))
     const previousInput = commands.at(-1) ?? ''
-    const prior = separateTokens(groups ? groupAddress(previousInput, groups).command : previousInput)
+    const prior = separateTokens(
+      (groups ? groupAddress(previousInput, groups).command : previousInput).replace(
+        /^(\s*g\d+)[ -]*m(?:anagement)?[ -]*(?=a)/i,
+        '$1 ',
+      ),
+    )
     const previous = shipSelection(prior)
     const recipient = previous?.body === '' && /^\s*s(?:hip)?\d/i.test(part)
     const member =
-      groupAdd.test(prior) && !namedAddition(prior) &&
+      groupAdd.test(prior) &&
+      !namedAddition(prior) &&
       (/^\s*S(?:hip)?\d+(?:\s+S(?:hip)?\d+)*\s*$/i.test(separateTokens(part)) ||
-        !!namedAddition(prior + ',' + part))
+        (!!namedAddition(prior + ',' + part) && !/^\s*s\d+\s*n(?:avigation|[tfpsrq])/i.test(part)))
     if (recipient || member || (commands.length && leg && aliases.has(leg[1].toLowerCase())))
       commands[commands.length - 1] += ',' + part
     else commands.push(part)
@@ -289,23 +342,29 @@ function interpret(run: Run, input: string): Preview {
     if (!u) return { text: id + ' is unavailable.' }
     const text = id + ' · Cancel all orders'
     return {
-      u, text, recognized: id + ' cancel all orders',
+      u,
+      text,
+      recognized: id + ' cancel all orders',
       commit: () => {
-        cancelWeapons(run,[u])
+        cancelWeapons(run, [u])
         if (u.personal) u.personal.queue.length = 0
         run.issue(u, [], 'replaceAll')
         return id + ' · Yes, Captain. We will cancel all orders and stop after any step already underway.'
       },
     }
   }
-  const timed = /^((?:a\d+(?:\s+s\d+)?|s(?:hip)?\d+)\s+)(wait|wai|wa|w)\s*(\d+)\s*(s|sec|m|min)$/.exec(normalized)
+  const timed = /^((?:a\d+(?:\s+s\d+)?|s(?:hip)?\d+)\s+)(wait|wai|wa|w)\s*(\d+)\s*(s|sec|m|min)$/.exec(
+    normalized,
+  )
   if (timed && timed[1].startsWith('s') && timed[2] === 'w')
     return { text: 'Use wait for clearance or W followed by a distance to move west.' }
   const interval = timed ? Number(timed[3]) * (timed[4].startsWith('m') ? 60000 : 1000) : 0
   if (timed && (!interval || !Number.isSafeInteger(interval)))
     return { text: 'Use a positive whole interval, such as A1w5sec or A1w2min.' }
   const alertId = /^([as]\d+)\b/.exec(normalized)?.[1].toUpperCase()
-  const choices = alertId ? run.reports.find((report) => report.ref === alertId || report.ship.id === alertId)?.choices : undefined
+  const choices = alertId?.startsWith('A')
+    ? run.reports.find((report) => report.ref === alertId || report.ship.id === alertId)?.choices
+    : undefined
   const raw = tokenizeReply(shortcuts(timed ? timed[1] + 'wait' : normalized, choices))
   if (/help|status|^xo$/.test(raw)) return inquiry(run, raw)
   if (raw === 'e' || raw === 'execute')
@@ -317,7 +376,7 @@ function interpret(run: Run, input: string): Preview {
       execute: true,
     }
   if (raw.indexOf('!') !== raw.lastIndexOf('!')) return { text: 'Use a single ! before or after the order.' }
-  const response = /^(a\d+|s\d+)(?:\s+(s\d+))?\s+(follow|move)$/.exec(raw)
+  const response = /^(a\d+)(?:\s+(s\d+))?\s+(follow|move)$/.exec(raw)
   if (response) {
     const [, id, attached, verb] = response
     const report = run.reports.find((r) => [r.ref, r.ship.id].includes(id.toUpperCase()))
@@ -343,7 +402,8 @@ function interpret(run: Run, input: string): Preview {
     d: number | undefined,
     n: number | undefined,
     verb = ''
-  const reply = () => ['wait', 'stop', 'navigate', 'recharge', 'always', 'remain', 'cancel', 'resume'].includes(verb)
+  const reply = () =>
+    ['wait', 'stop', 'navigate', 'recharge', 'always', 'remain', 'cancel', 'resume'].includes(verb)
   const recognized = () =>
     [
       ref?.ref,
@@ -401,7 +461,9 @@ function interpret(run: Run, input: string): Preview {
     } else if ((token === 'hex' || token === 'hexes') && /^\d+$/.test(previous)) {
       if (token !== (n === 1 ? 'hex' : 'hexes')) return error('Use 1 hex or multiple hexes.')
     } else if (
-      ['move', 'm', 'wait', 'stop', 'navigate', 'recharge', 'always', 'remain', 'cancel', 'resume'].includes(token) &&
+      ['move', 'm', 'wait', 'stop', 'navigate', 'recharge', 'always', 'remain', 'cancel', 'resume'].includes(
+        token,
+      ) &&
       !verb
     )
       verb = token
@@ -415,8 +477,8 @@ function interpret(run: Run, input: string): Preview {
   const ship = u
   const action =
     d === undefined
-      ? 'Move' + (n ? ' ' + n : '') + ' · Choose direction · E NE NW W SW SE N S'
-      : 'Move ' + describe({ d, left: n ?? 1 })
+      ? 'Travel' + (n ? ' ' + n : '') + ' · Choose direction · E NE NW W SW SE N S'
+      : 'Travel ' + describe({ d, left: n ?? 1 })
   if ((ref || reply()) && (d !== undefined || n || urgent || verb === 'move' || verb === 'm'))
     return error('Use a reply alone with the ship or alert ID.')
   const expanded =
@@ -473,7 +535,7 @@ function interpret(run: Run, input: string): Preview {
         text: 'Stop ' + ship.id,
         commit: () => run.issue(ship, [], 'replace', true),
       }
-    if (!r || verb === 'resume') return error('No matching request from ' + ship.id)
+    if (!ref || !r || verb === 'resume') return error('No matching request from ' + ship.id)
     if (r.members && !ref) return error('Use ' + r.ref + ' to reply to ' + r.order.groupSender + '.')
     const groupMembers = r.members?.map((m) => m.ship.id)
     const title = alertTitle(r) + ' ' + r.text
@@ -485,7 +547,7 @@ function interpret(run: Run, input: string): Preview {
         recognized: recognized(),
         missing: r.choices.map(replyLabel).join(' · '),
         note: title,
-        completion: /^a\d+$/.test(raw) ? r.members ? r.ref + ' ' : r.ref + ' ' + ship.id + ' ' : undefined,
+        completion: /^a\d+$/.test(raw) ? (r.members ? r.ref + ' ' : r.ref + ' ' + ship.id + ' ') : undefined,
         text: title + ' ' + r.choices.map(replyLabel).join(' · '),
       }
     const legacyStop = verb === 'stop' && r.choices.includes('Wait')
@@ -499,7 +561,11 @@ function interpret(run: Run, input: string): Preview {
       sender: r.order.groupSender,
       groupMembers,
       recognized: recognized(),
-      note: searching ? 'Search for an open route' : verb === 'recharge' || verb === 'always' ? r.text : undefined,
+      note: searching
+        ? 'Search for an open route'
+        : verb === 'recharge' || verb === 'always'
+          ? r.text
+          : undefined,
       completion,
       text:
         (r.order.groupSender ?? ship.id) +
@@ -529,7 +595,9 @@ function interpret(run: Run, input: string): Preview {
     ship.id +
     ' · ' +
     action +
-    (urgent ? ' · Immediately!' + (ship.queue.length ? ' Clears queue and replaces ' + describe(ship.queue[0]) : '') : '')
+    (urgent
+      ? ' · Immediately!' + (ship.queue.length ? ' Clears queue and replaces ' + describe(ship.queue[0]) : '')
+      : '')
   const ahead = projected(run, ship, urgent)
   if (d === undefined)
     return {
@@ -540,7 +608,11 @@ function interpret(run: Run, input: string): Preview {
       recognized: recognized(),
       missing,
       completion,
-      note: ship.report ? ship.report.choices.map(replyLabel).join(' / ') : ship.held ? 'Resume' : 'E NE NW W SW SE N S',
+      note: ship.report
+        ? ship.report.choices.map(replyLabel).join(' / ')
+        : ship.held
+          ? 'Resume'
+          : 'E NE NW W SW SE N S',
     }
   const order: Order = { d, left: n ?? 1 }
   const orders = [order, ...extra]
@@ -548,7 +620,9 @@ function interpret(run: Run, input: string): Preview {
   const { route, edge } = trace(ship, [...ahead, ...orders])
   const block = route.find((p) => run.obstacle(p, ship))
   const warning =
-    (!urgent && ship.queue.some(persistent) ? ' · Queued behind continuous order · use ! to clear the queue' : '') +
+    (!urgent && ship.queue.some(persistent)
+      ? ' · Queued behind continuous order · use ! to clear the queue'
+      : '') +
     (block ? ' · ' + run.obstacle(block, ship) + ' ahead' : '') +
     (edge ? ' · Board edge' : '') +
     (route.length >= ship.e ? ' · Fatal step ' + ship.e : '')
@@ -566,7 +640,8 @@ function interpret(run: Run, input: string): Preview {
             : undefined,
     missing,
     completion: n ? completion : finish(draft + ' 1 hex'),
-    note: (urgent && ship.queue.length ? 'Clears queue and replaces ' + describe(ship.queue[0]) : '') + warning,
+    note:
+      (urgent && ship.queue.length ? 'Clears queue and replaces ' + describe(ship.queue[0]) : '') + warning,
     text: title + suffix + warning,
     route,
     danger: ship.e,

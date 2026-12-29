@@ -94,7 +94,7 @@ export function groupCommand(
     }
   }
   const address = /^(g\d+)\s*(.*)$/i.exec(input)
-  if (!address) return { text: 'G1 add S1 S2 · G1 add all · G1 d' }
+  if (!address) return { text: 'G1MAS1S2 · G1MAA · G1MD' }
   const id = address[1].toUpperCase()
   const group = groups.get(id)
   const sender = commander(id, group?.name)
@@ -129,7 +129,7 @@ export function groupCommand(
         .replace(/SHIP(?=\d)/g, 'S')
       const live = run.fleet.map((u) => u.id)
       const ids = /^(ALL|A)$/.test(list) ? live : list.split(/[\s,]+/)
-      if (!ids.length || ids.some((s) => !/^S\d+$/.test(s))) return { text: id + ' add S1 S2 or all' }
+      if (!ids.length || ids.some((s) => !/^S\d+$/.test(s))) return { text: id + ' Management Add S1 S2 or All' }
       const missing = ids.find((s) => !live.includes(s))
       if (missing) return { text: missing + ' is unavailable.' }
       const requested = [...new Set(ids)]
@@ -142,7 +142,7 @@ export function groupCommand(
           : `${idList(requested)} already ${requested.length === 1 ? 'belongs' : 'belong'} to ${id}, Captain.`
       return update(members, named?.name ?? group?.name ?? '', named ? reply + ` We'll go by '${named.name}'.` : reply)
     }
-    if (!group) return { text: 'Create ' + id + ' with ' + id + ' add S1 or ' + id + ' add all.' }
+    if (!group) return { text: 'Create ' + id + ' with ' + id + 'MAS1 or ' + id + 'MAA.' }
     const remove = /^(?:remove|r)\s*(s\d+(?:[ ,]+s\d+)*)$/i.exec(body)
     if (remove) {
       const ids = [...new Set(remove[1].toUpperCase().split(/[ ,]+/))]
@@ -174,9 +174,7 @@ export function groupCommand(
       return /^(s|status)$/i.test(body) ? { sender, text, commit: () => text } : { text: sender + ' has no live ships.' }
     }
     const pilots = run.fleet.filter((u) => members.includes(u.id))
-    const verb = /^(r|re)$/i.test(body)
-      ? run.operations.get(id)?.held ? 'resume' : 'recalculate route'
-      : groupVerb(body, pilots)
+    const verb = groupVerb(body, pilots)
     const control = groupQueue(run, id, verb)
     if (control) return { sender, ...control }
     if (/^(?:recalc|recalc?ulate)(?:\s*route)?$/i.test(verb)) {
@@ -212,12 +210,12 @@ export function groupCommand(
       ...map,
       cursor: goal,
       statusIds: orders[0].statusIds && members,
-      text: sender + ' · ' + body + ' · ' + members.join(', ') +
+      text: sender + ' · ' + body.replace(/^move/i,'Travel') + ' · ' + members.join(', ') +
         (urgent ? ' · Clears all group and individual orders for these ships.' : ''),
       commit: () => {
         if (first) {
           enqueueGroup(run, id, orders[0].issuedOrders!, urgent)
-          const action = first.d === 8 ? describe(first) : 'move ' + describe(first)
+          const action = first.d === 8 ? describe(first) : 'travel ' + describe(first)
           const cleared = urgent ? "I've cleared all group and individual orders for " + idList(members) + '. ' : ''
           const waiting = pilots.some(u => u.duty && u.duty !== 'now' && u.duty !== id)
             ? ' We will wait for shared ships to finish their other group orders.' : ''

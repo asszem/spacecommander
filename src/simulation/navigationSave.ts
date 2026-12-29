@@ -172,14 +172,19 @@ export function decodeRun(raw: string, layout: Layout) {
   const legacy = data.rules === 2
   if (legacy) data.operations = []
   check(
-    (legacy || data.rules === 3 || data.rules === 4 || data.rules === 5 || data.rules === match.version) &&
+    (legacy ||
+      data.rules === 3 ||
+      data.rules === 4 ||
+      data.rules === 5 ||
+      data.rules === 6 ||
+      data.rules === match.version) &&
       JSON.stringify(data.layout) === JSON.stringify(layout),
   )
   check(time(data.now) && typeof data.paused === 'boolean' && Array.isArray(data.ships))
   run.now = data.now
   run.paused = data.paused
   const ids = new Set(layout.ships.map(identity))
-  if (data.rules === match.version) {
+  if (data.rules === 6 || data.rules === match.version) {
     validate({ ...defaults, rules: data.laser })
     run.laser = data.laser
     check(time(data.nextShot) && data.nextShot > 0)
@@ -207,30 +212,48 @@ export function decodeRun(raw: string, layout: Layout) {
   const reports = new Map(run.players.map((p) => [p.id, [] as Run['reports']]))
   for (const ship of data.ships as Pilot[]) {
     ship.owner ??= 1
-    if (data.rules !== match.version) Object.assign(ship, { weapons: [], facing: 0, rotation: 0, charge: 0 })
+    if (data.rules !== 6 && data.rules !== match.version)
+      Object.assign(ship, { weapons: [], facing: 0, rotation: 0, charge: 0 })
     check(
       time(ship.charge) &&
+        Number.isSafeInteger(ship.e + ship.charge) &&
         time(ship.facing) &&
         ship.facing < 6 * run.laser.rotation &&
         Number.isInteger(ship.rotation) &&
         Math.abs(ship.rotation) <= 3 * run.laser.rotation &&
         Array.isArray(ship.weapons),
     )
-    check(!ship.charge || (ship.weapons[0]?.amount ?? 0) >= ship.charge)
+    check(!ship.charge || (ship.weapons[0]?.amount ?? (data.rules === 7 ? ship.charge : 0)) >= ship.charge)
     check(new Set(ship.weapons.map((s) => s.id)).size === ship.weapons.length)
     for (const [i, s] of ship.weapons.entries()) {
-      check(time(s.id) && s.id > 0 && s.id < run.nextShot && /^(M|[1-9]\d*%?)$/.test(s.power))
+      check(
+        time(s.id) &&
+          s.id > 0 &&
+          s.id < run.nextShot &&
+          ((data.rules === 7 && s.target && s.power === 'stored') || /^(M|[1-9]\d*%?)$/.test(s.power)),
+      )
       check(
         s.key
           ? run.targetKey(s.target, ship.owner) === s.key
-          : /^(E|W|NE|NW|SE|SW)$/.test(s.target) ||
+          : (data.rules === 7 && s.target === '' && !s.fireAt && !s.approved && !s.ready) ||
+              /^(E|W|NE|NW|SE|SW)$/.test(s.target) ||
               (/^H\d+$/.test(s.target) && cells[Number(s.target.slice(1)) - 1]),
       )
       if (s.power.endsWith('%')) check(parseInt(s.power) <= 100)
       if (s.amount !== undefined) check(!i && time(s.amount) && s.amount > 0)
       for (const flag of [s.tracking, s.approved, s.ready])
         if (flag !== undefined) check(typeof flag === 'boolean')
-      check(!s.approved || s.power !== 'M')
+      check(!s.approved || (s.power !== 'M' && s.power !== 'stored'))
+      if (s.power === 'stored') check(!s.chargeAt && (!s.amount || s.amount === ship.charge))
+      if (!s.target)
+        check(
+          !s.key &&
+            !s.fireAt &&
+            !s.approved &&
+            !s.ready &&
+            s.power !== 'stored' &&
+            (!s.amount || s.amount < ship.e + ship.charge),
+        )
       if (i || ship.weaponHeld)
         check(s.amount === undefined && !s.ready && !s.approved && !s.chargeAt && !s.fireAt)
       if (s.chargeAt) check(!s.ready && s.amount && s.amount > ship.charge)

@@ -56,7 +56,7 @@ export function drawOrderLabels(orders: MappedOrder[]) {
   for (const order of orders) {
     const ink = color(order)
     const prefix = multiple ? order.ship + ' ' : ''
-    const label = prefix + 'Q' + (order.index + 1) + ' · ' + order.label
+    const label = prefix + 'NQ' + (order.index + 1) + ' · ' + order.label
     const w = c.measureText(label).width + 16
     const target = order.targets.at(-1)!
     const x = Math.max(w / 2, Math.min(width * 32 - w / 2, target.x * 32))

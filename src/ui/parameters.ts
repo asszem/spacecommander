@@ -105,7 +105,7 @@ export function parameters(run: Run, input: string, preview: Preview) {
     if (namePrefix.test(clean)) return
   }
   if (!group && !ships.length) return
-  if(verb==='F'&&!values.length&&!input.endsWith(' '))return hint(selection?.ids.join(' ')??id,'Follow','Fire','Follow and Fire')
+
   const targets = [...live.filter((s) => !memberIds?.includes(s)), ...run.contacts, ...run.objects]
   const options = availableActions(ships, group).filter((action) =>
     action === 'combine' ? groups.length > 1 : !action.startsWith('follow') || targets.length,

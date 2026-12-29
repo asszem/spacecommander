@@ -9,7 +9,7 @@ import { shipAddress, shipNames } from './commands/shipAddress'
 import { bridge, firstOfficer } from './commands/status'
 import { chatCard } from './ui/chat'
 import { CommandHistory } from './ui/commandHistory'
-import { expandCommand, hexPrefix, namedAddition, namePrefix, shipNamePrefix, separateTokens } from './commands/spacing'
+import { expandCommand, hexPrefix, separateTokens } from './commands/spacing'
 import { commandCase, choices, type Choice } from './ui/completion'
 import { showShip } from './ui/shipStatus'
 import { Target } from './ui/target'
@@ -48,10 +48,11 @@ function commandsFor(owner: number) {
 let commandHistory: CommandHistory
 function prepareCrews() {
   for (const crew of run.crews.values()) {
-    if (!crew.history.length) crew.history.push({
-      sender: firstOfficer,
-      ack: 'Welcome aboard, Captain. All systems are nominal. We’re ready to go. If you need help, type XO Help.',
-    })
+    if (!crew.history.length)
+      crew.history.push({
+        sender: firstOfficer,
+        ack: 'Welcome aboard, Captain. All systems are nominal. We’re ready to go. If you need help, type XO Help.',
+      })
     crew.history.push(...crew.events.splice(0))
   }
 }
@@ -80,7 +81,11 @@ function rosterChanged(removed?: number) {
 }
 function changePlayer(id: number) {
   run.switchTo(id)
-  run.crew.history.push({sender: firstOfficer, ack: 'You are now commanding as ' + run.player.name + '.', playerName: run.player.name})
+  run.crew.history.push({
+    sender: firstOfficer,
+    ack: 'You are now commanding as ' + run.player.name + '.',
+    playerName: run.player.name,
+  })
   rosterChanged()
   input.focus()
 }
@@ -94,12 +99,18 @@ function renderChat(latest = false) {
   chat.replaceChildren()
   const crew = run.crew
   for (const item of crew.history) {
-    const card = chatCard(item, (ref) => {
-      if (run.crew !== crew) return
-      input.value = ref + ' '
-      input.dispatchEvent(new Event('input'))
-      input.focus()
-    }, (reply) => { if (run.crew === crew) submit(reply, true) })
+    const card = chatCard(
+      item,
+      (ref) => {
+        if (run.crew !== crew) return
+        input.value = ref + ' '
+        input.dispatchEvent(new Event('input'))
+        input.focus()
+      },
+      (reply) => {
+        if (run.crew === crew) submit(reply, true)
+      },
+    )
     chat.append(card)
   }
   if (bottom || latest) chat.scrollTop = chat.scrollHeight
@@ -127,38 +138,58 @@ kavics.onclick = () => {
 }
 function paint() {
   const portrait = portraits[portraitIndex - 1]
-  draw(run, hexesVisible() ? { ...preview, overlay: true } : preview, hover, mapped,
-    portrait?.image.naturalWidth ? portrait : undefined)
+  draw(
+    run,
+    hexesVisible() ? { ...preview, overlay: true } : preview,
+    hover,
+    mapped,
+    portrait?.image.naturalWidth ? portrait : undefined,
+  )
 }
 function interpret() {
   const atBottom = chat.scrollHeight - chat.clientHeight - chat.scrollTop < 10
   const playerInput = playerPrefix.test(input.value) || contactPrefix.test(input.value)
-  const commands = playerInput ? [] : splitOrders(input.value, run.groups).map((value) =>
-    expandCommand(groupAddress(value, run.groups).command),
-  )
+  const commands = playerInput
+    ? []
+    : splitOrders(input.value, run.groups).map((value) =>
+        expandCommand(shipAddress(groupAddress(value, run.groups).command, shipNames(run)).command),
+      )
+  // Only bind alert addresses. Names may contain text such as A1.
   const refs = new Set(
-    commands
-      .filter((command) => !shipNamePrefix.test(command) && !namePrefix.test(command) && !namedAddition(command))
-      .join(' ')
-      .toUpperCase()
-      .match(/\bA\d+\b/g),
+    commands.flatMap((command) => {
+      const ref = /^(?:[sg]\d+\s+)?(a\d+)\b/i.exec(command.trim())?.[1]
+      return ref ? [ref.toUpperCase()] : []
+    }),
   )
   for (const id of bindings.keys()) if (!refs.has(id)) bindings.delete(id)
   for (const id of refs)
     if (!bindings.has(id)) bindings.set(id, run.reports.find((r) => r.ref === id) ?? null)
-  preview = [...bindings.values()].some((r) => !r || r.answered)
-    ? { text: 'Alert expired. Clear this draft and review the current request.' }
-    : parse(run, input.value)
-  paintInput(preview.switchId ? run.players.find(p => p.id === preview.switchId)?.color :
-    preview.playerChoices && preview.commit ? run.player.color : undefined)
-  const expanded = preview.resolvedCommand ? expandCommand(preview.resolvedCommand) : commands.at(-1) ?? input.value
+  preview = commandHistory.recalledLegacy
+    ? {
+        text: 'Saved 008 command. Edit or replace it before submitting. Use NT for Travel, WF for Fire and M for Management.',
+        commandOptions: { address: '', options: [] },
+      }
+    : [...bindings.values()].some((r) => !r || r.answered)
+      ? { text: 'Alert expired. Clear this draft and review the current request.' }
+      : parse(run, input.value)
+  paintInput(
+    preview.switchId
+      ? run.players.find((p) => p.id === preview.switchId)?.color
+      : preview.playerChoices && preview.commit
+        ? run.player.color
+        : undefined,
+  )
+  const expanded = preview.resolvedCommand
+    ? expandCommand(preview.resolvedCommand)
+    : (commands.at(-1) ?? input.value)
   const alertId = /^\s*(A\d+)\b/i.exec(expanded)?.[1].toUpperCase()
   const alert = alertId && bindings.get(alertId)
   if (alert && !alert.answered && !alert.members) preview.alertSender = alert.ship
   if (input.value) inspected = []
-  mapped = preview.u && preview.queueIndex !== undefined
-    ? orderMap(run, preview.u).filter((order) => order.index === preview.queueIndex)
-    : run.fleet.filter((ship) => inspected.includes(ship.id)).flatMap((ship) => orderMap(run, ship))
+  mapped =
+    preview.u && preview.queueIndex !== undefined
+      ? orderMap(run, preview.u).filter((order) => order.index === preview.queueIndex)
+      : run.fleet.filter((ship) => inspected.includes(ship.id)).flatMap((ship) => orderMap(run, ship))
   target.decorate(preview, expanded, run)
   if (preview.u) selected = preview.u.id
   const ship = run.fleet.find((u) => u.id === selected) ?? run.fleet[0]
@@ -208,13 +239,17 @@ hexButton.onclick = () => {
   toggleHexes()
   input.focus()
 }
-window.addEventListener('keydown', (event) => {
-  if (document.querySelector('dialog[open]')) return
-  if (!event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return
-  if (!['KeyH', 'KeyX'].includes(event.code) && !['h', 'x'].includes(event.key.toLowerCase())) return
-  event.preventDefault()
-  if (!event.repeat) toggleHexes()
-}, { capture: true })
+window.addEventListener(
+  'keydown',
+  (event) => {
+    if (document.querySelector('dialog[open]')) return
+    if (!event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return
+    if (!['KeyH', 'KeyX'].includes(event.code) && !['h', 'x'].includes(event.key.toLowerCase())) return
+    event.preventDefault()
+    if (!event.repeat) toggleHexes()
+  },
+  { capture: true },
+)
 
 document.addEventListener('keydown', (e) => {
   if (e.code !== 'Space' || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
@@ -272,7 +307,9 @@ function submit(value: string, clicked = false) {
     const ack = order.commit!()
     if (order.sender) run.crew.history.push({ sender: order.sender, ack, guide: order.guide })
     else
-      run.crew.history.push(order.u ? { sender: bridge(order.u), ack: ack.replace(/^S\d+ (?:· )?/, '') } : ack)
+      run.crew.history.push(
+        order.u ? { sender: bridge(order.u), ack: ack.replace(/^S\d+ (?:· )?/, '') } : ack,
+      )
   }
   if (!clicked) {
     inspected = cmd.statusIds ?? []
@@ -294,7 +331,7 @@ input.oninput = (event) => {
   // Select only on entry into rename mode. Deletion and cursor edits stay native.
   const tail = splitOrders(input.value, run.groups).at(-1)!
   const resolved = shipAddress(groupAddress(tail, run.groups).command, shipNames(run)).command
-  const prefix = namePrefix.exec(resolved) ?? shipNamePrefix.exec(resolved)
+  const prefix = /^([sg]\d+)[ -]*m(?:anagement)?[ -]*n(?:ame)?[ -]*$/i.exec(resolved)
   if (prefix?.[0] === resolved && event instanceof InputEvent && event.inputType === 'insertText') {
     const id = prefix[1].toUpperCase().replace(/^SHIP\s*/, 'S')
     const name = run.groups.get(id)?.name ?? run.fleet.find((ship) => ship.id === id)?.name
@@ -360,7 +397,9 @@ input.onkeydown = (e) => {
     if (e.repeat) return
     if (!cycle.length) {
       const tail = splitOrders(input.value, run.groups).at(-1)!.trimStart()
-      const prefix = input.value.slice(0, input.value.length - tail.length).replace(hexPrefix, match => match.toUpperCase())
+      const prefix = input.value
+        .slice(0, input.value.length - tail.length)
+        .replace(hexPrefix, (match) => match.toUpperCase())
       // Finish the address before cycling actions for a matched name.
       if (preview.resolvedCommand && /^[GS]\d+\s*$/.test(preview.resolvedCommand)) {
         input.value = prefix + preview.resolvedCommand.trim() + ' '
@@ -373,7 +412,10 @@ input.onkeydown = (e) => {
         options.push({ label: commandCase(preview.completion), value: commandCase(preview.completion) })
       cycle = options.map((option) => {
         const compactStatus = /^s\d+s$/i.test(tail) && option.label === 'Status'
-        return { ...option, value: prefix + (compactStatus ? tail.slice(0, -1).toUpperCase() + 'Status ' : option.value) }
+        return {
+          ...option,
+          value: prefix + (compactStatus ? tail.slice(0, -1).toUpperCase() + 'Status ' : option.value),
+        }
       })
       index = e.shiftKey ? cycle.length - 1 : 0
     } else index = (index + (e.shiftKey ? -1 : 1) + cycle.length) % cycle.length
@@ -483,8 +525,8 @@ canvas.onclick = (e) => {
     entity &&
     (preview.u || preview.memberPreviews) &&
     (!ship || preview.u !== ship) &&
-    /\b(m|move)\b/i.test(expandCommand(splitOrders(input.value, run.groups).at(-1)!))
-      ? entity
+    preview.path?.endsWith('Travel')
+      ? entity.replace(/^S(\d+)/, 'Ship$1')
       : preview.overlay
         ? 'H' + (p.i + 1)
         : (label ?? (preview.follow && rock >= 0 ? run.objects[rock] : undefined))
@@ -513,16 +555,17 @@ function advance(delta: number) {
   const due = run.ships.some((u) => u.action && u.action.at <= run.now + n)
   const revision = run.alertRevision
   const completed = run.completedOrders
-  const effects=run.beams.length>0||run.ships.some(u=>u.rotation||u.weapons.length)
-  const charge=run.fleet.find(u=>u.id===selected)?.charge
+  const effects = run.beams.length > 0 || run.ships.some((u) => u.rotation || u.weapons.length)
+  const charge = run.fleet.find((u) => u.id === selected)?.charge
   run.advance(n)
   const waiting = due && run.ships.some((u) => u.action?.kind === 'retry')
   const alertsChanged = revision !== run.alertRevision
-  const pending = [...run.crews.values()].some(crew => crew.events.length)
+  const pending = [...run.crews.values()].some((crew) => crew.events.length)
   if (alertsChanged || waiting || run.completedOrders !== completed || pending) saveProgress(run, add)
   if (alertsChanged || pending) refresh()
-  else if (due || (effects && (input.value||charge!==run.fleet.find(u=>u.id===selected)?.charge))) interpret()
-  else if (effects||run.ships.some((u) => u.action?.move)) paint()
+  else if (due || (effects && (input.value || charge !== run.fleet.find((u) => u.id === selected)?.charge)))
+    interpret()
+  else if (effects || run.ships.some((u) => u.action?.move)) paint()
 }
 document.onvisibilitychange = () => {
   previous = performance.now()
@@ -539,7 +582,10 @@ hexButton.setAttribute('aria-pressed', String(showHexes))
 const savedModel = shipModel((message) => warnings.push(message))
 selectModel(portraits[savedModel - 1] ? savedModel : 0)
 const initialLayout = load((message) => warnings.push(message))
-restart(initialLayout, loadProgress(initialLayout, (message) => warnings.push(message)))
+restart(
+  initialLayout,
+  loadProgress(initialLayout, (message) => warnings.push(message)),
+)
 warnings.forEach(add)
 new ResizeObserver(paint).observe(canvas)
 Object.assign(window, {
@@ -554,20 +600,31 @@ Object.assign(window, {
       mapped: mapped.map(({ ship, label, targets }) => ({ ship, label, targets: targets.map((p) => p.i) })),
       overlay: hexesVisible() ? cells.length : 0,
       player: run.player.name,
-      players: run.players.map(p => ({name: p.name, color: p.color, unread: run.crews.get(p.id)!.unread.size})),
+      players: run.players.map((p) => ({
+        name: p.name,
+        color: p.color,
+        unread: run.crews.get(p.id)!.unread.size,
+      })),
       groups: Object.fromEntries(run.groups),
       objects: run.objects,
-      asteroidEnergy:run.rocks.map(i=>run.rockEnergy(i)),
-      beams:run.beams.length,
+      asteroidEnergy: run.rocks.map((i) => run.rockEnergy(i)),
+      beams: run.beams.length,
       rocks: run.rocks,
-      ships: run.ships.map((u) => u.owner !== run.active ? {id: run.label(u), i: u.p.i} : ({
-        id: u.id,
-        i: u.p.i,
-        e: u.e, charge:u.charge, facing:u.facing/run.laser.rotation, weapons:u.weapons,
-        queue: (u.interrupt ? [...u.interrupt, ...u.queue.slice(1)] : u.queue).map(describe),
-        report: u.report?.ref??run.crew.weaponAlerts.find(r=>r.weapon?.amounts[u.id])?.ref,
-        held: u.held,
-      })),
+      ships: run.ships.map((u) =>
+        u.owner !== run.active
+          ? { id: run.label(u), i: u.p.i }
+          : {
+              id: u.id,
+              i: u.p.i,
+              e: u.e,
+              charge: u.charge,
+              facing: u.facing / run.laser.rotation,
+              weapons: u.weapons,
+              queue: (u.interrupt ? [...u.interrupt, ...u.queue.slice(1)] : u.queue).map(describe),
+              report: u.report?.ref ?? run.crew.weaponAlerts.find((r) => r.weapon?.amounts[u.id])?.ref,
+              held: u.held,
+            },
+      ),
       cursor: preview.cursor?.i,
       groupRoutes: preview.memberPreviews?.map((member) => member.route?.map((cell) => cell.i)),
       patrolRoute: preview.waypoints && preview.route?.map((cell) => cell.i),

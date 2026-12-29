@@ -15,17 +15,17 @@ export function queueCommand(run: Run, input: string): Preview | undefined {
     const address = id + ' queue'
     if (match[2]) return { u, text: 'Use Now, then rejoin to interrupt group orders.' }
     if (!match[3]) {
-      const text = queue.map((item, i) => 'Q' + (i + 1) + ' · ' + describe(item)).join('\n') ||
+      const text = queue.map((item, i) => 'NQ' + (i + 1) + ' · ' + describe(item)).join('\n') ||
         id + ' has no individual orders.'
       return { u, text, commit: () => text, commandOptions: { address, options: queue.map((_, i) => String(i + 1)) } }
     }
-    if (!order) return { u, text: id + ' has no individual order at Q' + match[3] + '.' }
-    const text = id + ' · Individual Q' + match[3] + ' · ' + describe(order)
+    if (!order) return { u, text: id + ' has no individual order at NQ' + match[3] + '.' }
+    const text = id + ' · Individual NQ' + match[3] + ' · ' + describe(order)
     if (!/^d/i.test(match[4])) return { u, text, commandOptions: { address: address + ' ' + match[3], options: ['Delete'] } }
     return { u, text, commit: () => {
       if (u.personal?.queue !== queue || queue[index] !== order) return 'Our queue has changed.'
       queue.splice(index, 1)
-      return 'I have deleted individual order Q' + match[3] + '.'
+      return 'I have deleted individual order NQ' + match[3] + '.'
     } }
   }
   // During a committed step, replacements appear before the ordinary backlog.
@@ -34,27 +34,28 @@ export function queueCommand(run: Run, input: string): Preview | undefined {
   const canExecute = (i: number) => i > 0 || next === 0
   if (!match[2] && !match[3]) {
     const queueChoices = entries().flatMap((order, i) => {
-      const label = id + 'Q' + (i + 1)
+      const label = id + 'NQ' + (i + 1)
       return order ? [{ label, value: label + ' ' }] : []
     })
-    if (entries()[next]) queueChoices.push({ label: 'next', value: id + 'QN ' })
-    return { u, queueChoices, text: queueChoices.length ? 'Choose an order.' : id + ' has no orders.' }
+    if (entries()[next]) queueChoices.push({ label: 'next', value: id + 'NQN ' })
+    const text=entries().map((o,i)=>o?'NQ'+(i+1)+' · '+describe(o):'').filter(Boolean).join('\n')||id+' has no orders.'
+    return {u,queueChoices,text,commit:()=>text}
   }
   const remove = /^d/i.test(match[4])
   const index = match[2] ? next : Number(match[3]) - 1
-  const label = 'Q' + (index + 1)
+  const label = 'NQ' + (index + 1)
   const order = entries()[index]
   if (!order) return { text: id + ' has no order at ' + label + '.' }
   const selected = { u, queueIndex: index }
   if (!index && u.interrupt) return { ...selected, text: id + ' must finish this step.' }
   const queueChoices = []
   if (match[3] && !match[4]) {
-    const prefix = id + 'Q' + (index + 1)
+    const prefix = id + 'NQ' + (index + 1)
     if (canExecute(index)) queueChoices.push({ label: 'execute', value: prefix + 'E ' })
     queueChoices.push({ label: 'delete', value: prefix + 'D ' })
   }
   if (!remove && !canExecute(index))
-    return { ...selected, queueChoices, text: id + ' is already executing Q1.' }
+    return { ...selected, queueChoices, text: id + ' is already executing NQ1.' }
   const text = id + ' · ' + (remove ? 'Delete ' : 'Execute ') + label + ' · ' + describe(order)
   return {
     ...selected,
@@ -67,7 +68,7 @@ export function queueCommand(run: Run, input: string): Preview | undefined {
       if (!index && !remove) {
         u.held = false
         run.schedule()
-        return id + ' · We will resume Q1.'
+        return id + ' · We will resume NQ1.'
       }
       if (index) {
         const pending = u.interrupt?.length ?? 0

@@ -10,7 +10,7 @@ import { encodeRun, decodeRun } from '../src/simulation/navigationSave'
 function move(indices: number[], rocks: number[] = []) {
   const ships = indices.map((i, j) => ({ id: 'S' + (j + 1), i, e: 100 }))
   const run = new Run({ ...fresh(), ships, rocks })
-  parse(run, 'g1aa, g1mh88').commit!()
+  parse(run, 'g1Maa, g1NTh88').commit!()
   return run
 }
 
@@ -41,7 +41,7 @@ test('only one ship starts the final step and the claim survives reload', () => 
 
 test('later arrivals stay adjacent even after the first ship moves on', () => {
   const run = move([86, 80])
-  parse(run, 'S1 E 2').commit!()
+  parse(run, 'S1 NTE 2').commit!()
   run.advance(2000)
   const saved = decodeRun(encodeRun(run), run.layout)
   saved.advance(20000)
@@ -61,7 +61,7 @@ test('an unreachable perimeter raises an alert and preserves the order', () => {
 function groupRoute(indices: number[], command: string, rocks: number[] = []) {
   const ships = indices.map((i, j) => ({ id: 'S' + (j + 1), i, e: 100 }))
   const run = new Run({ ...fresh(), ships, rocks })
-  parse(run, 'g1aa, ' + command).commit!()
+  parse(run, 'g1Maa, ' + command).commit!()
   return run
 }
 
@@ -86,7 +86,7 @@ function checkTraffic(run: Run) {
 }
 
 test('head-on patrols pass through a free side hex and keep their waypoints across reload', () => {
-  const run = groupRoute([86, 87], 'g1ph87h88')
+  const run = groupRoute([86, 87], 'g1Nph87h88')
   run.advance(500)
   checkTraffic(run)
   const saved = decodeRun(encodeRun(run), run.layout)
@@ -110,7 +110,7 @@ test('head-on patrols pass through a free side hex and keep their waypoints acro
 
 test('patrols use a longer passing lane when both common neighbors are blocked', () => {
   const rocks = neighbors[86].filter((p) => neighbors[87].includes(p)).map((p) => p.i)
-  const run = groupRoute([86, 87], 'g1ph87h88', rocks)
+  const run = groupRoute([86, 87], 'g1Nph87h88', rocks)
   assert.ok(run.ships[0].queue[0].left > 2)
   const visited = run.ships.map(() => new Set<number>())
   for (let i = 0; i < 400; i++) {
@@ -127,7 +127,7 @@ test('patrols use a longer passing lane when both common neighbors are blocked',
 
 test('opposing individual moves block followers and remain stationary in a v3 save', () => {
   const run = new Run({ ...fresh(), ships: [85, 86, 87].map((i, j) => ({ id: 'S' + (j + 1), i, e: 100 })) })
-  parse(run, 'S1 E, S2 E, S3 W').commit!()
+  parse(run, 'S1 NTE, S2 NTE, S3 NTW').commit!()
   run.advance(500)
   const data = JSON.parse(encodeRun(run))
   data.rules = 3
@@ -139,7 +139,7 @@ test('opposing individual moves block followers and remain stationary in a v3 sa
 })
 
 test('crowded group patrols keep visiting both waypoints without collisions or lost orders', () => {
-  const run = groupRoute([87, 88, 89, 90, 91, 92, 93], 'g1ph87h89')
+  const run = groupRoute([87, 88, 89, 90, 91, 92, 93], 'g1Nph87h89')
   const visited = run.ships.map(() => new Set<number>())
   for (let i = 0; i < 600; i++) {
     run.advance(100)
@@ -158,14 +158,14 @@ test('crowded group patrols keep visiting both waypoints without collisions or l
 
 test('a group column advances through a narrow corridor without leaving a ship behind', () => {
   const rocks = cells.filter((p) => p.i < 82 || p.i > 89).map((p) => p.i)
-  const run = groupRoute([84, 83, 82], 'g1me5', rocks)
+  const run = groupRoute([84, 83, 82], 'g1NTe5', rocks)
   run.advance(10000)
   assert.deepEqual(run.ships.map((u) => u.p.i), [89, 88, 87])
   assert.equal(run.events.length, 0)
 })
 
 test('an immovable group member gets a longer retry window than the asteroid blocking it', () => {
-  const run = groupRoute([87, 86], 'g1me1', [88])
+  const run = groupRoute([87, 86], 'g1NTe1', [88])
   run.advance(5000)
   assert.ok(run.ships[0].report)
   assert.equal(run.ships[1].report, undefined)
@@ -187,7 +187,7 @@ test('a full group perimeter gets the longer window and resumes when a member mo
   const saved = decodeRun(encodeRun(run), run.layout)
   saved.advance(5000)
   assert.equal(saved.reports.length, 0)
-  parse(saved, 'S2 W 2 now, then rejoin').commit!()
+  parse(saved, 'S2 NTW 2 now, then rejoin').commit!()
   saved.advance(10000)
   assert.equal(saved.ships[7].p, cells[86])
   assert.equal(saved.ships[7].queue.length, 0)
@@ -195,7 +195,7 @@ test('a full group perimeter gets the longer window and resumes when a member mo
 })
 
 test('the front patrol ship leads in either direction regardless of fleet order', () => {
-  for (const [command, delta] of [['g1ph90h92', 1], ['g1ph81h82', -1]] as const) {
+  for (const [command, delta] of [['g1Nph90h92', 1], ['g1Nph81h82', -1]] as const) {
     const run = groupRoute([84, 85, 83], command)
     for (const ship of run.ships) {
       assert.equal(ship.action?.kind, 'move')
@@ -209,7 +209,7 @@ test('the front patrol ship leads in either direction regardless of fleet order'
 test('a single-file patrol waits and reports a deadlock when there is no passing space', () => {
   const rocks = cells.filter((p) => p.i < 80 || p.i > 95).map((p) => p.i)
   const indices = [82, 83, 84, 85, 86, 87, 88]
-  const run = groupRoute(indices, 'g1ph87h88', rocks)
+  const run = groupRoute(indices, 'g1Nph87h88', rocks)
   run.advance(500)
   const saved = decodeRun(encodeRun(run), run.layout)
   run.advance(29499)
@@ -225,7 +225,7 @@ test('a single-file patrol waits and reports a deadlock when there is no passing
 })
 
 test('a group patrol detours around an asteroid added to its route', () => {
-  const run = groupRoute([83, 84], 'g1ph90h92')
+  const run = groupRoute([83, 84], 'g1Nph90h92')
   run.layout.rocks.push(86)
   const visited = new Set<string>()
   for (let i = 0; i < 150; i++) {
@@ -240,8 +240,8 @@ test('a group patrol detours around an asteroid added to its route', () => {
 })
 
 test('group recalculation clears a stalled patrol and takes a newly opened detour', () => {
-  const run = groupRoute([83, 84], 'g1ph90h92')
-  parse(run, 'g1e2').commit!()
+  const run = groupRoute([83, 84], 'g1Nph90h92')
+  parse(run, 'g1NTe2').commit!()
   const queued = run.operations.get('G1')!.queue[1]
   assert.equal(queued.left, 2)
   run.layout.rocks.push(...cells.filter((p) => ![83, 84, 89, 91].includes(p.i)).map((p) => p.i))
@@ -249,7 +249,7 @@ test('group recalculation clears a stalled patrol and takes a newly opened detou
   run.advance(35000)
   assert.equal(run.reports.length, 1)
   run.layout.rocks.splice(0, run.layout.rocks.length, 85)
-  const draft = parse(run, 'G1 recalculate route')
+  const draft = parse(run, 'G1 Nrecalculate route')
   assert.equal(run.reports.length, 1)
   assert.match(draft.commit!(), /S1 and S2.*recalculate/)
   assert.equal(run.reports.length, 0)
@@ -266,11 +266,11 @@ test('group recalculation clears a stalled patrol and takes a newly opened detou
 })
 
 test('recalculation respects committed steps, saved orders and single-point patrol origins', () => {
-  const run = groupRoute([83, 84], 'g1ph92')
+  const run = groupRoute([83, 84], 'g1Nph92')
   run.advance(500)
   const actions = run.ships.map((u) => u.action)
   assert.ok(actions.every((a) => a!.start < run.now && a!.at > run.now))
-  parse(run, 'G1rc').commit!()
+  parse(run, 'G1Nrc').commit!()
   for (const [i, u] of run.ships.entries()) assert.equal(u.action, actions[i])
   const saved = decodeRun(encodeRun(run), run.layout)
   for (const game of [saved, run]) {
@@ -282,12 +282,12 @@ test('recalculation respects committed steps, saved orders and single-point patr
 })
 
 test('manual recalculation routes around a teammate without resuming its held order', () => {
-  const run = groupRoute([83, 84], 'g1ph90h92')
+  const run = groupRoute([83, 84], 'g1Nph90h92')
   const [rear, front] = run.ships
   assert.equal(rear.action?.to, front.p)
-  parse(run, 'S2 stop').commit!()
+  parse(run, 'S2 Nstop').commit!()
   assert.ok(front.held)
-  parse(run, 'G1 recalc').commit!()
+  parse(run, 'G1 Nrecalc').commit!()
   assert.notEqual(rear.action?.to, front.p)
   assert.equal(rear.action?.kind, 'move')
   run.advance(5000)

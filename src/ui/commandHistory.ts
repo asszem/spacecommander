@@ -5,13 +5,17 @@ const limit = view.commandHistoryLimit
 
 export class CommandHistory {
   private entries: string[] = []
+  private legacy = 0
   private index = -1
   private draft = ''
   private warned = false
 
   private key: string
 
-  constructor(private warn: (message: string) => void, owner = 1) {
+  constructor(
+    private warn: (message: string) => void,
+    owner = 1,
+  ) {
     this.key = owner === 1 ? key : key + '.' + owner
     try {
       const data: unknown = JSON.parse(localStorage.getItem(this.key) ?? '[]')
@@ -20,6 +24,7 @@ export class CommandHistory {
         return
       }
       this.entries = data.slice(-limit)
+      this.legacy = Number(localStorage.getItem(this.key + '.legacy') ?? this.entries.length)
     } catch {
       warn('Could not load command history. Starting with an empty history.')
     }
@@ -27,6 +32,8 @@ export class CommandHistory {
 
   private persist() {
     try {
+      if (this.entries.length) localStorage.setItem(this.key + '.legacy', String(this.legacy))
+      else localStorage.removeItem(this.key + '.legacy')
       if (this.entries.length) localStorage.setItem(this.key, JSON.stringify(this.entries))
       else localStorage.removeItem(this.key)
     } catch {
@@ -43,16 +50,23 @@ export class CommandHistory {
   record(command: string) {
     this.finish()
     this.entries.push(command)
-    if (this.entries.length > limit) this.entries.shift()
+    if (this.entries.length > limit) {
+      this.entries.shift()
+      this.legacy = Math.max(0, this.legacy - 1)
+    }
     this.persist()
   }
 
   clear() {
     this.finish()
+    this.legacy = 0
     this.entries = []
     this.persist()
   }
 
+  get recalledLegacy() {
+    return this.index >= 0 && this.index < this.legacy
+  }
   get browsing() {
     return this.index !== -1
   }

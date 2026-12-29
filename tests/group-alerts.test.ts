@@ -8,7 +8,7 @@ import { encodeRun, decodeRun } from '../src/simulation/navigationSave'
 function blocked() {
   const ships = [82, 86].map((i, j) => ({ id: 'S' + (j + 1), i, e: 100 }))
   const run = new Run({ ...fresh(), ships, rocks: [83, 87], ms: 1000 })
-  parse(run, 'G1aa, G1 E, G1 W').commit!()
+  parse(run, 'G1Maa, G1 NTE, G1 NTW').commit!()
   run.advance(5000)
   return run
 }
@@ -43,7 +43,7 @@ test('cancel skips the current group order and keeps the next one', () => {
 
 test('a temporary personal order reports independently of the remaining group', () => {
   const run = blocked()
-  parse(run, 'S1 E now, then rejoin').commit!()
+  parse(run, 'S1 NTE now, then rejoin').commit!()
   run.advance(5000)
   assert.equal(run.reports.length, 2)
   const [personal, group] = run.ships.map((u) => u.report!)
@@ -57,7 +57,7 @@ test('a temporary personal order reports independently of the remaining group', 
 
 test('different decisions stay separate and holding a group preserves its other alert', () => {
   const run = new Run({ ...fresh(), ships: [{ id: 'S1', i: 82, e: 1 }, { id: 'S2', i: 86, e: 100 }] })
-  parse(run, 'G1aa, G1 patrol H89 H90').commit!()
+  parse(run, 'G1Maa, G1 Npatrol H89 H90').commit!()
   run.layout.rocks.push(...cells.map((p) => p.i).filter((i) => i !== 82 && i !== 86))
   run.schedule(true)
   run.advance(35000)
@@ -74,7 +74,7 @@ test('different decisions stay separate and holding a group preserves its other 
 for (const group of [false, true]) {
   test(`Always recharge repeats after reload for ${group ? 'group' : 'personal'} patrols only`, () => {
     const run = new Run({ ...fresh(), ships: [{ id: 'S1', i: 82, e: 1 }] })
-    parse(run, group ? 'G1aa, G1 patrol H84 H85' : 'S1 patrol H84 H85').commit!()
+    parse(run, group ? 'G1Maa, G1 Npatrol H84 H85' : 'S1 Npatrol H84 H85').commit!()
     parse(run, group ? 'A1A' : 'A1 Always recharge').commit!()
     assert.ok(run.ships[0].recover)
     const saved = decodeRun(encodeRun(run), run.layout)
@@ -95,7 +95,7 @@ for (const group of [false, true]) {
 
 test('group-first alerts verify ownership and accept names, shortcuts and timed replies', () => {
   const run = blocked()
-  parse(run, 'G1 name Blue Wing').commit!()
+  parse(run, 'G1 Mname Blue Wing').commit!()
   for (const address of ['g1a1', 'Group1 A1', 'G Blue Wing A1', 'gblue winga1', 'gwinga1']) {
     assert.equal(parse(run, address).report, run.reports[0], address)
     for (const suffix of ['w5s', 'f', ' Find way', 'c']) {

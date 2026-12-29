@@ -130,7 +130,7 @@ export const describe = (o: Order) =>
           ? ' · next ' + hex(o.path[o.marks!.indexOf(true)] ?? o.path.at(-1)!) + ' · ' + o.left + ' energy'
           : '')
       : o.goal
-        ? 'Move to ' + hex(o.goal)
+        ? 'Travel to ' + hex(o.goal)
         : o.left + ' ' + (o.left === 1 ? 'hex' : 'hexes') + ' ' + headings[o.d]
 type Cursor = Pick<Pilot, 'p' | 'next' | 'vertical'>
 function direction(c: Cursor, o: Order, k: number) {
@@ -463,7 +463,7 @@ export class Run extends Players {
             .map((order) => {
               if (order.entityId)
                 return (
-                  'move to ' +
+                  'travel to ' +
                   hex(order.goal!) +
                   ' and stop adjacent if ' +
                   order.entityId +
@@ -476,8 +476,8 @@ export class Run extends Players {
                   order.patrol.map(hex).join(' and ')
                 )
               if (order.follow) return 'follow ' + order.follow
-              if (order.goal) return 'move to ' + hex(order.goal)
-              return 'move ' + describe(order)
+              if (order.goal) return 'travel to ' + hex(order.goal)
+              return 'travel ' + describe(order)
             })
             .join(',\nthen ') +
           '.' +

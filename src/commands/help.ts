@@ -1,3 +1,4 @@
+import { levels } from './hierarchy'
 import { replyLabel } from './replies'
 import { actionOrder, availableActions } from './spacing'
 import type { Pilot, Run } from '../simulation/sandbox'
@@ -8,23 +9,28 @@ export type Guide = { heading: string; rows: string[] }[]
 const examples: Record<string, string[]> = {
   status: ['[S]tatus · Check position, energy and orders. The ID alone also requests status.'],
   help: ['[H]elp · Show commands for this selection.'],
+  charge: ['[C]harge P100 · Store 100 energy without firing.'],
   move: [
-    '[M]ove [NE] 3 · Travel northeast. Distance defaults to one hex.',
-    '[M]ove H12 · Target a hex, ship or asteroid by ID.',
+    '[T]ravel [NE] 3 · Travel northeast. Distance defaults to one hex.',
+    '[T]ravel H12 · Target a hex, ship or asteroid by ID.',
   ],
   patrol: ['[P]atrol H12 H34 · Repeat a route. With one waypoint, return to the start.'],
   follow: ['[F]ollow S2 · Stay beside a ship or asteroid.'],
-  fire: ['[Fi]re C1 [P] 30 · Fire once without changing course. PM leaves 10 energy. P50% uses half. Lethal shots need confirmation.'],
+  fire: [
+    '[F]ire C1 [P] 30 · Fire once. Omit Power to use stored charge. PM leaves 10 energy. P50% uses half. Lethal shots need confirmation.',
+  ],
   'follow and fire': ['[FF] Follow and Fire C1 P30 · Pursue and shoot once. Keep following.'],
-  discharge: ['[Di]scharge · Return charge immediately and hold remaining shots.'],
-  'queue weapon': ['[QW] Queue Weapon · Inspect shots. QW2 executes, QW2D deletes and QWN advances or resumes.'],
+  discharge: ['[D]ischarge · Return charge immediately and hold remaining shots.'],
+  'queue weapon': [
+    '[W]eapons [Q]ueue · Inspect shots. WQ2 executes, WQ2D deletes and WQN advances or resumes.',
+  ],
   queue: [
     '[Q]ueue · Inspect orders by position.',
     '[Q]ueue [N]ext · Start the next order or resume a held queue.',
-    '[Q]ueue 3 [E]xecute · Start Q3 now. The number alone also starts it.',
-    '[Q]ueue 3 [D]elete · Remove Q3. Deleting Q1 starts the next order if available, even when the queue is held.',
+    '[Q]ueue 3 [E]xecute · Start NQ3 now. The number alone also starts it.',
+    '[Q]ueue 3 [D]elete · Remove NQ3. Deleting NQ1 starts the next order if available, even when the queue is held.',
   ],
-  stop: ['[Sto]p · Stop and hold the remaining queue.'],
+  stop: ['[S]top · Stop and hold the remaining queue.'],
   resume: ['[R]esume · Continue a held queue.'],
   add: [
     '[A]dd S1 S2 · Create or extend the group.',
@@ -33,9 +39,13 @@ const examples: Record<string, string[]> = {
   ],
   name: ['[N]ame Red Wing · Set a name of 1–20 characters.'],
   remove: ['[R]emove S1 S2 · Release ships to their individual queues.'],
-  combine: ['[C]ombine <other groups> · Keep this group and its name. Choose [R]etain orders (default) or [C]lear orders.'],
+  combine: [
+    '[C]ombine <other groups> · Keep this group and its name. Choose [R]etain orders (default) or [C]lear orders.',
+  ],
   disband: ['[D]isband · Discard group orders and resume individual queues.'],
-  'recalculate route': ['[Rc] · Recalculate routes without clearing orders. Use R to resume when all members are held.'],
+  'recalculate route': [
+    '[Rc] · Recalculate routes without clearing orders. Use R to resume when all members are held.',
+  ],
 }
 
 const roots = [
@@ -60,7 +70,27 @@ export function rootCommands(paused: boolean, alerts: boolean, hexPrefix = false
 }
 
 const sections = ['Ship', 'Group', 'XO', 'Alert', 'Typing']
-const topics = [...sections, 'Status', 'Help', 'Move', 'Patrol', 'Follow', 'Fire', 'Discharge', 'Queue', 'Stop', 'Resume', 'Add', 'Name', 'Disband', 'Execute']
+const topics = [
+  ...sections,
+  'Status',
+  'Help',
+  'Navigation',
+  'Management',
+  'Weapons',
+  'Charge',
+  'Travel',
+  'Patrol',
+  'Follow',
+  'Fire',
+  'Discharge',
+  'Queue',
+  'Stop',
+  'Resume',
+  'Add',
+  'Name',
+  'Disband',
+  'Execute',
+]
 
 export function helpTopics(paused: boolean) {
   return topics.filter((topic) => paused || topic !== 'Execute')
@@ -76,13 +106,27 @@ export function topicKey(label: string, paused: boolean) {
 
 function orders(id: string, actions: string[], target = 'S2') {
   const rows = actions.flatMap((action) => {
-    if (action === 'name' && id.startsWith('S'))
-      return [id + ' [Name] Red Falcon · Set a name of 1–20 characters.']
-    return examples[action].map((row) =>
-      id + ' ' + (action === 'follow' ? row.replace('S2', target) : row),
+    const verb = action === 'move' ? 'travel' : action
+    const system = Object.keys(levels).find((key) =>
+      Object.values(levels[key]).some((v) => v.toLowerCase() === verb),
+    )
+    const path = system && system !== 'root' ? '[' + system[0] + ']' + system.slice(1) + ' ' : ''
+    return examples[action].map(
+      (row) =>
+        id +
+        ' ' +
+        path +
+        (action === 'follow'
+          ? row.replace('S2', target)
+          : row.replace('C1', action === 'fire' && !target ? 'E' : target)),
     )
   })
-  rows.push(id + (id.startsWith('G') ? '[!] · Clear group orders and resume individual queues.' : '[!] · Cancel all active and queued orders.'))
+  rows.push(
+    id +
+      (id.startsWith('G')
+        ? '[!] · Clear group orders and resume individual queues.'
+        : '[!] · Cancel all active and queued orders.'),
+  )
   return rows
 }
 
@@ -91,33 +135,41 @@ export function commandGuide(paused: boolean, topic = '', multiplayer = false): 
   function add(section: string, heading: string, rows: string[]) {
     if (topic && topic !== section) {
       if (sections.includes(topic) || (topic === 'Execute' && section !== 'XO')) return
-      rows = rows.filter((row) => [...row.split(' · ')[0].matchAll(/\[([a-z]+)\]([a-z]*)/gi)].some(
-        ([, key, rest]) => (key + rest).toLowerCase() === topic.toLowerCase(),
-      ))
+      rows = rows.filter((row) =>
+        [...row.split(' · ')[0].matchAll(/\[([a-z]+)\]([a-z]*)/gi)].some(
+          ([, key, rest]) => (key + rest).toLowerCase() === topic.toLowerCase(),
+        ),
+      )
     }
     if (rows.length) guide.push({ heading, rows })
   }
-  if (!topic) add('', 'Start here', rootCommands(paused, true, false, multiplayer).map(([, example]) => example))
-  if (multiplayer && !topic) add('', 'Players and Contacts', [
-    'Player Anna · Switch by full name or unique prefix. Tab cycles matching players.',
-    'Player Anna Maria rename · Rename yourself. Send Player commands separately.',
-    'S1 [F]ollow C1 · Follow another player’s ship. Only your crew sees your orders and alerts.',
-    'G1 [M]ove C1 · Move to the contact’s current hex. Each crew has its own IDs.',
-  ])
+  if (!topic)
+    add(
+      '',
+      'Start here',
+      rootCommands(paused, true, false, multiplayer).map(([, example]) => example),
+    )
+  if (multiplayer && !topic)
+    add('', 'Players and Contacts', [
+      'Player Anna · Switch by full name or unique prefix. Tab cycles matching players.',
+      'Player Anna Maria rename · Rename yourself. Send Player commands separately.',
+      'S1 [N]avigation [F]ollow C1 · Follow another player’s ship. Only your crew sees your orders and alerts.',
+      'G1 [N]avigation [T]ravel C1 · Move to the contact’s current hex. Each crew has its own IDs.',
+    ])
   add('Ship', 'Ship orders', [
     ...orders('S1', actionOrder(false)),
     'SFalcon · Use four or more letters of a unique ship name. Tab suggests IDs after three.',
-    'S1S2 [M]ove NE 3 · Order both ships once.',
-    'S1MH50 · Choose [A]fter group orders (default), [N]ow, then rejoin or [L]eave group.',
-    'S1[L] · Leave all groups and resume individual orders.',
+    'S1S2 [N]avigation [T]ravel NE 3 · Order both ships once.',
+    'S1NTH50 · Choose [A]fter group orders (default), [N]ow, then rejoin or [L]eave group.',
+    'S1[M]anagement [L] · Leave all groups and resume individual orders.',
     'S1 A1 · Inspect an alert for this ship.',
   ])
   add('Group', 'Groups', [
     '[G] [L]ist · List groups and their members.',
     ...orders('G1', actionOrder(true), 'S3'),
-    'G1G2G3C or G1CG2G3 · Combine G2 and G3 into G1. Append ! to cancel all orders.',
+    'G1G2G3MC or G1MCG2G3 · Combine G2 and G3 into G1. Append ! to cancel all orders.',
     'GWing · Use four or more letters of a unique name. Tab suggests IDs after three.',
-    'G1![M]ove NE 3 · Clear every member’s queue before moving.',
+    'G1![N]avigation [T]ravel NE 3 · Clear every member’s queue before moving.',
   ])
   add('XO', 'Bridge', [
     'XO [H]elp · Show this guide.',
@@ -134,7 +186,7 @@ export function commandGuide(paused: boolean, topic = '', multiplayer = false): 
     'A1 [F]ollow / [M]ove / [S]top · Respond to a moved target. Only available replies appear.',
   ])
   add('Typing', 'Typing orders', [
-    'S1 [M]ove [S] 3 · Move south. S1S requests status and S1MS3 targets Ship3.',
+    'S1 [N]avigation [T]ravel [S] 3 · Move south. S1S requests status and S1NTShip3 targets Ship3.',
     '[!] · Replace orders and clear the queue. Separate commands with commas.',
     '[H] S1 · Show hex numbers until Enter or Escape.',
     'Tab / Shift+Tab · Cycle choices. Space accepts one. Enter submits the command.',
@@ -143,21 +195,23 @@ export function commandGuide(paused: boolean, topic = '', multiplayer = false): 
 }
 
 export function guideText(sections: Guide) {
-  return sections.map(({ heading, rows }) =>
-    [heading, ...rows].join('\n').replaceAll('[', '').replaceAll(']', ''),
-  ).join('\n\n')
+  return sections
+    .map(({ heading, rows }) => [heading, ...rows].join('\n').replaceAll('[', '').replaceAll(']', ''))
+    .join('\n\n')
 }
 
 export function selectionHelp(run: Run, id: string, ships: Pilot[]): Guide {
   const group = id.startsWith('G')
   const target = run.fleet.find((u) => !ships.includes(u))?.id ?? run.contacts[0] ?? run.objects[0]
   const actions = availableActions(ships, group).filter((action) => !action.startsWith('follow') || target)
-  const rows = orders(id, actions, target)
+  const rows = orders(id, actions, target ?? 'E')
   if (group) return [{ heading: 'Groups', rows }]
   const ship = ships[0]
   if ([...run.groups.values()].some((record) => record.members.includes(id))) {
-    rows.push(id + 'MH50 · Choose [A]fter group orders (default), [N]ow, then rejoin or [L]eave group.',
-      id + '[L] · Leave all groups and resume individual orders.')
+    rows.push(
+      id + 'NTH50 · Choose [A]fter group orders (default), [N]ow, then rejoin or [L]eave group.',
+      id + '[M]anagement [L] · Leave all groups and resume individual orders.',
+    )
   }
   if (ship.report) {
     const replies = ship.report.choices.map(replyLabel).map((label) => '[' + label[0] + ']' + label.slice(1))

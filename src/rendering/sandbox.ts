@@ -179,7 +179,7 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
     c.font = 'bold .4px system-ui'
     c.fillStyle = u.e <= 5 ? '#ff9672' : '#edf6ff'
     if (own) {
-      const energy = u.weapons.length ? u.e + ' | ' + u.charge : String(u.e)
+      const energy = u.weapons.length || u.charge ? u.e + ' | ' + u.charge : String(u.e)
       const energyY = pig ? 0.73 : 0.56
       if (pig) {
         c.strokeStyle = '#08182d'

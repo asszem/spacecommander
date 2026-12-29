@@ -4,6 +4,7 @@ import type { Pilot, Run, Report } from './sandbox'
 
 export type Shot = {
   id: number
+  // An empty target stores energy without aiming or scheduling a launch.
   target: string
   key?: string
   power: string
@@ -29,7 +30,7 @@ export function powerFor(free: number, power: string, reserve: number) {
 
 export function weaponStatus(u: Pilot) {
   const shot = u.weapons[0]
-  if (!shot) return 'Laser idle'
+  if (!shot) return u.charge ? u.charge + ' stored · Laser idle' : 'Laser idle'
   const state = u.weaponHeld
     ? 'On hold'
     : shot.fireAt
@@ -47,8 +48,7 @@ export function weaponStatus(u: Pilot) {
     u.charge +
     '/' +
     (shot.amount ?? 'P' + shot.power) +
-    ' → ' +
-    shot.target
+    (shot.target ? ' → ' + shot.target : ' stored')
   )
 }
 
@@ -132,7 +132,8 @@ export function answerWeapon(run: Run, r: Report, reply: string) {
   retire(run, r, reply)
   if (
     reply === 'Yes' &&
-    (crew.length !== Object.keys(alert.amounts).length || crew.some((u) => u.e !== alert.amounts[u.id]))
+    (crew.length !== Object.keys(alert.amounts).length ||
+      crew.some((u) => u.e + u.charge !== alert.amounts[u.id]))
   ) {
     run.schedule()
     return 'Our energy has changed. I have withdrawn the request and checked the order again.'
@@ -186,6 +187,10 @@ export function enqueueShot(run: Run, u: Pilot, shot: Shot) {
 export function cancelWeapons(run: Run, ships: Pilot[], group?: string) {
   for (const u of ships)
     if (run.fleet.includes(u)) {
+      if (!group) {
+        u.e += u.charge
+        u.charge = 0
+      }
       for (const shot of u.weapons.slice()) if (!group || shot.group === group) removeShot(run, u, shot)
     }
 }

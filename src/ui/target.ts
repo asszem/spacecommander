@@ -126,7 +126,7 @@ export class Target {
     const undo = e.key === 'Backspace' && this.steps.length
     if (d === undefined && !undo) return
     e.preventDefault()
-    if (!this.steps.length) this.base = input.value
+    if (!this.steps.length) this.base = p.plot??input.value
     const back = undo || opposite[this.steps.at(-1)!] === d
     const steps = back ? this.steps.slice(0, -1) : [...this.steps, d!]
     const value = this.command(steps)

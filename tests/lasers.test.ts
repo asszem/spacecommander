@@ -25,8 +25,8 @@ test('weapon settings are positive and movement costs do not depend on rotation'
     assert.throws(() => validate({ ...defaults, rules: { ...defaults.rules, [key]: 0 } }))
   const r = scenario(),
     control = scenario()
-  send(control, 'S1NE3')
-  send(r, 'S1NE3, S1FiWP10')
+  send(control, 'S1NTNE3')
+  send(r, 'S1NTNE3, S1WFWP10')
   const [u] = r.ships
   r.advance(679)
   assert.equal(u.rotation, 0)
@@ -41,7 +41,7 @@ test('weapon settings are positive and movement costs do not depend on rotation'
 })
 test('concurrent 120 degree turn, 100 energy, partial charge and replay', () => {
   const r = scenario()
-  send(r, 'S1FiNWP100')
+  send(r, 'S1WFNWP100')
   r.advance(200)
   assert.deepEqual([r.ships[0].e, r.ships[0].charge, r.ships[0].facing], [375, 25, 200])
   r.paused = true
@@ -58,9 +58,9 @@ test('concurrent 120 degree turn, 100 energy, partial charge and replay', () => 
 })
 test('movement on the launch timestamp interrupts aim and keeps charge', () => {
   const r = scenario()
-  send(r, 'S2NE')
+  send(r, 'S2NTNE')
   r.advance(20)
-  send(r, 'S1FiS2P100')
+  send(r, 'S1WFS2P100')
   r.advance(880)
   assert.equal(r.beams.length, 0)
   assert.equal(r.ships[0].charge, 100)
@@ -68,7 +68,7 @@ test('movement on the launch timestamp interrupts aim and keeps charge', () => {
   send(r, 'A1W')
   r.advance(1000)
   assert.equal(r.ships[0].e, 301)
-  send(r, 'S2SW')
+  send(r, 'S2NTSW')
   r.advance(1030)
   assert.equal(r.beams[0].power, 100)
   assert.equal(r.ships[0].charge, 0)
@@ -76,15 +76,15 @@ test('movement on the launch timestamp interrupts aim and keeps charge', () => {
 test('follow and fire is one shot, and Fire never reinterprets Follow', () => {
   const r = scenario()
   for (const raw of [
-    'S1FS2P30',
-    'S1FiS2',
-    'S1FiS1P10',
-    'S1FiS2P0',
-    'S1FiS2P-1',
-    'S1FiS2P101%',
-    'S1FiS2P401',
-    'S1FiS2P1.5',
-    'S1FiS2P30, C1E',
+    'S1NFS2P30',
+    'S1WFS2',
+    'S1WFS1P10',
+    'S1WFS2P0',
+    'S1WFS2P-1',
+    'S1WFS2P101%',
+    'S1WFS2P401',
+    'S1WFS2P1.5',
+    'S1WFS2P30, C1E',
   ])
     assert.ok(!parse(r, raw).commit, raw)
   send(r, 'S1 Follow and Fire S2 P 30')
@@ -98,24 +98,24 @@ test('follow and fire is one shot, and Fire never reinterprets Follow', () => {
 })
 test('discharge restores energy immediately and holds only the weapon queue', () => {
   const r = scenario(91, 101)
-  send(r, 'S1W2, S1FiS2P50%, S1FiEP10, S1FiEP20')
+  send(r, 'S1NTW2, S1WFS2P50%, S1WFEP10, S1WFEP20')
   r.advance(200)
   const u = r.ships[0]
   assert.equal(u.weapons[0].amount, 50)
-  send(r, 'S1QW2D')
+  send(r, 'S1WQ2D')
   r.paused = true
-  send(r, 'S1Di')
+  send(r, 'S1WD')
   assert.deepEqual([u.charge, u.e, u.weaponHeld, u.weapons.length, u.queue.length], [0, 101, true, 1, 1])
-  send(r, 'S1QWN')
+  send(r, 'S1WQN')
   assert.equal(u.weapons[0].amount, 20)
   send(r, 'S1!')
   assert.equal(u.weapons.length, 0)
 })
 test('PM is safe, explicit sacrifices require bound approval and pay at launch', () => {
   const r = scenario()
-  send(r, 'S1FiS2PM')
+  send(r, 'S1WFS2PM')
   assert.equal(r.ships[0].weapons[0].amount, 390)
-  send(r, 'S1FiS2P100%!')
+  send(r, 'S1WFS2P100%!')
   assert.equal(r.ships[0].charge, 0)
   const copy = reload(r)
   send(r, 'A1C')
@@ -128,15 +128,15 @@ test('PM is safe, explicit sacrifices require bound approval and pay at launch',
   assert.equal(committed.ships.length, 1)
   assert.equal(committed.beams[0].power, 400)
   assert.equal(committed.ships[0].e, 3)
-  assert.ok(!parse(scenario(91, 10), 'S1FiEPM').commit)
+  assert.ok(!parse(scenario(91, 10), 'S1WFEPM').commit)
 })
 test('simultaneous fire and a kill one unit before launch', () => {
   for (const delay of [0, 1]) {
     const r = scenario(91, 100)
     r.ships[1].facing = 600
-    send(r, 'S1FiS2P50')
+    send(r, 'S1WFS2P50')
     r.advance(delay)
-    send(r, 'S2FiS1P50')
+    send(r, 'S2WFS1P50')
     r.advance(480)
     assert.equal(r.beams.length, delay ? 1 : 2)
     assert.equal(r.ships.length, delay)
@@ -147,7 +147,7 @@ test('blocked shots hit first contact, refund an interrupted survivor and report
   r.paused = true
   r.addShip(89)
   r.ships[2].e = 100
-  send(r, 'S3FiS2P90, S1FiS2P20')
+  send(r, 'S3WFS2P90, S1WFS2P20')
   r.paused = false
   r.advance(240)
   assert.equal(r.ships[2].e, 80)
@@ -159,14 +159,14 @@ test('destroyed asteroids remain in the authored layout but no longer block fire
   const l = fresh()
   l.rocks = [88, 90]
   let r = new Run(l)
-  send(r, 'S1FiO2P60, S1FiO1P40, S1FiO2P20')
+  send(r, 'S1WFO2P60, S1WFO1P40, S1WFO2P20')
   r.advance(560)
   assert.equal(r.rockEnergy(88), 40)
   r = reload(r)
   r.advance(640)
   assert.deepEqual(r.objects, ['O2'])
   assert.equal(r.rockEnergy(90), 80)
-  send(r, 'S1E')
+  send(r, 'S1NTE')
   r.advance(900)
   assert.equal(reload(r).ships[0].p.i, 88)
   assert.equal(new Run(r.layout).rockEnergy(88), 100)
@@ -176,30 +176,30 @@ test('unavailable group angles silently wait and simultaneous lethal confirmatio
   r.paused = true
   r.addShip(90)
   r.paused = false
-  send(r, 'G1AS1S2')
-  send(r, 'G1FiS3P30')
+  send(r, 'G1MAS1S2')
+  send(r, 'G1WFS3P30')
   r.advance(320)
   assert.equal(r.reports.length, 0)
   assert.equal(r.ships[0].weapons.length, 0)
   assert.equal(r.ships[1].charge, 30)
-  send(r, 'G1Di')
+  send(r, 'G1WD')
   assert.ok(r.groups.has('G1'))
-  send(r, 'G1FiEP100%')
+  send(r, 'G1WFEP100%')
   assert.equal(r.reports.length, 1)
   assert.deepEqual(Object.keys(r.reports[0].weapon!.amounts), ['S1', 'S2'])
   const copy = reload(r)
   send(copy, 'A1C')
   assert.equal(copy.ships[1].weapons.length, 0)
-  send(copy, 'G1D')
+  send(copy, 'G1MD')
   assert.equal(copy.groups.size, 0)
 })
 
 test('overlapping groups take turns with the same emitter and restore its personal backlog', () => {
   const r = scenario()
-  send(r, 'S1FiEP80')
+  send(r, 'S1WFEP80')
   r.advance(64)
-  send(r, 'G1AS1, G2AS1')
-  send(r, 'G1FiEP10, G2FiEP20')
+  send(r, 'G1MAS1, G2MAS1')
+  send(r, 'G1WFEP10, G2WFEP20')
   const u = r.ships[0]
   assert.deepEqual(
     u.weapons.map((s) => s.power),
@@ -215,10 +215,10 @@ test('overlapping groups take turns with the same emitter and restore its person
 })
 test('queued group shot can be moved ahead of other waiting shots', () => {
   const r = scenario()
-  send(r, 'G1AS1, G1FiEP10, G1FiEP20, G1FiEP30')
-  send(r, 'G1QW3')
-  assert.match(send(r, 'G1QW'), /QW1 · Fire E P30/)
-  send(r, 'G1QWN')
+  send(r, 'G1MAS1, G1WFEP10, G1WFEP20, G1WFEP30')
+  send(r, 'G1WQ3')
+  assert.match(send(r, 'G1WQ'), /WQ1 · Fire E P30/)
+  send(r, 'G1WQN')
   assert.equal(r.ships[0].weapons[0].power, '20')
 })
 test('a destroyed target releases pursuers, refunds pending shots and keeps location orders', () => {
@@ -227,7 +227,7 @@ test('a destroyed target releases pursuers, refunds pending shots and keeps loca
   r.paused = true
   r.addShip(85)
   r.paused = false
-  send(r, 'S3FFS2P100, S3MS2, S1FiS2P10')
+  send(r, 'S3FFS2P100, S3NTShip2, S1WFS2P10')
   r.advance(160)
   assert.deepEqual(
     r.ships.map((u) => u.id),
@@ -241,7 +241,7 @@ test('a destroyed target releases pursuers, refunds pending shots and keeps loca
 test('a changed budget, another crew and a stale alert cannot approve a lethal shot', () => {
   const r = scenario()
   r.editPlayer('Anna', '#ffff00')
-  send(r, 'S1FiEP100%')
+  send(r, 'S1WFEP100%')
   const approve = parse(r, 'A1Y').commit!
   r.switchTo(2)
   approve()
@@ -256,7 +256,7 @@ test('a changed budget, another crew and a stale alert cannot approve a lethal s
 })
 test('old saves acquire facing and empty weapons, invalid deadlines fail closed', () => {
   const r = scenario()
-  send(r, 'S1E')
+  send(r, 'S1NTE')
   const data = JSON.parse(encodeRun(r))
   data.rules = 5
   for (const u of data.ships) {
@@ -264,7 +264,7 @@ test('old saves acquire facing and empty weapons, invalid deadlines fail closed'
     delete u.weapons
   }
   assert.equal(decodeRun(JSON.stringify(data), r.layout).ships[0].queue.length, 1)
-  send(r, 'S1FiEP10')
+  send(r, 'S1WFEP10')
   const invalid = JSON.parse(encodeRun(r))
   invalid.ships[0].weapons[0].chargeAt = 0
   assert.throws(() => decodeRun(JSON.stringify(invalid), r.layout))

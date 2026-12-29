@@ -37,7 +37,7 @@ export function orderMap(run: Run, ship: Pilot): MappedOrder[] {
       ? 'Follow ' + order.follow
       : order.patrol
         ? 'Patrol'
-        : 'Move ' + hex(targets[0])
+        : 'Travel ' + hex(targets[0])
     // Include the other half of a patrol already in progress.
     const trail = order.patrol && order.trail?.length ? order.trail : undefined
     const description =

@@ -20,9 +20,9 @@ export function location(run: Run, raw: string, urgent: boolean): Preview {
   const objects = tokens.filter((t) => /^[OC]\d+$/.test(t))
   const fail = (text: string): Preview => ({ u, text })
   if (objects.some(t => t.startsWith('C')) && !/^(?:S\d+) (?:M|MOVE|F|FOLLOW) C\d+$/.test(tokens.join(' ')))
-    return fail('A contact belongs to another player. Use S1 Move C1 or S1 Follow C1.')
+    return fail('A contact belongs to another player. Use S1NTC1 or S1NFC1.')
   if (verbs.length > 1 || verbs.length + ids.length + points.length + objects.length !== tokens.length)
-    return fail('Use one action and valid IDs · S1 m H12 / S1 f O1 / S1 p H12 H34')
+    return fail('Use one action and valid IDs · S1NTH12 / S1NFO1 / S1NPH12H34')
   if (!u) return fail('Choose a live ship · ' + run.fleet.map((s) => s.id).join(' '))
   const order: Order = { d: 8, left: 0 }
   const goals = points.map((t) => cells[+t.slice(1) - 1])
@@ -34,7 +34,7 @@ export function location(run: Run, raw: string, urgent: boolean): Preview {
     order.goal = goal
     order.entityId = id
   } else if (follow) {
-    if (points.length) return fail('Use Move for a hex. Follow a ship or asteroid.')
+    if (points.length) return fail('Use Travel for a hex. Follow a ship or asteroid.')
     const id = ids[1] ?? objects[0]
     if (ids.length + objects.length !== 2 || u.id === id || !run.entity(id))
       return fail(
@@ -45,14 +45,14 @@ export function location(run: Run, raw: string, urgent: boolean): Preview {
   } else {
     if (objects.length || ids.length !== 1) return fail('Use Follow for a ship or asteroid.')
     if (!goals.length || (!patrol && goals.length !== 1))
-      return fail(patrol ? 'Patrol · Choose H waypoints' : 'Move · Choose one H destination')
+      return fail(patrol ? 'Patrol · Choose H waypoints' : 'Travel · Choose one H destination')
     const rock = goals.find((p) => run.rocks.includes(p.i))
     if (rock)
       return fail(
         hex(rock) +
           ' contains an asteroid. Try ' +
           u.id +
-          ' follow ' +
+          ' Navigation Follow ' +
           run.objects[run.rocks.indexOf(rock.i)],
       )
     if (patrol) order.patrol = goals

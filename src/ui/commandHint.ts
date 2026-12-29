@@ -1,3 +1,4 @@
+import { shortcut } from '../commands/hierarchy'
 import { tint, tintIds } from './tint'
 import { color } from '../rendering/arena'
 import { topicKey } from '../commands/help'
@@ -22,6 +23,7 @@ function longForm(text: string) {
 }
 
 function commandLabel(input: string): string {
+  if (/\b(?:navigation|management|weapons)\b/i.test(input)) return longForm(input)
   const named = namedAddition(input)
   if (named) return commandLabel(named.addition) + ' Name ' + named.name
   const name = namePrefix.exec(input) ?? shipNamePrefix.exec(input)
@@ -45,18 +47,20 @@ function commandLabel(input: string): string {
     if (words[1] === 'd') words[1] = 'disband'
     if (words[1] === 'add' && words[2] === 'a') words[2] = 'all'
   }
-  return commandCase(longForm(
-    words
-      .map((word, i) => {
-        if (word === 'xo') return 'XO'
-        if (word === 'm') return 'move'
-        if (word === 'p') return 'patrol'
-        if (word === 'f') return 'follow'
-        const direction = short.indexOf(word)
-        return i && direction >= 0 ? headings[direction] : word
-      })
-      .join(' '),
-  ))
+  return commandCase(
+    longForm(
+      words
+        .map((word, i) => {
+          if (word === 'xo') return 'XO'
+          if (word === 'm') return 'management'
+          if (word === 'p') return 'patrol'
+          if (word === 'f') return 'follow'
+          const direction = short.indexOf(word)
+          return i && direction >= 0 ? headings[direction] : word
+        })
+        .join(' '),
+    ),
+  )
 }
 
 function markShortcut(span: HTMLElement, display: string, choice: Choice, paused: boolean) {
@@ -67,12 +71,8 @@ function markShortcut(span: HTMLElement, display: string, choice: Choice, paused
   let key = label[0]
   if (idNumber) key = idNumber
   else if (topic) key = topicKey(label, paused)
-  else if (word === 'stop' && !reply) key = label.slice(0, 3)
-  else if (word === 'fire') key='Fi'
-  else if (word === 'follow and fire') key='FF'
-  else if (word === 'queue weapon') key='QW'
-  else if (word === 'discharge') key='Di'
-  else if (word === 'recalculate route') key = 'Rc'
+  else if (!reply && shortcut(label)) key = shortcut(label)!
+  else if (/^Ship\d+$/.test(label)) key = label
   else if (word === 'xo' || short.includes(word)) key = label
   else if (word.startsWith('next h')) key = 'H'
   if (!key) return
@@ -99,8 +99,10 @@ export function showHint(
   target.replaceChildren()
   function recognizedLabel(value: string) {
     return commandLabel(value).replace(/^(Group|Ship)(\d+)\b/, (label, kind, number) => {
-      const name = kind === 'Group' ? run.groups.get('G' + number)?.name
-        : run.fleet.find((ship) => ship.id === 'S' + number)?.name
+      const name =
+        kind === 'Group'
+          ? run.groups.get('G' + number)?.name
+          : run.fleet.find((ship) => ship.id === 'S' + number)?.name
       return name ? `${label} '${name}'` : label
     })
   }
@@ -110,7 +112,7 @@ export function showHint(
     span.className = kind
     span.textContent = text
     if (kind === 'note' && preview.playerChoices && preview.commit) {
-      const player = run.players.find(p => p.id === preview.switchId)
+      const player = run.players.find((p) => p.id === preview.switchId)
       if (player) {
         const name = document.createElement('span')
         name.textContent = player.name
@@ -127,18 +129,41 @@ export function showHint(
     if (kind !== 'note' || !preview.statusIds) return
     const members = preview.statusIds
     for (const { ref, ship, members: affected, weapon, order } of run.reports) {
-      if (!members.includes(ship.id) && !members.some(id => weapon?.amounts[id]) && !affected?.some((m) => members.includes(m.ship.id))) continue
+      if (
+        !members.includes(ship.id) &&
+        !members.some((id) => weapon?.amounts[id]) &&
+        !affected?.some((m) => members.includes(m.ship.id))
+      )
+        continue
       const badge = document.createElement('span')
       badge.className = 'active-alert'
-      badge.textContent = 'Alert ' + ref + (order.groupSender ? ' · ' + order.groupSender.split(' ')[0] : members.length > 1 ? ' · ' + ship.id : '')
+      badge.textContent =
+        'Alert ' +
+        ref +
+        (order.groupSender
+          ? ' · ' + order.groupSender.split(' ')[0]
+          : members.length > 1
+            ? ' · ' + ship.id
+            : '')
       tintIds(badge)
       span.append(' ', badge)
     }
   }
   const waitHint = 'Optional report interval (e.g. 5s or 2m)'
   // Keep Tab cycling through IDs while showing actions for the highlighted order.
-  const selectingOrder = cycle.length && preview.queueIndex !== undefined && /^s\d+q\d+$/i.test(cycle[index].label)
-  const next = cycle.length && !selectingOrder ? { accepted: '', options: cycle } : choices(run, input, preview)
+  const selectingOrder =
+    cycle.length && preview.queueIndex !== undefined && /^s\d+nq\d+$/i.test(cycle[index].label)
+  const next =
+    cycle.length && !selectingOrder
+      ? {
+          accepted:
+            preview.path
+              ?.split(' ')
+              .filter((token) => /^[SG]\d+$/i.test(token))
+              .join(' ') ?? '',
+          options: cycle,
+        }
+      : choices(run, input, preview)
   // Keep the command visible while cycling names or IDs. Preserve the player's spelling.
   if (preview.contactChoices) {
     const owner = cycle[index]?.contactName ? undefined : preview.contactName
@@ -153,22 +178,54 @@ export function showHint(
       if (cycle.length && !selectingOrder && i + start === index) {
         const direction = short.indexOf(label.toLowerCase())
         const groupChoice = /^[GS]\d+ '/.test(label)
-        const display = choice.color ? label : groupChoice ? label.replace(/^G/, 'Group').replace(/^S/, 'Ship') : /^[GS]\d+$/.test(label)
-          ? recognizedLabel(label)
-          : direction >= 0 ? commandCase(headings[direction]) : longForm(label)
+        const display = choice.color
+          ? label
+          : groupChoice
+            ? label.replace(/^G/, 'Group').replace(/^S/, 'Ship')
+            : /^[GS]\d+$/.test(label)
+              ? recognizedLabel(label)
+              : direction >= 0
+                ? commandCase(headings[direction])
+                : longForm(label)
         part('recognized', display, choice)
       } else part('missing', label, choice)
       if (!preview.report?.weapon && label.toLowerCase() === 'wait') part('suggestion', waitHint)
     })
     if (cycle.length) part('suggestion', 'Tab / ⇧ Tab · Space to accept')
-    else if (preview.playerChoices || preview.commit || preview.sender || preview.report || preview.text.includes('unavailable'))
+    else if (
+      preview.playerChoices ||
+      preview.commit ||
+      preview.sender ||
+      preview.report ||
+      preview.text.includes('unavailable')
+    )
       part('note', preview.text)
     else if (preview.canTarget || preview.waypoints) part('note', preview.note)
+    else if (preview.path?.includes('Weapons')) part('note', preview.text)
     return
   }
   if (!input.trim()) return
   if (preview.playerChoices || preview.contactChoices) {
     part('note', preview.text)
+    return
+  }
+  if (preview.path) {
+    if (preview.path.endsWith(' Add')) {
+      part('recognized', recognizedLabel(input).replace(' Add', ' Management Add'))
+      part('note', preview.text)
+      return
+    }
+    const detail = preview.recognized?.replace(
+      /^!?[sg]\d+\s+(?:move|patrol|follow and fire|follow|fire|charge|queue weapon|queue)\b\s*/i,
+      '',
+    )
+    part(
+      'recognized',
+      longForm(preview.path) +
+        (detail && detail !== preview.recognized ? ' ' + commandCase(longForm(detail)) : ''),
+    )
+    part('missing', preview.missing)
+    part('note', preview.note || preview.text)
     return
   }
   if (preview.sender) {
@@ -183,12 +240,13 @@ export function showHint(
     preview.canTarget
       ? preview.overlay
         ? 'Direction or H destination'
-        : 'Status · Help · Move · Patrol · Follow'
+        : 'Status · Navigation · Weapons · Management'
       : preview.missing,
   )
   if (preview.report?.choices.includes('Wait') && /\b(?:w|wait)\s*$/i.test(input))
     part('suggestion', waitHint)
-  if (preview.completion && !input.endsWith(' ')) part('suggestion', 'Tab ↹ ' + commandCase(preview.completion.trim()))
+  if (preview.completion && !input.endsWith(' '))
+    part('suggestion', 'Tab ↹ ' + commandCase(preview.completion.trim()))
   if (preview.waypoints && !preview.commit) part('note', preview.text + ' · ' + preview.note)
   else if (preview.report || preview.commit || preview.execute || preview.invalidTarget)
     part('note', preview.report ? preview.text : preview.note)

@@ -7,7 +7,7 @@ export function groupSummary(run: Run, id: string) {
   const operation = run.operations.get(id)
   if (!operation) return id + ' has no group orders.'
   return [id + (operation.held ? ' is on hold.' : ' has these orders.'),
-    ...operation.queue.map((order, i) => 'Q' + (i + 1) + ' · ' + describe(order))].join('\n')
+    ...operation.queue.map((order, i) => 'NQ' + (i + 1) + ' · ' + describe(order))].join('\n')
 }
 
 export function groupQueue(run: Run, id: string, body: string): Preview | undefined {
@@ -49,7 +49,7 @@ export function groupQueue(run: Run, id: string, body: string): Preview | undefi
     commit: () => groupSummary(run, id),
   }
   const order = queue[index]
-  if (!order || !state) return { text: id + ' has no order at Q' + (index + 1) + '.' }
+  if (!order || !state) return { text: id + ' has no order at NQ' + (index + 1) + '.' }
   const remove = /^d/i.test(match[3])
   const text = prefix + (index + 1) + ' · ' + describe(order)
   if (!match[1] && !match[3]) return {
@@ -67,7 +67,7 @@ export function groupQueue(run: Run, id: string, body: string): Preview | undefi
         state.held = false
       }
       run.schedule()
-      return `I have ${remove ? 'deleted' : 'started'} Q${index + 1} for ${id}.\n` + groupSummary(run, id)
+      return `I have ${remove ? 'deleted' : 'started'} NQ${index + 1} for ${id}.\n` + groupSummary(run, id)
     },
   }
 }

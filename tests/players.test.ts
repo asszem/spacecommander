@@ -43,7 +43,7 @@ test('each observer has a stable ship and contact registry including late joiner
   run = restore(run)
   run.addShip(90, 3)
   assert.deepEqual(run.contacts, ['C2', 'C3'])
-  assert.equal(parse(run, 'S1 f C1').commit, undefined)
+  assert.equal(parse(run, 'S1 Nf C1').commit, undefined)
   assert.throws(() => run.addShip(90, 3))
   run.player.contacts[0] = 'S4@9999'
   assert.throws(() => validateRoster(run.layout))
@@ -51,32 +51,32 @@ test('each observer has a stable ship and contact registry including late joiner
 
 test('authority includes direct requests, stale commits, groups and atomic batches', () => {
   const run = setup()
-  const draft = parse(run, 'G1 add all')
+  const draft = parse(run, 'G1 Madd all')
   for (const text of [
     'C1 m E',
     'C1 status',
     'S1 C1',
     'S1 C1 m',
-    'G1 add C1',
-    'S1e, C1e',
-    'S1e, Player Anna',
-    'S1e, G1aC1',
+    'G1 Madd C1',
+    'S1NTe, C1e',
+    'S1NTe, Player Anna',
+    'S1NTe, G1MaC1',
   ]) {
     assert.equal(parse(run, text).commit, undefined, text)
   }
   assert.match(run.issue(run.ships[1], [{ d: 0, left: 1 }], 'append'), /your own/)
-  send(run, 'S1 name Falcon, G1 add all name Blue Wing')
+  send(run, 'S1 Mname Falcon, G1 Madd all name Blue Wing')
   send(run, 'Player Anna')
   draft.commit!()
   assert.equal(run.groups.size, 0)
   assert.doesNotMatch(send(run, 'XO'), /Falcon/)
-  send(run, 'S1 name Falcon, G1 add all name Blue Wing')
-  send(run, 'G1FC1')
+  send(run, 'S1 Mname Falcon, G1 Madd all name Blue Wing')
+  send(run, 'G1NFC1')
   assert.equal(run.fleet[0].queue[0].targetKey, identity(run.ships[0]))
   send(run, 'Player András')
   assert.deepEqual(run.groups.get('G1')?.members, ['S1'])
   assert.equal(run.operations.size, 0)
-  send(run, 'G1 m C1')
+  send(run, 'G1 NT C1')
   const copy = restore(run)
   assert.equal(copy.fleet[0].queue[0].goal, copy.ships[1].p)
   assert.equal(copy.ships[1].queue[0].follow, 'C1')
@@ -88,11 +88,11 @@ test('authority includes direct requests, stale commits, groups and atomic batch
 
 test('switches and recoloring during pursuit never change the physical result', () => {
   const run = setup()
-  send(run, 'S1FC1')
+  send(run, 'S1NFC1')
   run.paused = false
   run.advance(550)
   send(run, 'Player Anna')
-  send(run, 'S1 e 2')
+  send(run, 'S1 NTe 2')
   const copy = restore(run)
   send(run, 'Player ANDrÁs')
   run.editPlayer('András', '#112233', 1)
@@ -112,9 +112,9 @@ test('simultaneous private A1 alerts survive reload without cross-crew replies',
   let run = setup()
   run.layout.rocks.push(88, 91)
   run.layout.objectIds = ['O1', 'O2']
-  send(run, 'S1 e')
+  send(run, 'S1 NTe')
   send(run, 'Player Anna')
-  send(run, 'S1 e')
+  send(run, 'S1 NTe')
   run.paused = false
   run.advance(6000)
   run = restore(run)
@@ -136,7 +136,7 @@ test('simultaneous private A1 alerts survive reload without cross-crew replies',
 
 test('deleted targets invalidate decisions and cannot be replaced by a new ship', () => {
   let run = setup()
-  send(run, 'S1 f C1, S1 m C1')
+  send(run, 'S1 Nf C1, S1 NT C1')
   run.switchTo(2)
   run.removePlayer(2)
   assert.equal(run.active, 1)
@@ -181,7 +181,7 @@ test('legacy saves adopt the original fleet and validate immutable target bindin
   const layout = fresh()
   layout.ships.push({ id: 'S2', i: 90, e: 100 })
   const run = new Run(layout)
-  send(run, 'S1 f S2, G1 add all')
+  send(run, 'S1 Nf S2, G1 Madd all')
   const data = JSON.parse(encodeRun(run))
   data.rules = 4
   delete data.layout.roster
@@ -196,16 +196,16 @@ test('legacy saves adopt the original fleet and validate immutable target bindin
 
 test('overlapping groups serialize shared duty and a joint order moves a shared ship once', () => {
   let run = setup()
-  send(run, 'G1aa, G2aa, G1 E, G2 E')
+  send(run, 'G1Maa, G2Maa, G1 NTE, G2 NTE')
   assert.equal(run.fleet[0].duty, 'G1')
   run = restore(run)
   run.paused = false
   run.advance(5000)
   assert.equal(run.fleet[0].p.i, 89)
-  send(run, 'G1G2 M W')
+  send(run, 'G1G2 NT W')
   run.advance(5000)
   assert.equal(run.fleet[0].p.i, 88)
-  send(run, 'S1L')
+  send(run, 'S1ML')
   assert.deepEqual(
     [...run.groups.values()].map((g) => g.members),
     [[], []],
@@ -218,10 +218,10 @@ test('multi-digit contacts, group targets and local ship numbers stay distinct',
   run.addShip(70, 3)
   for (let i = 0; i < 10; i++) run.addShip(i, 2)
   run.addShip(71)
-  send(run, 'S1FC12, S2 m C1')
+  send(run, 'S1NFC12, S2 NT C1')
   assert.equal(run.fleet[0].queue[0].targetKey, identity(run.ships.at(-2)!))
   assert.equal(run.fleet[1].queue[0].goal, run.ships[1].p)
-  send(run, 'G1aa, G1 f C2')
+  send(run, 'G1Maa, G1 Nf C2')
   assert.ok(run.fleet.every((u) => u.queue[0].targetKey === identity(run.ships[2])))
   assert.deepEqual(restore(run).contacts, run.contacts)
 })

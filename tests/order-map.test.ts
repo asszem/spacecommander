@@ -9,12 +9,12 @@ test('status projects all orders beyond follow and patrol without changing the q
   const layout = fresh()
   layout.ships.push({ id: 'S2', i: 86, e: 200 })
   const run = new Run(layout)
-  parse(run, 's1e2, s1fs2, s1ph92h93, s1mh95').commit!()
+  parse(run, 's1NTe2, s1Nfs2, s1Nph92h93, s1NTh95').commit!()
   const before = encodeRun(run)
   const map = orderMap(run, run.ships[0])
   assert.deepEqual(
     map.map((o) => o.label),
-    ['Move H90', 'Follow S2', 'Patrol', 'Move H95'],
+    ['Travel H90', 'Follow S2', 'Patrol', 'Travel H95'],
   )
   assert.deepEqual(
     map[2].targets.map((p) => p.i),
@@ -27,17 +27,17 @@ test('status projects all orders beyond follow and patrol without changing the q
 
 test('group move shows hex IDs while drafting and filters the destination', () => {
   const run = new Run(fresh())
-  parse(run, 'g1aa').commit!()
-  assert.equal(parse(run, 'g1m').overlay, true)
-  assert.equal(parse(run, 'g1m92').match, 'H92')
-  assert.equal(parse(run, 'g1n Move').overlay, undefined)
+  parse(run, 'g1Maa').commit!()
+  assert.equal(parse(run, 'g1NT').overlay, true)
+  assert.equal(parse(run, 'g1NT92').match, 'H92')
+  assert.equal(parse(run, 'g1Mn Move').overlay, undefined)
 })
 
 test('patrol markers skip prior moves and reverse with the patrol', () => {
   const run = new Run(fresh())
   const ship = run.ships[0]
-  parse(run, 'S1 E 2').commit!()
-  const draft = parse(run, 'S1 Patrol H93')
+  parse(run, 'S1 NTE 2').commit!()
+  const draft = parse(run, 'S1 NPatrol H93')
   assert.equal(draft.patrolStart, 2)
   draft.commit!()
   assert.deepEqual(orderMap(run, ship).map(order => order.patrol), [false, true])

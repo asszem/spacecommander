@@ -1,0 +1,205 @@
+import type { Run } from '../simulation/sandbox'
+import type { Preview } from './sandbox'
+import { availableActions } from './spacing'
+
+export const levels: Record<string, Record<string, string>> = {
+  root: { S: 'Status', N: 'Navigation', W: 'Weapons', M: 'Management', FF: 'Follow and Fire', H: 'Help' },
+  Navigation: {
+    T: 'Travel',
+    F: 'Follow',
+    P: 'Patrol',
+    S: 'Stop',
+    R: 'Resume',
+    Q: 'Queue',
+    Rc: 'Recalculate route',
+  },
+  Weapons: { F: 'Fire', C: 'Charge', D: 'Discharge', Q: 'Queue' },
+  Management: { A: 'Add', R: 'Remove', C: 'Combine', D: 'Disband', N: 'Name', L: 'Leave group' },
+}
+export function shortcut(label: string) {
+  for (const level of Object.values(levels))
+    for (const [key, name] of Object.entries(level))
+      if (name.toLowerCase() === label.toLowerCase()) return key
+}
+const strip = (s: string) => s.replace(/^[\s-]+/, '')
+// Consume one level at a time. Leave the parameter text intact for names and IDs.
+// MA is the complete Management Add path, even though it also prefixes Management.
+function read(level: string, input: string) {
+  const entries = Object.entries(levels[level])
+  for (const [, name] of entries) {
+    const full = new RegExp('^' + name.replaceAll(' ', '[\\s-]*'), 'i').exec(input)
+    if (full) return { name, rest: input.slice(full[0].length) }
+  }
+  const token = input.match(/^[a-z]+/i)?.[0].toLowerCase() ?? ''
+  if (level !== 'root' && token.length > 2) {
+    for (let i = token.length - 1; i >= 2; i--) {
+      const partial = entries.filter(([, name]) => name.toLowerCase().startsWith(token.slice(0, i)))
+      if (
+        partial.length === 1 &&
+        /^(?:travel|follow|patrol|add)$/i.test(partial[0][1]) &&
+        /^(?:ne|nw|se|sw|[neswhco])$/.test(token.slice(i))
+      )
+        return { name: partial[0][1], rest: input.slice(i) }
+    }
+  }
+  const matches = entries.filter(([, name]) => name.toLowerCase().startsWith(token))
+  if (token.length > 1 && matches.length === 1 && !(level === 'root' && token === 'ma'))
+    return { name: matches[0][1], rest: input.slice(token.length) }
+  for (const [key, name] of entries.sort(([a], [b]) => b.length - a.length))
+    if (input.toLowerCase().startsWith(key.toLowerCase())) return { name, rest: input.slice(key.length) }
+}
+
+export function hierarchy(
+  run: Run,
+  groups: Run['groups'],
+  input: string,
+  dispatch: (command: string) => Preview,
+): Preview {
+  input = input.replace(/^(g\d+)!\s*(?=g\d)/i, '!$1 ')
+  const match =
+    /^\s*(!?)\s*((?:(?:s(?:hip)?[ -]*(?:s)?\d+[\s,-]*)+(?:g\d+[\s-]*)?|(?:g(?:roup)?[ -]*\d+[\s-]*)+))(!?)[\s-]*(.*)$/i.exec(
+      input,
+    )
+  if (!match) {
+    if (/s(?:hip)?\s*\d/i.test(input) && !/^\s*(?:help|status|a\d)/i.test(input))
+      return { text: 'Use S1 Navigation Travel followed by a direction.' }
+    return dispatch(input)
+  }
+  const [, before, raw, middle, body] = match
+  const ids = [
+    ...new Set(
+      Array.from(raw.matchAll(/([sg])(?:hip|roup)?[ -]*s?(\d+)/gi), (m) => m[1].toUpperCase() + m[2]),
+    ),
+  ]
+  const id = ids.at(-1)!
+  const group = id.startsWith('G'),
+    selected = group && ids[0].startsWith('S'),
+    joint = group && !selected && ids.length > 1
+  const address = ids.join(' ')
+  const urgent = before || (middle && (body || joint)) ? '!' : ''
+  const prefix = urgent + address
+  const members = group ? ids.flatMap((g) => groups.get(g)?.members ?? []) : ids
+  const ships = run.fleet.filter((u) => members.includes(u.id))
+  const fresh = group && !groups.has(id)
+  const base = { u: group ? undefined : ships[0], groupMembers: members }
+  const invalid = (
+    text = 'Use ' +
+      id +
+      'NT for Travel, ' +
+      id +
+      'WF for Fire, ' +
+      id +
+      'WQ for weapons or ' +
+      id +
+      'NQ for navigation.',
+  ) => ({ ...base, text, commandOptions: { address, options: [] } })
+  if (before && middle) return invalid()
+  if (!body && middle && !before && !joint) return dispatch(address + '!')
+  if (/^a$/i.test(body)) return { text: 'Choose an alert.', resolvedCommand: address + ' A' }
+  if (/^a\d/i.test(body)) return dispatch(prefix + ' ' + body)
+  if (!group && ships.length !== ids.length) return invalid(id + ' is unavailable.')
+  if (!group && /^g(?:roup)?$/i.test(body))
+    return { ...base, text: 'Select a group.', resolvedCommand: address + ' G' }
+  const targets = run.fleet.some((u) => !members.includes(u.id)) || run.contacts.length || run.objects.length
+  const allowed = availableActions(ships, group)
+  function menu(level: string, partial = ''): Preview {
+    const options = Object.values(levels[level]).filter((name) => {
+      if (!name.toLowerCase().startsWith(partial.toLowerCase())) return false
+      if (fresh || selected) return ['Management', 'Add'].includes(name)
+      if (joint) return ['Navigation', 'Management', 'Travel', 'Combine'].includes(name)
+      if (name.startsWith('Follow') && !targets) return false
+      if (name === 'Leave group')
+        return !group && ids.length === 1 && [...groups.values()].some((g) => g.members.includes(id))
+      if (name === 'Combine' && groups.size < 2) return false
+      if (name === 'Resume' && group) return !!run.operations.get(id)?.held
+      if (name === 'Stop' && group) return !!run.operations.get(id) && !run.operations.get(id)?.held
+      if (name === 'Queue' && ids.length > 1) return false
+      return !!levels[name] || name === 'Travel' || name === 'Charge' || allowed.includes(name.toLowerCase())
+    })
+    if (level === 'Management' && !group && ids.length > 1) options.push('Group')
+    const path = prefix + (level === 'root' ? '' : ' ' + level)
+    const draft =
+      level === 'root' && !partial && !selected && !urgent ? dispatch(address) : { ...base, text: path }
+    return {
+      ...draft,
+      canTarget: !group && ids.length === 1 && !partial && ['root', 'Navigation'].includes(level),
+      commandOptions: { address: path, options },
+      path,
+      plot: prefix + ' Navigation Travel',
+    }
+  }
+  if (!body) return menu('root')
+  if (/^n[esw]\d+$/i.test(body))
+    return invalid(
+      'For Travel use ' + id + 'NT' + (body.toUpperCase().startsWith('NS') ? body.slice(1) : body) + '.',
+    )
+  if (/^m(?:ove)?(?:[nesw]+|h|o|c)?\d+/i.test(body) && !/^mn/i.test(body))
+    return invalid('Use ' + id + 'NT for Travel. Use Ship3 for a ship destination.')
+  const root = read('root', body)
+  if (/^f$/i.test(body)) return menu('root', 'F')
+  if (!root && !/^(?:di|q|[ewnpfragd]|move)/i.test(body))
+    return { ...invalid('Command is not recognized.'), note: 'Command is not recognized.' }
+  if (!root || /^fi/i.test(body))
+    return invalid(
+      /^di/i.test(body) ? 'Use ' + id + 'WD to discharge or ' + id + 'MD to disband.' : undefined,
+    )
+  const system = levels[root.name] ? root.name : ''
+  const tail = strip(root.rest)
+  if (system && !tail) return menu(system)
+  const action = system ? read(system, tail) : root
+  if (!action) return invalid()
+  const { name, rest } = action
+  let args = strip(rest)
+  if (name === 'Follow and Fire' && /^f(?:o(?:l(?:l(?:o(?:w)?)?)?)?)?$/i.test(body)) return menu('root', 'F')
+  if (name === 'Name' && /^(?:[ew]|orth(?:east|west)?)?\d/i.test(rest) && !/^name/i.test(tail))
+    return invalid('Use ' + id + 'NTN' + args + ' for north or ' + id + 'MN ' + args + ' for a numeric name.')
+  if (
+    ['Stop', 'Resume', 'Status', 'Help', 'Disband', 'Leave group', 'Recalculate route', 'Discharge'].includes(
+      name,
+    ) &&
+    args
+  )
+    return invalid()
+  if ((selected && name !== 'Add') || (joint && !['Travel', 'Combine'].includes(name))) return invalid()
+  if (
+    (!group && ['Add', 'Remove', 'Combine', 'Disband', 'Recalculate route'].includes(name)) ||
+    (group && name === 'Leave group')
+  )
+    return invalid()
+  if (name === 'Travel' && /^(?:wait|stop|resume|cancel|navigate|help|status|follow|patrol|a\d)/i.test(args))
+    return invalid()
+  if (name === 'Travel') args = args.replace(/^s(?=\d)/i, 'south ').replace(/^ship\s*(\d+)/i, 'S$1')
+  if (name === 'Queue' && !/^(?:n(?:ext)?|\d+[ -]*(?:e(?:xecute)?|d(?:elete)?)?)?$/i.test(args))
+    return invalid()
+  // Existing order handlers use the simulation's internal verbs. Only translate
+  // after resolving a full path, so a system can never issue an order on its own.
+  const verb = name === 'Travel' ? 'move' : name === 'Queue' && system === 'Weapons' ? 'QW' : name
+  const command = prefix + ' ' + verb + (args ? ' ' + args : '')
+  const result = dispatch(command)
+  if (name === 'Travel' && !result.issuedOrders && !result.memberPreviews && result.commit && !result.batch)
+    return invalid()
+  const path = [prefix, system, name].filter(Boolean).join(' ')
+  result.path = path
+  if (name === 'Status' && body.toLowerCase() !== 'status')
+    result.commandOptions = { address: prefix, options: ['Status'] }
+  if (name === 'Recalculate route')
+    result.commandOptions = { address: prefix + ' Navigation', options: [name] }
+  result.resolvedCommand ??= command
+  if (name === 'Travel') result.plot = path
+  if (result.commandOptions) {
+    const options = result.commandOptions
+    if (name === 'Combine') options.address = options.address.replace(/ combine$/i, ' Management Combine')
+    else
+      options.address = options.address.replace(
+        /^(\S+(?:\s+[SG]\d+)*)\s+(?:queue weapon|queue|move|patrol|follow and fire|follow|fire|charge|combine)\b/i,
+        path,
+      )
+  }
+  if (name === 'Travel' && result.commandOptions)
+    result.commandOptions.address = result.commandOptions.address.replace(/(Travel )S(\d+)/i, '$1Ship$2')
+  if (result.completion)
+    result.completion = result.completion
+      .replace(/\bmove\b/i, 'Navigation Travel')
+      .replace(/(Travel )S(\d+)/i, '$1Ship$2')
+  return result
+}

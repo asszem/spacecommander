@@ -8,6 +8,7 @@ export function shipNames(run: Run) {
 }
 
 function shipSuffix(body: string) {
+  if(/^(?:n(?:avigation|[tfpsrq])|w(?:eapons|[fcdq]|$)|m(?:anagement|[arcdnl])|ff)/i.test(body))return true
   const verb = separateTokens(body).trim().split(/\s+/)[0].toLowerCase()
   return /^(?:f|follow|m|move)s/i.test(body) || actionOrder(false).some((action) => action.startsWith(verb)) ||
     /^(?:!|q(?:ueue)?(?:n(?:ext)?|\d+[ed]?)?|a\d+|g\d+|leave|l|name|n|[ns][ew]?|[ew]|north(?:east|west)?|south(?:east|west)?|east|west|wait|navigate|recharge|remain|cancel)!?$/i.test(verb)

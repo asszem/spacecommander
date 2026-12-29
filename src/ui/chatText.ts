@@ -4,9 +4,9 @@ import { tint } from './tint'
 import { color } from '../rendering/arena'
 
 // Match quoted names before their contents, including punctuation and IDs.
-// IDs can be adjacent in compact orders such as G1AS1S2.
+// IDs can be adjacent in compact orders such as G1MAS1S2.
 const tokens =
-  /(?<![\p{L}\d])'[^'\n]*(?:'[\p{L}\d][^'\n]*)*'|(?:ship|qw|[scagohq])\d+|\b(?:XO|Alt\+[HX]|Tab|Enter|Escape|help|status|execute|delete|move|patrol|follow|fire|fired|discharge|charged|laser|destroyed|hit|power|wait|stop|navigate|recalculate|resume|recharge|cancel|paused|braking|queued|idle|underway|recharging|lost|disbanded|formed)\b|\d+(?:\.\d+)?(?: energy| hex(?:es)?)?|\n|(?<=[.!?]) (?=[A-Z])/giu
+  /(?<![\p{L}\d])'[^'\n]*(?:'[\p{L}\d][^'\n]*)*'|(?:ship|qw|nq|wq|[scagohq])\d+|\b(?:XO|Alt\+[HX]|Tab|Enter|Escape|help|status|execute|delete|navigation|travel|weapons|management|charge|move|patrol|follow|fire|fired|discharge|charged|laser|destroyed|hit|power|wait|stop|navigate|recalculate|resume|recharge|cancel|paused|braking|queued|idle|underway|recharging|lost|disbanded|formed)\b|\d+(?:\.\d+)?(?: energy| hex(?:es)?)?|\n|(?<=[.!?]) (?=[A-Z])/giu
 
 function highlight(parent: HTMLElement, value: string, kind: string) {
   const span = document.createElement('span')
@@ -49,7 +49,7 @@ export function chatCommand(parent: HTMLElement, text: string) {
     const start = text.indexOf(command, offset)
     parent.append(text.slice(offset, start))
     if (offset) parent.append(document.createElement('br'))
-    const normalized = separateTokens(command)
+    const normalized = separateTokens(command.replace(/^(\s*[sg]\d+)[ -]*m(?:anagement)?[ -]*(?=a|n)/i,'$1 '))
     const name = namedAddition(normalized)?.name ??
       (shipNamePrefix.test(normalized) ? normalized.replace(shipNamePrefix, '').trim() : undefined) ??
       (namePrefix.test(normalized) ? normalized.replace(namePrefix, '').trim() : '')

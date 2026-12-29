@@ -10,11 +10,11 @@ function restore(run: Run) {
 }
 
 test('mid-flight and interrupted orders continue identically after restore', () => {
-  for (const command of ['S1 E 4, S1 NW', 'S1 p H92 H94', 'S1 m H92']) {
+  for (const command of ['S1 NTE 4, S1 NTNW', 'S1 Np H92 H94', 'S1 NT H92']) {
     const run = new Run(fresh())
     parse(run, command).commit!()
     run.advance(600)
-    if (command.includes('NW')) parse(run, 'S1 W!').commit!()
+    if (command.includes('NW')) parse(run, 'S1 NTW!').commit!()
     const saved = restore(run)
     assert.equal(saved.ships[0].p, cells[run.ships[0].p.i])
     for (let i = 0; i < 15; i++) {
@@ -29,7 +29,7 @@ test('restored reports retain active queue references and cooldowns', () => {
   const layout = fresh()
   layout.rocks.push(layout.ships[0].i + 1)
   const run = new Run(layout)
-  parse(run, 'S1 E').commit!()
+  parse(run, 'S1 NTE').commit!()
   run.advance(4000)
   const saved = restore(run)
   const report = saved.reports[0]
@@ -52,7 +52,7 @@ test('legacy notifications and reuse timers load as alerts', () => {
   const layout = fresh()
   layout.rocks.push(layout.ships[0].i + 1)
   const run = new Run(layout)
-  parse(run, 'S1 E').commit!()
+  parse(run, 'S1 NTE').commit!()
   run.advance(4000)
   const data = JSON.parse(encodeRun(run))
   data.ships[0].report.ref = 'N1'
@@ -69,7 +69,7 @@ test('obstacle alerts count running time across speed changes, pauses and saves'
   layout.rocks.push(88)
   layout.ms = 1000
   const run = new Run(layout)
-  parse(run, 'S1 E').commit!()
+  parse(run, 'S1 NTE').commit!()
   run.advance(1900)
   run.paused = true
   run.advance(60000)
@@ -88,7 +88,7 @@ function blockedShip() {
   layout.ms = 1000
   layout.rocks.push(88)
   const run = new Run(layout)
-  parse(run, 'S1 E, S1 W').commit!()
+  parse(run, 'S1 NTE, S1 NTW').commit!()
   run.advance(4000)
   run.events.length = 0
   return run
@@ -97,7 +97,7 @@ function blockedShip() {
 test('Wait accepts seconds and minutes and rejects invalid intervals', () => {
   for (const [command, ms] of [
     ['A1w3s', 3000], ['A1w4sec', 4000], ['A1w1m', 60000], ['A1w2min', 120000],
-    ['A1 S1 wait 5 sec', 5000], ['S1 wait 2 min', 120000],
+    ['A1 S1 wait 5 sec', 5000], ['S1 A1 wait 2 min', 120000],
   ] as const) {
     const run = blockedShip()
     assert.match(parse(run, command).commit!(), /report back every/)
@@ -108,7 +108,7 @@ test('Wait accepts seconds and minutes and rejects invalid intervals', () => {
     assert.equal(run.events.length, 1)
   }
   const run = blockedShip()
-  for (const invalid of ['S1w5s', 'A1w0s', 'A1w5', 'A1w2h', 'A1w1.5m', 'A1w9999999999999999sec'])
+  for (const invalid of ['S1NTw5s', 'A1w0s', 'A1w5', 'A1w2h', 'A1w1.5m', 'A1w9999999999999999sec'])
     assert.equal(parse(run, invalid).commit, undefined)
 })
 
@@ -129,7 +129,7 @@ test('Wait reports repeat across pauses, speed changes and saves without reopeni
   saved.advance(6667)
   assert.equal(saved.events.length, 3)
   assert.equal(saved.reports.length, 0)
-  parse(saved, 'S1 stop').commit!()
+  parse(saved, 'S1 Nstop').commit!()
   saved.advance(6000)
   assert.equal(saved.events.length, 3)
 })
@@ -153,7 +153,7 @@ test('Wait resumes the original queue on clearance without waiting for a reporti
 
 test('ship names survive a saved run and still address the same ship', () => {
   const run = new Run(fresh())
-  parse(run, 'S1 name Night Watch').commit!()
+  parse(run, 'S1 Mname Night Watch').commit!()
   const saved = restore(run)
   assert.equal(parse(saved, 'Swatch').sender, "S1 'Night Watch' Bridge")
 })

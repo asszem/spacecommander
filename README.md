@@ -1,6 +1,6 @@
 # Space Commander
 
-[008 Phase A](prompts/008-fire.md) laser combat sandbox with [007 Phase A](prompts/007-players-and-ownership.md) local players and [006 Phase A](prompts/006-continuous-navigation-and-persistent-orders.md) superseding the timing and order rules in [mechanics 0.1.2](docs/game-mechanics-plan.md). Use Node 26 and npm (tested with 26.15 and 12.2).
+[009 Phase A](prompts/009-command-hierarchy.md) command hierarchy for the [008 Phase A](prompts/008-fire.md) laser combat sandbox with [007 Phase A](prompts/007-players-and-ownership.md) local players and [006 Phase A](prompts/006-continuous-navigation-and-persistent-orders.md) superseding the timing and order rules in [mechanics 0.1.2](docs/game-mechanics-plan.md). Use Node 26 and npm (tested with 26.15 and 12.2).
 
 ```sh
 npm ci
@@ -11,51 +11,21 @@ npm run dev
 
 Open **Players** to pause and manage human players. Give each a distinct name and color. Closing the dialog restores the previous clock state. Right-click a free hex, select an owner and choose **Add ship**. Removing a player deletes their starting and live ships, groups and private channel, even after restart.
 
-Each player sees their own S1 and other players’ ships as numbered contacts. Colors follow owners. Try `S1 f C1`, switch using the **Crew channel** selector or `Player Anna`, then move Anna’s S1. Both crews continue operating on one shared clock. With multiple players, `Player Anna Maria rename` changes the active player’s name to Anna Maria. See the [command reference](docs/commands.md) for matching, privacy and shortcuts.
+Each player sees their own S1 and other players’ ships as numbered contacts. Colors follow owners. Try `S1NFC1`, switch using the **Crew channel** selector or `Player Anna`, then move Anna’s S1. Both crews continue operating on one shared clock. With multiple players, `Player Anna Maria rename` changes the active player’s name to Anna Maria. See the [command reference](docs/commands.md) for matching, privacy and shortcuts.
 
 Reload restores the active player and private channels. Restart keeps the roster, starting ships and contact numbers. New sandbox keeps the players and gives the active player one centered S1 with fresh numbering. Reset local storage returns to a single Captain. Existing single-player saves belong to Captain.
 
 ## Fire!
 
-Place an asteroid to the east of S1 on the same row. Try `S1FiO1P60` and `S1FiO1P40` and resume with `E`. The two hits destroy a fresh asteroid. Restart restores it. Use `S1QW` to inspect shots and `S1Di` to return stored energy immediately.
+Place an asteroid to the east of S1 on the same row. Try `S1WFO1P60` and `S1WFO1P40` and resume with `E`. The two hits destroy a fresh asteroid. Restart restores it. Use `S1WQ` to inspect shots and `S1WD` to return stored energy immediately.
 
 Try `S1FFC1P30` with a second player. Your ship follows C1, turns its nose while moving and fires once when aligned. Free energy and stored charge appear below the hull, separated by a vertical bar. Only free energy absorbs hits. Follow continues until interrupted or the target is destroyed. See [lasers and the weapon queue](docs/commands.md#lasers-and-the-weapon-queue).
 
-## Navigation
+## Command Panel
 
-Open the printed URL. Send `S1 E 4` with Enter, then press Space in the empty field to pause or resume. Send `E` to resume from pause. Prefix or suffix an order with `!` to replace the current order and clear all previously queued orders for each addressed ship. A step already in flight finishes first. Orders entered afterward remain queued. Right-click a free hex to pause and add a ship or asteroid. Yellow chat messages start with a highlighted alert ID. Group orders identify the issuing commander and the ship that needs a reply. Type the alert ID or click its heading to highlight the sending ship. For a blocked order type the alert ID (for example `A1`), press Tab and enter `wait`, `stop` or `navigate`. Use `S1 resume` after Stop to continue queued orders.
+Type `S1` to inspect Status, Navigation, Weapons, Management and Help. Follow and Fire appears when a target is available. Use Tab or Shift+Tab to cycle and Space to accept. Enter submits a complete order. Space in an empty field pauses or resumes.
 
-Press ↑ for older commands or ↓ for newer ones. History wraps in both directions. Edit a recalled command or press Enter to send it. Escape restores the draft you were typing. While plotting a route, arrows still move the map cursor. The browser keeps the last 100 accepted commands across reloads (`commandHistoryLimit` in `configuration/presentation.json`, a positive integer). Reset local storage clears them.
-
-Dotted underlines show available parameters as you type. Type `XO help` (or `xoh`) for the command guide with underlined shortcuts or `S1 help` for commands and replies available to that ship. After `XO help`, press Tab to cycle topics. Use `XO help group` (or `xohg`) for groups alone or `XO help move` for movement examples. Ask `S1 status` for the ship’s current hex, energy, activity and queue. After you press Enter, ship status marks move destinations, follow targets and patrol waypoints on the map in queue order. Solid lines show the current order. Dashed lines are projections that can change, especially after continuous orders. Press Escape or start typing another command to clear the map labels. Ask the First Officer (XO) for a summary of all live ships with `XO status` or simply `XO`.
-
-Start an order with multiple ship IDs to highlight and command them once. `S1S2`, `S1 S2`, `S1,S2`, `S1-S2` and `Ship1S2` select the same ships. Repeated IDs count once. Use `S1S2 m NE 3` to move both ships, `S1S2 f S3` to follow S3 or `S1S2G2A` to add both to G2. Use an explicit `m` before a ship destination.
-
-Create a group with `G1 add S2,S3`, `g1as2s3` or `g1as2-s3`. Append a name in the same command with `g1as2s3s4nGroupName` or `G1 add S2,S3,S4 name Blue Wing`. Repeat to add members. `G4 add all` adds every live ship in your fleet. Groups can overlap within a fleet and survive reloads until disbanded or the scenario restarts. Typing `G1` highlights its ships in gold until submission or clearing. Use `G list` (or `gl`) to ask the XO for every group and its live ships. Send `G1` to list members, `G1 status` for their reports or `G1 m E 2` to order them together. Start a command with `h`, as in `hs1m92` or `h xo status`, to show hex numbers until Enter or Escape. Submit `h` alone with Enter to toggle permanent hex numbers. Alt+H, Alt+X and the Hex IDs button toggle the same setting. The button lights up when enabled, and the setting survives reloads. Typing `G1 m` shows hex IDs just like `S1 m`. With `G1 m H92`, the first ship takes H92 and the others stop on free neighboring hexes. A ship that cannot reach a free neighbor raises an alert. Use `G1 n Blue Wing` to name a group (up to 20 characters). Address a named group with `G` followed by at least four characters of its name, ignoring case. With three characters, press Tab to complete the ID. For example, `gand` followed by Tab, `gGlorious` and `gArmy status` can address András Glorious Army. Exact names take priority over partial matches. Use Tab to choose between ambiguous matches. Numeric IDs and commands such as `g list` and `gl` take precedence. Type `G1 n` again to select the name for replacement, or use the arrow keys to edit it. `G1 d` disbands the group and leaves ship orders intact.
-
-Separate commands with commas to submit them together, for example `s1m23, s2fs1, s3p12-14`. Tab completes the current command. Enter validates the whole line and submits it at one simulation time. While paused, append `, E` to resume on submission. Orders for one ship keep their queue order. A direction and distance alone after a comma continue the preceding plotted route.
-
-With Move or Patrol, hex numbers can omit H. `s1m23` targets H23, while `s1 m ne 3` travels three hexes northeast. Use spaces, hyphens or no separator between distinct tokens, as in `s3mh12` and `s1ph12h13`. Use `S1 s` for status and `S1 m s` to move south. Type `m` to see cell numbers. Use `S1 m H12` to route automatically, `S1 f S2` or `S1 f O1` to maintain adjacency, and `S1 p H92` to patrol from the activation cell. With several waypoints the purple approach runs once. Patrols reverse the actual route. Navigate authorizes a detour to rejoin it. Stop holds the remaining queue.
-
-At 1×, 1,000 simulation units take 900 ms. Existing playback milliseconds are reused. The old planning timer is ignored. In `configuration/match.json`, `recoveryReserve` is the integer recharge target (minimum 2, default 12) and `reportCooldown` is the positive delay before number reuse (default 2,000 simulation units). Follow and Patrol ask before spending the last point. Recharge resumes at the target, Remain holds the order and Cancel drops it.
-
-Move to an entity with `S1 m S2` or `S1 m O1`. The order remembers its hex at submission. If still occupied by the target, the ship stops adjacent. If the target moved, the captain offers Follow, Move to its new location or Stop on arrival.
-
-After `S1 p`, use arrows or the keypad to position a waypoint. Space pins it and Enter submits the route including the current waypoint. You can also type `S1 p H12-H14 H5`.
-
-Type `S1` or `S1 M`, then plot a route with the arrow keys or keypad (7 northwest, 9 northeast, 1 southwest, 3 southeast). Backspace or the opposite direction retraces one step. Enter queues the displayed legs. A queued route starts at the planned endpoint. Use `! S1 M` to plot from the ship instead. The cursor rejects occupied, off-board and fatal steps. The number row still enters distances.
-
-Tab expands a case-insensitive prefix or accepts the suggested distance. Tab cycles the displayed options and Shift+Tab reverses direction. The empty field offers Ship, Group and XO, plus Execute while paused. Space accepts a highlighted option. After accepting Ship, type either `12` or `S12` for Ship12. The footer tracks the last selected ship. Green text expands recognized shortcuts and gray text shows missing parameters. Escape clears the draft and route preview. With an empty field, Escape moves focus to Restart scenario.
-
-The browser saves progress after accepted commands and completed orders, when ships raise reports or are lost, and when you pause, resume, change speed or edit the board. Reloading restores the last save, including ship positions, energy, queues, groups, pending alerts and playback state. Intermediate steps and ongoing patrols or follows can rewind to that save. Pause before closing to save the current position.
-
-Restart clears progress and restores the starting layout. New sandbox keeps timing preferences. Reset local storage removes the sandbox layout, progress, hex number preference and command history. Starting energy and seed come from `configuration/match.json` when creating a layout. Run `npm run build` then `npm run browser` for the navigation checks.
-
----
-
-**Archived battle documentation** · The following sections describe the previous build and its offline tools.
-
-Use **Exit simulation** to return to setup during a battle. Open the printed URL and press **Enter** to start. Choose a fleet in setup or leave all fleets autonomous. Advanced settings include per-fleet opening doctrines, learning, surplus handling, energy and the safety limit.
+Try `S1NTE3` or use the keypad after `S1N`. Charge while traveling with `S1WCP100`, inspect `S1NQ` and `S1WQ`, then fire stored energy east with `S1WFE`. Use `G1MAA` to form a group and `G1NTW2` to travel west. See the [command reference](docs/commands.md) for plotting, alerts, queue controls and migration from 008.
 
 ## Operate the battle
 

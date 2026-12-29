@@ -84,6 +84,6 @@ export function contactCommand(run: Run, input: string): Preview | undefined {
     contactName: owner.name,
     completion: suffix ? undefined : 'Contact ' + owner.name + ' ',
     contactChoices,
-    text: contactChoices.length ? 'Use contacts with Move or Follow.' : 'No matching contacts.',
+    text: contactChoices.length ? 'Use contacts with Travel or Follow.' : 'No matching contacts.',
   }
 }

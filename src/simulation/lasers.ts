@@ -93,8 +93,19 @@ function prepare(run: Run, u: Pilot) {
     const shot = u.weapons[0]
     const { d, angle } = aim(run, u, shot)
     orient(run, u, angle)
-    const amount = shot.amount ?? powerFor(u.e, shot.power, rules.reserve)
     const available = u.e + u.charge
+    const amount =
+      shot.amount ?? (shot.power === 'stored' ? u.charge : powerFor(available, shot.power, rules.reserve))
+    if (!shot.target && shot.chargeAt && amount >= available) {
+      removeShot(run, u, shot)
+      tell(run, u, 'I cancelled charging and returned the energy to keep us alive.')
+      continue
+    }
+    if (amount < u.charge || (!shot.target && amount === available)) {
+      u.weapons.shift()
+      tell(run, u, 'I skipped the unsafe weapon order and kept the stored charge.')
+      continue
+    }
     if (
       amount <= 0 ||
       amount > available ||
@@ -115,11 +126,13 @@ function prepare(run: Run, u: Pilot) {
       return
     }
     shot.amount = amount
-    if (d < 0 && !shot.group && !shot.tracking && !card) requestWeapon(run, u, shot, false, amount)
+    if (shot.target && d < 0 && !shot.group && !shot.tracking && !card)
+      requestWeapon(run, u, shot, false, amount)
     if (d >= 0 && card) {
       retire(run, card, 'Firing angle acquired')
       shot.tracking = true
     }
+    if (u.charge === amount) shot.ready = true
     if (!shot.ready) {
       shot.chargeAt ??= run.now + rules.charge
       if (shot.chargeAt > run.now) return
@@ -131,6 +144,10 @@ function prepare(run: Run, u: Pilot) {
       } else shot.ready = true
       shot.chargeAt = shot.ready ? undefined : run.now + rules.charge
       if (!shot.ready) return
+    }
+    if (!shot.target) {
+      u.weapons.shift()
+      continue
     }
     if (d < 0 || u.rotation) shot.fireAt = undefined
     else shot.fireAt ??= run.now + rules.launch
