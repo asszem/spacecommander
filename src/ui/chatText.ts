@@ -1,0 +1,62 @@
+import { splitOrders } from '../commands/sandbox'
+import { namedAddition, namePrefix, separateTokens } from '../commands/spacing'
+import { color } from '../rendering/arena'
+
+// Match quoted names before their contents, including punctuation and IDs.
+// IDs can be adjacent in compact orders such as G1AS1S2.
+const tokens =
+  /(?<![\p{L}\d])'[^'\n]*(?:'[\p{L}\d][^'\n]*)*'|(?:ship|[sagoh])\d+|\b(?:XO|Alt\+[HX]|Tab|Enter|Escape|help|status|move|patrol|follow|wait|stop|navigate|resume|recharge|cancel|paused|braking|queued|idle|underway|recharging|lost|disbanded|formed)\b|\d+(?:\.\d+)?(?: energy| hex(?:es)?)?|\n|(?<=[.!?]) (?=[A-Z])/giu
+
+function highlight(parent: HTMLElement, value: string, kind: string) {
+  const span = document.createElement('span')
+  span.className = 'chat-' + kind
+  span.textContent = value
+  if (kind === 'ship') span.style.color = color(value.toUpperCase().replace(/^SHIP/, 'S'))
+  parent.append(span)
+}
+
+function tokenKind(value: string) {
+  if (value.startsWith("'")) return 'name'
+  if (/^s(?:hip)?\d/i.test(value)) return 'ship'
+  if (/^g\d/i.test(value)) return 'group'
+  if (/^a\d/i.test(value)) return 'alert-id'
+  if (/^[ho]\d/i.test(value)) return 'id'
+  if (/^\d/.test(value)) return 'value'
+  return 'key'
+}
+
+export function chatText(parent: HTMLElement, text: string, multiline = false) {
+  let offset = 0
+  for (const match of text.matchAll(tokens)) {
+    const value = match[0]
+    parent.append(text.slice(offset, match.index))
+    if (value.trim()) highlight(parent, value, tokenKind(value))
+    else if (multiline) parent.append(document.createElement('br'))
+    else parent.append(value)
+    offset = match.index + value.length
+  }
+  parent.append(text.slice(offset))
+}
+
+export function chatMessage(parent: HTMLElement, text: string) {
+  chatText(parent, text, true)
+}
+
+export function chatCommand(parent: HTMLElement, text: string) {
+  let offset = 0
+  for (const command of splitOrders(text)) {
+    const start = text.indexOf(command, offset)
+    parent.append(text.slice(offset, start))
+    const normalized = separateTokens(command)
+    const name = namedAddition(normalized)?.name ??
+      (namePrefix.test(normalized) ? normalized.replace(namePrefix, '').trim() : '')
+    const at = name ? command.lastIndexOf(name) : -1
+    if (at < 0) chatText(parent, command)
+    else {
+      chatText(parent, command.slice(0, at))
+      highlight(parent, name, 'name')
+      parent.append(command.slice(at + name.length))
+    }
+    offset = start + command.length
+  }
+}

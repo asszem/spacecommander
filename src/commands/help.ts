@@ -54,8 +54,9 @@ const guide = [
     [
       'G1AS1S2 · Spaces and hyphens are optional between tokens.',
       'S1 M S · Move south. S1 S requests status.',
-      '! · Replace an order. Comma submits orders together.',
-      'Alt+H · Toggle permanent hex numbers.',
+      '! · Replace the active order and clear the queue. Comma submits orders together.',
+      'H S1 status · Show hex numbers until Enter or Escape.',
+      'H Enter / Alt+H / Alt+X · Toggle permanent hex numbers.',
       'Tab · Complete a command. ↑ ↓ · Browse history outside plotting.',
     ],
   ],
@@ -106,7 +107,7 @@ export function help(run: Run, ship: Pilot) {
     target ? id + ' follow ' + target + ' · Stay beside a ship or asteroid.' : '',
     id + ' status · Position, energy and orders.',
     id + ' help · Available ship commands.',
-    'Use m, p or f for short. Add ! to replace an order.',
+    'Use m, p or f for short. Add ! to replace the active order and clear the queue.',
     ship.queue.length ? id + ' stop · End the order and hold the queue.' : '',
     ship.held ? id + ' resume · Continue a held queue.' : '',
   ]

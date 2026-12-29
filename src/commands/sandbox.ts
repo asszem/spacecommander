@@ -1,7 +1,7 @@
 import { groupAddress } from './groupAddress'
 import { groupAdd, groupCommand } from './groups'
-import { inquiry } from './status'
-import { expandCommand, namedAddition, separateTokens, shipSelection, shortcuts } from './spacing'
+import { alertTitle, inquiry } from './status'
+import { expandCommand, hexPrefix, namedAddition, namePrefix, separateTokens, shipSelection, shortcuts } from './spacing'
 import { location, projected } from './location'
 import {
   persistent,
@@ -24,7 +24,7 @@ export type Preview = {
   statusIds?: string[]
   sender?: string
   groupMembers?: string[]
-  destinationOrder?: Order
+  issuedOrders?: Order[]
   batch?: Preview[]
   approach?: number
   overlay?: boolean
@@ -44,6 +44,7 @@ export type Preview = {
   invalidTarget?: string
   commit?: () => string
   report?: Report
+  alertSender?: Pilot
   execute?: boolean
 }
 export function parse(run: Run, input: string): Preview {
@@ -52,7 +53,19 @@ export function parse(run: Run, input: string): Preview {
   const groups = new Map(run.groups)
   const group = (value: string) => groupCommand(run, groups, value, (order) => single(run, order))
   const batch = commands.map((command): Preview => {
-    const address = groupAddress(command, groups)
+    const urgentGroup = /^\s*!\s*g/i.test(command)
+    const address = groupAddress(urgentGroup ? command.replace(/^\s*!\s*/, '') : command, groups)
+    if (urgentGroup) {
+      // Only orders may carry a leading !, never group management commands.
+      if (address.matches) return {
+        text: 'Choose a group with Tab.',
+        groupChoices: address.matches.map(({ label, value }) => ({ label, value: '!' + value })),
+      }
+      const value = separateTokens(address.command).trim()
+      if (!/^g\d+\s+/i.test(value) || groupAdd.test(value) || namePrefix.test(value))
+        return { text: 'Use ! with a movement order.' }
+      return group(value + '!')
+    }
     if (address.matches) return { text: 'Choose a group with Tab.', groupChoices: address.matches }
     const spaced = separateTokens(address.command).trim()
     if (/^g/i.test(spaced)) {
@@ -131,7 +144,7 @@ export function parse(run: Run, input: string): Preview {
 
 export function splitOrders(input: string, groups?: Run['groups']) {
   const commands: string[] = []
-  for (const part of input.split(',')) {
+  for (const part of input.replace(hexPrefix, '').split(',')) {
     const leg = /^\s*([a-z]+)\s+(\d+)\s*!?\s*$/i.exec(separateTokens(part))
     const previousInput = commands.at(-1) ?? ''
     const prior = separateTokens(groups ? groupAddress(previousInput, groups).command : previousInput)
@@ -335,10 +348,10 @@ function interpret(run: Run, input: string): Preview {
       return {
         u,
         text: 'Stop ' + ship.id,
-        commit: () => run.issue(ship, [], true, true),
+        commit: () => run.issue(ship, [], 'replace', true),
       }
     if (!r || verb === 'resume') return error('No matching request from ' + ship.id)
-    const title = r.ref + ' · ' + ship.id + ' Bridge — ' + r.text
+    const title = alertTitle(r) + ' ' + r.text
     if (!verb)
       return {
         u,
@@ -386,7 +399,7 @@ function interpret(run: Run, input: string): Preview {
     ship.id +
     ' · ' +
     action +
-    (urgent ? ' · Immediately!' + (ship.queue.length ? ' Replaces ' + describe(ship.queue[0]) : '') : '')
+    (urgent ? ' · Immediately!' + (ship.queue.length ? ' Clears queue and replaces ' + describe(ship.queue[0]) : '') : '')
   const ahead = projected(run, ship, urgent)
   if (d === undefined)
     return {
@@ -405,7 +418,7 @@ function interpret(run: Run, input: string): Preview {
   const { route, edge } = trace(ship, [...ahead, ...orders])
   const block = route.find((p) => run.obstacle(p, ship))
   const warning =
-    (!urgent && ship.queue.some(persistent) ? ' · Queued behind continuous order · use ! to replace' : '') +
+    (!urgent && ship.queue.some(persistent) ? ' · Queued behind continuous order · use ! to clear the queue' : '') +
     (block ? ' · ' + run.obstacle(block, ship) + ' ahead' : '') +
     (edge ? ' · Board edge' : '') +
     (route.length >= ship.e ? ' · Fatal step ' + ship.e : '')
@@ -423,10 +436,11 @@ function interpret(run: Run, input: string): Preview {
             : undefined,
     missing,
     completion: n ? completion : finish(draft + ' 1 hex'),
-    note: (urgent && ship.queue.length ? 'Replaces ' + describe(ship.queue[0]) : '') + warning,
+    note: (urgent && ship.queue.length ? 'Clears queue and replaces ' + describe(ship.queue[0]) : '') + warning,
     text: title + suffix + warning,
     route,
     danger: ship.e,
-    commit: () => run.issue(ship, orders, urgent),
+    issuedOrders: orders,
+    commit: () => run.issue(ship, orders, urgent ? 'replaceAll' : 'append'),
   }
 }

@@ -72,9 +72,9 @@ export function location(run: Run, raw: string, urgent: boolean): Preview {
     ' · ' +
     label +
     (urgent
-      ? ' · Immediately! ' + (u.queue.length ? 'Replaces ' + describe(u.queue[0]) : '')
+      ? ' · Immediately! ' + (u.queue.length ? 'Clears queue and replaces ' + describe(u.queue[0]) : '')
       : u.queue.some(persistent)
-        ? ' · Queued behind continuous order · use ! to replace'
+        ? ' · Queued behind continuous order · use ! to clear the queue'
         : '')
   const cost = ahead.length + copy.left
   const note =
@@ -92,8 +92,8 @@ export function location(run: Run, raw: string, urgent: boolean): Preview {
     route: [...ahead, ...(copy.path ?? [])],
     approach: copy.approach ? ahead.length + copy.approach : 0,
     danger: u.e,
-    destinationOrder: order.goal && !order.entityId ? order : undefined,
-    commit: () => run.issue(u, [order], urgent),
+    issuedOrders: [order],
+    commit: () => run.issue(u, [order], urgent ? 'replaceAll' : 'append'),
   }
 }
 

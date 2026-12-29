@@ -1,12 +1,10 @@
 import { drawOrderLabels, drawOrderRoutes } from './orderMap'
 import type { MappedOrder } from '../commands/orderMap'
 import { cells, random, type Cell } from '../board'
-import { base, ctx as c, dot, line, silhouettes } from './arena'
+import { base, color as shipColor, ctx as c, dot, line, silhouettes } from './arena'
 import { trace, type Run } from '../simulation/sandbox'
 import type { Preview } from '../commands/sandbox'
-import { view } from '../config'
-const hull = new Path2D(silhouettes[0]),
-  cyan = view.colors[0]
+const hull = new Path2D(silhouettes[0])
 export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrder[] = []) {
   base([], [])
   if (hover) dot(hover.x, hover.y, 0.78, '#78d8ff25')
@@ -27,7 +25,7 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
             ? '#dd96ff'
             : draft
               ? '#ffe09b'
-              : cyan
+              : shipColor(u.id)
       c.globalAlpha = blocked ? 0.45 : 1
       line(last, p, color, 0.055)
       dot(p.x, p.y, 0.1, color)
@@ -61,8 +59,8 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
     c.lineJoin = 'round'
     for (const p of cells) {
       const hit = preview.match && preview.match.length > 1 && ('H' + (p.i + 1)).startsWith(preview.match)
-      c.fillStyle = hit ? '#93caff' : '#628bc0'
-      c.font = hit ? 'bold 15px system-ui' : '500 13px system-ui'
+      c.fillStyle = hit ? '#ffe09b' : '#96bce9'
+      c.font = hit ? 'bold 16px system-ui' : '600 14px system-ui'
       const label = String(p.i + 1)
       const y = p.y * 32 - (occupied.has(p.i) ? 17 : 0)
       c.strokeText(label, p.x * 32, y, 36)
@@ -115,22 +113,23 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
       c.translate(0, 0.27)
       c.scale(0.66, 0.66)
     }
-    const member = inspected.has(u.id) || preview.groupMembers?.includes(u.id)
+    const sender = (preview.alertSender ?? preview.report?.ship) === u
+    const member = sender || inspected.has(u.id) || preview.groupMembers?.includes(u.id)
     if (member) {
-      dot(0, 0, 0.95, '#ffe09b36')
+      dot(0, 0, 0.95, sender ? '#ffe37899' : '#ffe09b36')
       c.strokeStyle = '#ffe09b'
       c.lineWidth = 0.065
       c.stroke()
     }
     dot(0, 0, 0.81, '#08182dea')
-    c.strokeStyle = u.report ? '#ff9672' : preview.u === u || preview.follow ? '#ffe09b' : cyan
+    c.strokeStyle = sender ? '#ffe378' : u.report ? '#ff9672' : preview.u === u || preview.follow ? '#ffe09b' : shipColor(u.id)
     c.lineWidth = 0.05
     c.stroke()
     const next = trace(u, u.queue.slice(0, 1)).route[0]
     c.save()
     if (next) c.rotate(Math.atan2(next.y - u.p.y, next.x - u.p.x) + Math.PI / 2)
     c.scale(0.008, 0.008)
-    c.fillStyle = member ? '#ffe09b' : cyan
+    c.fillStyle = member ? '#ffe09b' : shipColor(u.id)
     c.fill(hull)
     c.restore()
     c.textAlign = 'center'
@@ -139,7 +138,7 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
     c.fillStyle = 'white'
     c.fillText(u.id, 0, -0.58, 1.22)
     c.font = 'bold .4px system-ui'
-    c.fillStyle = u.e <= 5 ? '#ff9672' : cyan
+    c.fillStyle = u.e <= 5 ? '#ff9672' : shipColor(u.id)
     c.fillText(String(u.e), 0, 0.56, 1.2)
     c.restore()
   }

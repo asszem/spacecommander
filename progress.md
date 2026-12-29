@@ -48,3 +48,6 @@ M1 · 006 Phase A
 - Added inline group names and a persistent Alt+H hex number toggle. Verified 71 tests, build, lint and Chromium checks.
 - Added case-insensitive group name fragments, command precedence and Tab selection for ambiguous names. Verified build, lint, 73 tests and Chromium checks.
 - Green hints include group names. Three letters suggest IDs for Tab, four enable automatic matching. Verified 73 tests, build, lint and browser checks.
+- Expanded Alt+H keyboard handling, added a Hex IDs toggle and improved contrast. Verified build, lint, browser canvas comparisons and the rendered 176-cell map.
+- Added alert sender highlighting via ID or alert heading and Alt+X as a fallback for desktop hotkey conflicts. Verified production build, lint and browser canvas checks.
+- Added the chat formatting rule, shared map and chat ship colors, emphasized message details and line breaks. Verified 74 tests, lint, build and Chromium checks including punctuation and literal markup in names.

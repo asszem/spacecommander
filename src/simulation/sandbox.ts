@@ -16,6 +16,7 @@ export const headings = [
   'detour',
 ]
 export type Order = {
+  groupSender?: string
   d: number
   left: number
   path?: Cell[]
@@ -268,10 +269,10 @@ export class Run {
       return this.issue(
         u,
         [reply === 'move' ? { d: 8, left: 0, entityId: id, goal } : { d: 8, left: 0, follow: id }],
-        true,
+        'replace',
       )
     }
-    if (reply === 'stop' || reply === 'cancel') return this.issue(u, [], true, reply === 'stop')
+    if (reply === 'stop' || reply === 'cancel') return this.issue(u, [], 'replace', reply === 'stop')
     if (reply === 'navigate') {
       if (!path?.length) return 'We cannot find an open route. Should we wait or stop?'
       if (o.patrol && o.path) {
@@ -284,7 +285,7 @@ export class Run {
         if (o.approach) o.approach += count - skip
         o.path = path
         o.left = path.length
-      } else if (!o.patrol && !o.follow && !o.goal) u.queue[0] = { d: 8, left: path.length, path }
+      } else if (!o.patrol && !o.follow && !o.goal) u.queue[0] = { d: 8, left: path.length, path, groupSender: o.groupSender }
     } else if (reply === 'remain') u.held = true
     else if (reply === 'recharge') u.recover = true
     else u.rest = true
@@ -302,7 +303,10 @@ export class Run {
             : 'We will take the detour.')
     )
   }
-  issue(u: Pilot, orders: Order[], urgent: boolean, hold = false) {
+  issue(u: Pilot, orders: Order[], mode: 'append' | 'replace' | 'replaceAll', hold = false) {
+    const urgent = mode !== 'append'
+    // Keep the committed step until arrival. Later submissions must survive braking.
+    if (mode === 'replaceAll') u.queue.splice(1)
     const active = u.queue[0]
     const behind = u.queue.some(persistent)
     if (urgent) {
@@ -350,9 +354,11 @@ export class Run {
             .join(', then ') +
           '.' +
           (urgent && active
-            ? ' This replaces our previous order, “' + describe(active) + '”.'
+            ? mode === 'replaceAll'
+              ? ' We have cleared our queue and replaced the previous order.'
+              : ' This replaces our previous order, “' + describe(active) + '”.'
             : behind
-              ? ' We have queued this behind a continuous order. Use ! to replace that order.'
+              ? ' We have queued this behind a continuous order. Use ! to replace it and clear the queue.'
               : u.held
                 ? ' We will wait for you to resume the queue.'
                 : u.queue.includes(orders[0]) || u.report

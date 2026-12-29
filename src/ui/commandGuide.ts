@@ -1,3 +1,4 @@
+import { chatText } from './chatText'
 import type { Guide } from '../commands/help'
 
 export function showGuide(card: HTMLElement, guide: Guide) {
@@ -12,14 +13,15 @@ export function showGuide(card: HTMLElement, guide: Guide) {
       const line = document.createElement('div')
       const code = document.createElement('code')
       example.split(/\[([^\]]+)\]/).forEach((part, i) => {
-        if (i % 2 === 0) code.append(part)
+        if (i % 2 === 0) chatText(code, part)
         else {
           const key = document.createElement('kbd')
           key.textContent = part
           code.append(key)
         }
       })
-      line.append(code, ' ', detail)
+      line.append(code, document.createElement('br'))
+      chatText(line, detail)
       card.append(line)
     }
   }

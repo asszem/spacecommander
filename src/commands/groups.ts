@@ -115,11 +115,15 @@ export function groupCommand(
     for (const [i, order] of orders.entries()) {
       if (!order.commit || order.u?.id !== members[i]) return { ...map, text: members[i] + ' · ' + order.text }
     }
-    const goal = orders[0].destinationOrder?.goal
+    const first = orders[0].issuedOrders?.[0]
+    const goal = first?.entityId ? undefined : first?.goal
     const shared = goal && orders.length > 1
-    if (shared) {
-      const formation = { claimed: false }
-      for (const order of orders) order.destinationOrder!.formation = formation
+    const formation = shared ? { claimed: false } : undefined
+    for (const preview of orders) {
+      for (const order of preview.issuedOrders ?? []) {
+        order.groupSender = sender
+        if (formation) order.formation = formation
+      }
     }
     return {
       sender,

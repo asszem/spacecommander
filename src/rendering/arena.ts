@@ -1,6 +1,6 @@
 import { cells, height, width, random, pick, distance, type Cell, type Unit } from '../board'
 import { ids, view } from '../config'
-export const color = (id: string) => view.colors[ids.indexOf(id[0])]
+export const color = (id: string) => view.colors[id[0] === 'S' ? 0 : ids.indexOf(id[0])]
 export const canvas = document.querySelector('canvas')!
 export const ctx = canvas.getContext('2d')!
 let scale = 1,

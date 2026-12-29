@@ -5,6 +5,9 @@ const actionBeforeParameter =
 const directionBeforeDistance =
   /\b(north(?:east|west)?|south(?:east|west)?|east|west|right|left|up|down|ne|nw|se|sw|[ew])(?=\d)/gi
 
+// A leading H is a display modifier. Preserve Help and explicit hex IDs.
+export const hexPrefix = /^\s*h(?!elp|\d)[\s-]*/i
+
 // Keep free-form names intact, including hyphens and digits.
 export const namePrefix = /^\s*(g\d+)[\s-]*(?:name|n)(?:[\s-]+|$)/i
 export function namedAddition(input: string) {

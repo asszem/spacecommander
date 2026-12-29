@@ -193,3 +193,16 @@ test('group commands take priority and ambiguous fragments require a choice', ()
   parse(run, 's3gListener add').commit!()
   assert.deepEqual(run.groups.get('G2')?.members, ['S2', 'S3'])
 })
+
+test('urgent group and selection orders replace only the recipients’ queues', () => {
+  for (const command of ['!G1 m H90', 'g1mh90!', '!S1S2 m H90', 'S1S2 m H90!']) {
+    const run = fleet()
+    parse(run, 'g1as1s2, g2aa, g2 E 2, g2 NW').commit!()
+    parse(run, command).commit!()
+    for (const ship of run.ships.slice(0, 2)) {
+      assert.equal(ship.queue.length, 1, command)
+      assert.equal(ship.queue[0].goal?.i, 89)
+    }
+    assert.equal(run.ships[2].queue.length, 2)
+  }
+})

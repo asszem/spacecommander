@@ -1,10 +1,9 @@
 import { groupAddress } from './commands/groupAddress'
 import { orderMap, type MappedOrder } from './commands/orderMap'
 import { firstOfficer } from './commands/status'
-import { commandGuide } from './commands/help'
-import { showGuide } from './ui/commandGuide'
+import { chatCard, type ChatItem } from './ui/chat'
 import { CommandHistory } from './ui/commandHistory'
-import { expandCommand, namedAddition, namePrefix, separateTokens } from './commands/spacing'
+import { expandCommand, hexPrefix, namedAddition, namePrefix, separateTokens } from './commands/spacing'
 import { choices, type Choice } from './ui/completion'
 import { showShip } from './ui/shipStatus'
 import { Target } from './ui/target'
@@ -23,6 +22,7 @@ const input = el('command') as HTMLInputElement,
   chat = el('chat'),
   menu = el('menu')
 const ms = el('ms') as HTMLSelectElement
+const hexButton = el('hex-ids')
 const execute = el('execute') as HTMLButtonElement
 let run: Run, preview: Preview, hover: Cell | undefined, placement: Cell | undefined
 let fraction = 0,
@@ -33,7 +33,7 @@ let inspected: string[] = []
 let mapped: MappedOrder[] = []
 let cycle: Choice[] = [],
   index = 0
-const history: (string | Report | { command: string } | { sender: string; ack: string; helpTopic?: string })[] = []
+const history: ChatItem[] = []
 function add(message: string | Report) {
   history.push(message)
   renderChat(true)
@@ -42,45 +42,20 @@ function renderChat(latest = false) {
   const bottom = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 10
   chat.replaceChildren()
   for (const item of history) {
-    const card = document.createElement('article'),
-      title = document.createElement('b')
-    card.append(title)
-    if (typeof item === 'string') {
-      title.textContent = 'Bridge'
-      card.append(item)
-    } else if ('sender' in item) {
-      title.textContent = item.sender
-      if (item.helpTopic !== undefined) showGuide(card, commandGuide(run.paused, item.helpTopic))
-      else card.append(item.ack)
-    } else if ('command' in item) {
-      card.className = 'outgoing'
-      title.textContent = 'You'
-      card.append(item.command)
-    } else {
-      card.className = 'alert'
-      title.textContent = item.ref + ' · ' + item.ship.id + ' Bridge'
-      card.append(item.text)
-      if (item.answered) {
-        card.classList.add('done')
-        card.append('\nAnswered · ' + item.answered)
-      } else {
-        card.append(document.createElement('br'))
-        for (const reply of item.choices) {
-          const button = document.createElement('button')
-          button.textContent = reply
-          button.onclick = () => {
-            if (item.ship.report === item) submit(item.ref + ' ' + reply, true)
-          }
-          card.append(button)
-        }
-      }
-    }
+    const card = chatCard(item, run.paused, (ref) => {
+      input.value = ref + ' '
+      input.dispatchEvent(new Event('input'))
+      input.focus()
+    }, (reply) => submit(reply, true))
     chat.append(card)
   }
   if (bottom || latest) chat.scrollTop = chat.scrollHeight
 }
+function hexesVisible() {
+  return showHexes || preview.overlay || hexPrefix.test(input.value)
+}
 function paint() {
-  draw(run, showHexes ? { ...preview, overlay: true } : preview, hover, mapped)
+  draw(run, hexesVisible() ? { ...preview, overlay: true } : preview, hover, mapped)
 }
 function interpret() {
   const atBottom = chat.scrollHeight - chat.clientHeight - chat.scrollTop < 10
@@ -101,6 +76,9 @@ function interpret() {
     ? { text: 'Alert expired. Clear this draft and review the current request.' }
     : parse(run, input.value)
   const expanded = preview.resolvedCommand ? expandCommand(preview.resolvedCommand) : commands.at(-1)!
+  const alertId = /^\s*(A\d+)\b/i.exec(expanded)?.[1].toUpperCase()
+  const alert = alertId && bindings.get(alertId)
+  if (alert && !alert.answered) preview.alertSender = alert.ship
   if (input.value) inspected = []
   mapped = run.ships.filter((ship) => inspected.includes(ship.id)).flatMap((ship) => orderMap(run, ship))
   target.decorate(preview, expanded, run)
@@ -155,16 +133,24 @@ function pause(value: boolean) {
   refresh()
   input.focus()
 }
+function toggleHexes() {
+  showHexes = !showHexes
+  hexButton.setAttribute('aria-pressed', String(showHexes))
+  hexNumbers(add, showHexes)
+  paint()
+}
+hexButton.onclick = () => {
+  toggleHexes()
+  input.focus()
+}
+window.addEventListener('keydown', (event) => {
+  if (!event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return
+  if (!['KeyH', 'KeyX'].includes(event.code) && !['h', 'x'].includes(event.key.toLowerCase())) return
+  event.preventDefault()
+  if (!event.repeat) toggleHexes()
+}, { capture: true })
+
 document.addEventListener('keydown', (e) => {
-  if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.isComposing && e.code === 'KeyH') {
-    e.preventDefault()
-    if (!e.repeat) {
-      showHexes = !showHexes
-      hexNumbers(add, showHexes)
-      paint()
-    }
-    return
-  }
   if (e.code !== 'Space' || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
   if (e.target !== document.body && (e.target !== input || input.value)) return
   e.preventDefault()
@@ -173,6 +159,13 @@ document.addEventListener('keydown', (e) => {
 function submit(value: string, clicked = false) {
   input.focus()
   cycle = []
+  if (value.trim().toLowerCase() === 'h') {
+    commandHistory.record(value.trim())
+    input.value = ''
+    toggleHexes()
+    interpret()
+    return
+  }
   const cmd = clicked ? parse(run, value) : preview
   if (cmd.execute || cmd.commit) {
     const command = value.trim()
@@ -187,7 +180,10 @@ function submit(value: string, clicked = false) {
   }
   if (!cmd.commit) {
     if (clicked) add(cmd.text)
-    else interpret()
+    else {
+      input.value = value.replace(hexPrefix, '')
+      interpret()
+    }
     return
   }
   for (const order of cmd.batch ?? [cmd]) {
@@ -316,8 +312,7 @@ el('new').onclick = () => {
 }
 el('reset').onclick = () => {
   if (confirm('Remove this sandbox, saved playback settings and command history?')) {
-    showHexes = false
-    hexNumbers(add, false)
+    if (showHexes) toggleHexes()
     restart(fresh())
     save(null, add)
     commandHistory.clear()
@@ -404,7 +399,7 @@ canvas.onclick = (e) => {
   const pos = input.selectionStart ?? 0
   const before = input.value.slice(0, pos)
   const partial =
-    separateTokens(before).match(
+    separateTokens(before.replace(hexPrefix, '')).match(
       preview.overlay ? /\b(?:h\d*|\d+)$/i : preview.follow ? /\b[so]$/i : /$/,
     )?.[0] ?? ''
   const start = pos - partial.length
@@ -442,6 +437,7 @@ function frame(now: number) {
 const warnings: string[] = []
 const commandHistory = new CommandHistory((message) => (run ? add(message) : warnings.push(message)))
 let showHexes = hexNumbers((message) => warnings.push(message))
+hexButton.setAttribute('aria-pressed', String(showHexes))
 const initialLayout = load((message) => warnings.push(message))
 restart(initialLayout, loadProgress(initialLayout, (message) => warnings.push(message)))
 warnings.forEach(add)
@@ -456,7 +452,7 @@ Object.assign(window, {
       phase: run.paused ? 'paused' : 'running',
       time: run.now,
       mapped: mapped.map(({ ship, label, targets }) => ({ ship, label, targets: targets.map((p) => p.i) })),
-      overlay: showHexes || preview.overlay ? cells.length : 0,
+      overlay: hexesVisible() ? cells.length : 0,
       groups: Object.fromEntries(run.groups),
       objects: run.layout.objectIds,
       rocks: run.layout.rocks,

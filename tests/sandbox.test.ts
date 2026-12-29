@@ -29,7 +29,7 @@ test('vertical steps agree with preview and repeated orders from either half', (
       }
     }
 })
-test('queued versus immediate turns preserve later orders', () => {
+test('immediate turns clear earlier queued orders', () => {
   for (const marker of ['', '!']) {
     const run = new Run(fresh()),
       u = run.ships[0]
@@ -42,7 +42,7 @@ test('queued versus immediate turns preserve later orders', () => {
     assert.equal(u.p, step(p, marker ? 2 : 0))
     send(run, 'S1 down')
     send(run, '! S1 left')
-    assert.equal(u.queue.at(-1)?.d, 7)
+    assert.deepEqual(u.queue.map((order) => order.d), [3])
   }
 })
 test('obstructions preserve diagonal, cost and endpoint', () => {
@@ -125,6 +125,8 @@ test('independent deadlines, pause and committed replacement with braking', () =
   send(r, 'S2 E 2')
   send(r, 'S1 up')
   send(r, 'S1 W!')
+  assert.equal(a.queue.length, 1)
+  send(r, 'S1 SE')
   assert.equal(b.action?.at, 1125)
   r.advance(5000)
   assert.equal(r.now, 375)
@@ -132,7 +134,7 @@ test('independent deadlines, pause and committed replacement with braking', () =
   r.advance(375)
   assert.equal(a.p.i, 88)
   assert.equal(a.action?.kind, 'brake')
-  assert.equal(a.queue[1].d, 6)
+  assert.deepEqual(a.queue.map((order) => order.d), [3, 5])
   r.advance(1300)
   assert.equal(a.p.i, 87)
   assert.equal(a.e, 398)
@@ -383,4 +385,12 @@ test('XO help filters sections and commands, including compact topics', () => {
   assert.doesNotMatch(send(run, 'xo help move'), /patrol|disband/)
   assert.equal(parse(run, 'xo help unknown').commit, undefined)
   assert.equal(parse(run, 'xo help s').commit, undefined)
+})
+
+test('leading H leaves commands, help and destination IDs intact', () => {
+  const run = new Run(fresh())
+  assert.equal(parse(run, 'hs1m92').text, parse(run, 'S1 move H92').text)
+  assert.equal(send(run, 'H help S1'), send(run, 'help S1'))
+  send(run, 'h g1as1, g1 e')
+  assert.equal(run.ships[0].queue.length, 1)
 })

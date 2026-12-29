@@ -1,8 +1,13 @@
 import { commandGuide, guideText, help, helpTopics } from './help'
 import { match } from '../config'
-import { describe, hex, type Pilot, type Run } from '../simulation/sandbox'
+import { describe, hex, type Pilot, type Report, type Run } from '../simulation/sandbox'
 import { orderMap } from './orderMap'
 import type { Preview } from './sandbox'
+
+export function alertTitle(report: Report) {
+  const sender = report.order.groupSender ?? report.ship.id + ' Bridge'
+  return `${report.ref} Alert from ${sender}!`
+}
 
 export function shipDetails(u: Pilot, paused: boolean) {
   const [active, ...queue] = u.queue
@@ -56,7 +61,7 @@ function summary(u: Pilot, run: Run) {
       `After this step, we will ${u.interrupt.length ? 'switch to “' + interrupt.map((o) => o.description).join(' → ') + '”' : 'stop'}.`,
     )
   if (remaining.length)
-    lines.push('We have queued ' + remaining.map((o) => '“' + o.description + '”').join(', then ') + '.')
+    lines.push('We have queued ' + remaining.map((o) => '“' + o.description + '”').join(',\nthen ') + '.')
   else lines.push('No further orders are queued.')
   return lines.join(' ')
 }
