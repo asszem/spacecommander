@@ -80,7 +80,9 @@ function interpret() {
   const alert = alertId && bindings.get(alertId)
   if (alert && !alert.answered) preview.alertSender = alert.ship
   if (input.value) inspected = []
-  mapped = run.ships.filter((ship) => inspected.includes(ship.id)).flatMap((ship) => orderMap(run, ship))
+  mapped = preview.u && preview.queueIndex !== undefined
+    ? orderMap(run, preview.u).filter((order) => order.index === preview.queueIndex)
+    : run.ships.filter((ship) => inspected.includes(ship.id)).flatMap((ship) => orderMap(run, ship))
   target.decorate(preview, expanded, run)
   if (preview.u) selected = preview.u.id
   const ship = run.ships.find((u) => u.id === selected) ?? run.ships[0]

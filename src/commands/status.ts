@@ -32,20 +32,18 @@ export function shipDetails(u: Pilot, paused: boolean) {
                   : 'In progress'
   const items = [
     u.e + ' energy',
-    active ? 'Order · ' + describe(active) : '',
+    active ? 'Q1 · ' + describe(active) : '',
     (paused ? 'Paused · ' : '') + state,
-    u.interrupt ? 'Next · ' + (u.interrupt.map(describe).join(' → ') || 'Stop') : '',
-    queue.length ? 'Queued · ' + queue.map(describe).join(' → ') : '',
+    ...[...(u.interrupt ?? []), ...queue].map((order, i) => 'Q' + (i + 2) + ' · ' + describe(order)),
   ]
   return items.filter(Boolean)
 }
 
 function summary(u: Pilot, run: Run) {
   const [active, ...remaining] = orderMap(run, u)
-  const interrupt = remaining.splice(0, u.interrupt?.length ?? 0)
   const lines = [`We are at ${hex(u.p)} with ${u.e} energy remaining.`]
   if (run.paused) lines.push('The simulation is paused.')
-  if (active) lines.push(`The current order is “${active.description}”.`)
+  if (active) lines.push(`The current order Q1 is “${active.description}”.`)
   if (u.report) lines.push(`We need your reply to ${u.report.ref}.`)
   else if (u.action?.kind === 'yield') lines.push('We are waiting for another ship to take position.')
   else if (u.action?.kind === 'brake') lines.push('We are braking.')
@@ -62,12 +60,9 @@ function summary(u: Pilot, run: Run) {
       u.queue[0]?.follow ? `We are recharging alongside ${u.queue[0].follow}.` : 'We are idle and recharging.',
     )
   else lines.push('We are underway.')
-  if (u.interrupt)
-    lines.push(
-      `After this step, we will ${u.interrupt.length ? 'switch to “' + interrupt.map((o) => o.description).join(' → ') + '”' : 'stop'}.`,
-    )
+  if (u.interrupt) lines.push(u.interrupt.length ? 'We will switch orders after this step.' : 'We will stop after this step.')
   if (remaining.length)
-    lines.push('We have queued ' + remaining.map((o) => '“' + o.description + '”').join(',\nthen ') + '.')
+    lines.push('We have queued these orders.\n' + remaining.map((o) => 'Q' + (o.index + 1) + ' · ' + o.description).join('\n'))
   else lines.push('No further orders are queued.')
   return lines.join(' ')
 }

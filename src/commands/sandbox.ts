@@ -1,3 +1,4 @@
+import { queueCommand } from './queue'
 import { replyLabel, replyCommand, replyTitle, tokenizeReply } from './replies'
 import { intervalLabel } from '../simulation/obstruction'
 import { groupAddress } from './groupAddress'
@@ -21,6 +22,8 @@ const aliases = new Map([...short, ...headings.slice(0, 8)].map((s, i) => [s, i 
 aliases.set('right', 0).set('left', 3).set('up', 6).set('down', 7)
 export type Preview = {
   resolvedCommand?: string
+  queueIndex?: number
+  queueChoices?: { label: string; value: string }[]
   groupChoices?: { label: string; value: string }[]
   helpTopic?: string
   statusIds?: string[]
@@ -56,6 +59,8 @@ export function parse(run: Run, input: string): Preview {
   const groups = new Map(run.groups)
   const group = (value: string) => groupCommand(run, groups, value, (order) => single(run, order))
   const batch = commands.map((command): Preview => {
+    const queue = queueCommand(run, command)
+    if (queue) return queue
     // Accept the priority marker immediately after the selected group IDs too.
     command = command.replace(/^\s*((?:g(?:roup)?\s*\d+\s*)+)![ \t]*/i, '!$1 ')
     const urgentGroup = /^\s*!\s*g/i.test(command)

@@ -380,7 +380,7 @@ export class Run {
               if (order.goal) return 'move to ' + hex(order.goal)
               return 'move ' + describe(order)
             })
-            .join(', then ') +
+            .join(',\nthen ') +
           '.' +
           (urgent && active
             ? mode === 'replaceAll'

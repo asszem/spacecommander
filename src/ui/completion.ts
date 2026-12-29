@@ -29,6 +29,10 @@ function insert(run: Run, accepted: string, label: string) {
 }
 
 export function choices(run: Run, input: string, preview: Preview) {
+  if (preview.queueChoices && preview.u) {
+    const position = preview.queueIndex === undefined ? '' : ' ' + (preview.queueIndex + 1)
+    return { accepted: preview.u.id + ' queue' + position, options: preview.queueChoices }
+  }
   if (preview.groupChoices) return { accepted: 'Group', options: preview.groupChoices }
   const hint = parameters(run, input, preview)
   if (hint?.options.length) {

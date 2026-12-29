@@ -36,6 +36,8 @@ The alert determines the meaning of each shortcut. Select a ship or group to see
 
 **Wait** keeps the original order and resumes automatically as soon as the route clears. An optional positive whole number with `s`, `sec`, `m` or `min` sets the reporting interval. For example, `A1w5sec` and `A1 wait 5 sec` are equivalent. Reports repeat only while blocked, require no reply and pause with the simulation. Without an interval, the ship waits silently until clearance.
 
+Ship status and map labels use current queue positions, starting with Q1 for the active or held order. Positions change as orders finish or are removed. A step already underway finishes before a replacement starts. During that step Q1 is locked once a replacement is pending. Spaced forms such as `S2 queue 3 execute`, `S2 queue 3 delete` and `S2 queue next` also work.
+
 **Find way** also accepts `A1n` or `A1 navigate`. **Stay at position** holds the queue for a later Resume. The older `A1rem` and `A1 remain at position` still work. **Cancel order** releases the next queued order.
 
 ## Ship commands
@@ -55,6 +57,10 @@ The alert determines the meaning of each shortcut. Select a ship or group to see
 | `S1p3h4` | Ship1 Patrol H3 ↔ H4 |
 | `S1fs2` | Ship1 Follow Ship2 |
 | `S1fo1` | Ship1 Follow Asteroid1 |
+| `S2qn` | Start the next order, or resume Q1 if held |
+| `S2q` | List queue IDs including Q1. Tab cycles through orders. Each selection previews its route and targets and shows available actions. Space accepts the ID so Tab can cycle actions |
+| `S2q3` or `S2q3e` | Replace the current order with Q3 and preserve other waiting orders in sequence |
+| `S2q3d` | Delete Q3. Deleting Q1 cancels the active order |
 | `S1sto` | Ship1 Stop and hold the remaining queue |
 | `S1r` | Ship1 Resume a held queue |
 | `S1e3!` | Ship1 Clear the queue and move east 3 hexes |

@@ -1,0 +1,63 @@
+import { describe, type Run } from '../simulation/sandbox'
+import type { Preview } from './sandbox'
+
+export function queueCommand(run: Run, input: string): Preview | undefined {
+  const match = /^s(?:hip)?\s*(\d+)\s*q(?:ueue)?\s*(?:(n(?:ext)?)|(\d+)\s*(e(?:xecute)?|d(?:elete)?)?)?$/i.exec(input.trim())
+  if (!match) return
+  const id = 'S' + match[1]
+  const u = run.ships.find((ship) => ship.id === id)
+  if (!u) return { text: id + ' is unavailable.' }
+  // During a committed step, replacements appear before the ordinary backlog.
+  const entries = () => [u.queue[0], ...(u.interrupt ?? []), ...u.queue.slice(1)]
+  const next = u.held && !u.interrupt ? 0 : 1
+  const canExecute = (i: number) => i > 0 || next === 0
+  if (!match[2] && !match[3]) {
+    const queueChoices = entries().flatMap((order, i) => {
+      const label = id.toLowerCase() + 'q' + (i + 1)
+      return order ? [{ label, value: label + ' ' }] : []
+    })
+    return { u, queueChoices, text: queueChoices.length ? 'Choose an order.' : id + ' has no orders.' }
+  }
+  const remove = /^d/i.test(match[4])
+  const index = match[2] ? next : Number(match[3]) - 1
+  const label = 'Q' + (index + 1)
+  const order = entries()[index]
+  if (!order) return { text: id + ' has no order at ' + label + '.' }
+  const selected = { u, queueIndex: index }
+  if (!index && u.interrupt) return { ...selected, text: id + ' must finish this step.' }
+  const queueChoices = []
+  if (match[3] && !match[4]) {
+    const prefix = id.toLowerCase() + 'q' + (index + 1)
+    if (canExecute(index)) queueChoices.push({ label: 'execute', value: prefix + 'e ' })
+    queueChoices.push({ label: 'delete', value: prefix + 'd ' })
+  }
+  if (!remove && !canExecute(index))
+    return { ...selected, queueChoices, text: id + ' is already executing Q1.' }
+  const text = id + ' · ' + (remove ? 'Delete ' : 'Execute ') + label + ' · ' + describe(order)
+  return {
+    ...selected,
+    text,
+    recognized: text,
+    queueChoices,
+    commit: () => {
+      if (entries()[index] !== order || (!index && u.interrupt))
+        return id + ' · Our queue has changed. Please check our status.'
+      if (!index && !remove) {
+        u.held = false
+        run.schedule()
+        return id + ' · We will resume Q1.'
+      }
+      if (index) {
+        const pending = u.interrupt?.length ?? 0
+        if (index <= pending) u.interrupt!.splice(index - 1, 1)
+        else u.queue.splice(index - pending, 1)
+      }
+      if (remove) {
+        if (!index) run.issue(u, [], 'replace', !!u.held)
+        return id + ' · We have deleted ' + label + ' (“' + describe(order) + '”).'
+      }
+      // Preserve other pending orders when replacing the committed step again.
+      return run.issue(u, [order, ...(u.interrupt ?? [])], 'replace')
+    },
+  }
+}

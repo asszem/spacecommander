@@ -383,7 +383,7 @@ test('status reports live positions and pending instructions without advancing o
   send(r, 'S1 W')
   r.advance(5000)
   const snapshot = JSON.stringify([r.now, r.ships[0].queue, r.ships[0].e])
-  assert.match(send(r, 's1status'), /H89.*399 energy.*A1.*queued.*west/)
+  assert.match(send(r, 's1status'), /H89.*399 energy.*A1.*queued.*west/s)
   assert.equal(send(r, 'status xo'), send(r, 'XO status'))
   assert.equal(JSON.stringify([r.now, r.ships[0].queue, r.ships[0].e]), snapshot)
   for (const invalid of ['FO', 'FO status', 'fo help', 'foh', 'status fo', 'S5 status', 'S1 status E', 'status', 'S1 status status'])
@@ -548,4 +548,46 @@ test('every displayed alert reply accepts all prefixes without Tab in its own co
       }
     }
   }
+})
+
+test('numbered queue operations preserve other orders and renumber status', () => {
+  const run = new Run(fresh())
+  const ship = run.ships[0]
+  send(run, 's1e2,s1w3,s1ne4,s1nw5')
+  const lengths = () => ship.queue.map((order) => order.left)
+  assert.match(send(run, 's1s'), /Q1.*\nQ2 .*\nQ3 .*\nQ4 /s)
+  for (const invalid of ['s1q0d', 's1q5e', 's1q1e']) assert.equal(parse(run, invalid).commit, undefined)
+  send(run, 's1q3e')
+  assert.deepEqual(lengths(), [4, 3, 5])
+  send(run, 's1q3d')
+  assert.deepEqual(lengths(), [4, 3])
+  send(run, 's1qn')
+  assert.deepEqual(lengths(), [3])
+  assert.equal(parse(run, 's1qn').commit, undefined)
+  send(run, 'S1 queue 1 delete')
+  assert.deepEqual(lengths(), [])
+})
+
+test('queue edits during a committed move keep pending orders in display order', () => {
+  const run = new Run(fresh())
+  const ship = run.ships[0]
+  send(run, 's1e2,s1w3,s1ne4,s1nw5')
+  run.advance(300)
+  send(run, 's1q3e')
+  assert.equal(ship.interrupt?.[0].left, 4)
+  assert.equal(parse(run, 's1q1d').commit, undefined)
+  send(run, 's1q3d')
+  send(run, 's1qn')
+  assert.deepEqual(ship.interrupt?.map((order) => order.left), [4])
+  assert.equal(ship.queue[1].left, 5)
+})
+
+test('a bare queue number executes the same order as the explicit suffix', () => {
+  const run = new Run(fresh())
+  assert.equal(parse(run, 's1q').commit, undefined)
+  send(run, 's1e2,s1w3,s1ne4')
+  assert.equal(parse(run, 's1q3').text, parse(run, 's1q3e').text)
+  assert.equal(parse(run, 's1q1').commit, undefined)
+  send(run, 's1q3')
+  assert.deepEqual(run.ships[0].queue.map((order) => order.left), [4, 3])
 })

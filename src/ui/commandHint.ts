@@ -87,13 +87,15 @@ export function showHint(
     }
   }
   const waitHint = 'Optional report interval (e.g. 5s or 2m)'
-  const next = cycle.length ? { accepted: '', options: cycle } : choices(run, input, preview)
+  // Keep Tab cycling through IDs while showing actions for the highlighted order.
+  const selectingOrder = cycle.length && preview.queueIndex !== undefined && /^s\d+q\d+$/i.test(cycle[index].label)
+  const next = cycle.length && !selectingOrder ? { accepted: '', options: cycle } : choices(run, input, preview)
   if (next.options.length) {
     part('recognized', next.accepted ? recognizedLabel(next.accepted) : '')
     const start =
       cycle.length && next.options.length > 16 ? Math.max(0, Math.min(index - 3, next.options.length - 8)) : 0
     next.options.slice(start, start + (next.options.length > 16 ? 8 : 16)).forEach(({ label }, i) => {
-      if (cycle.length && i + start === index) {
+      if (cycle.length && !selectingOrder && i + start === index) {
         const direction = short.indexOf(label.toLowerCase())
         const groupChoice = /^G\d+ '/.test(label)
         const display = groupChoice ? label.replace(/^G/, 'Group') : /^G\d+$/.test(label)
