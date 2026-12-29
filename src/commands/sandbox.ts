@@ -1,6 +1,7 @@
+import { groupAddress } from './groupAddress'
 import { groupAdd, groupCommand } from './groups'
 import { inquiry } from './status'
-import { expandCommand, separateTokens, shipSelection, shortcuts } from './spacing'
+import { expandCommand, namedAddition, separateTokens, shipSelection, shortcuts } from './spacing'
 import { location, projected } from './location'
 import {
   persistent,
@@ -17,9 +18,13 @@ export const short = ['e', 'ne', 'nw', 'w', 'sw', 'se', 'n', 's']
 const aliases = new Map([...short, ...headings.slice(0, 8)].map((s, i) => [s, i % 8]))
 aliases.set('right', 0).set('left', 3).set('up', 6).set('down', 7)
 export type Preview = {
+  resolvedCommand?: string
+  groupChoices?: { label: string; value: string }[]
   helpTopic?: string
+  statusIds?: string[]
   sender?: string
   groupMembers?: string[]
+  destinationOrder?: Order
   batch?: Preview[]
   approach?: number
   overlay?: boolean
@@ -42,18 +47,35 @@ export type Preview = {
   execute?: boolean
 }
 export function parse(run: Run, input: string): Preview {
-  const commands = splitOrders(input)
+  const commands = splitOrders(input, run.groups)
   // Stage membership edits so later commands see them without mutating a draft.
   const groups = new Map(run.groups)
   const group = (value: string) => groupCommand(run, groups, value, (order) => single(run, order))
   const batch = commands.map((command): Preview => {
-    const spaced = separateTokens(command).trim()
-    if (/^g/i.test(spaced)) return group(spaced)
+    const address = groupAddress(command, groups)
+    if (address.matches) return { text: 'Choose a group with Tab.', groupChoices: address.matches }
+    const spaced = separateTokens(address.command).trim()
+    if (/^g/i.test(spaced)) {
+      const result = group(spaced)
+      if (address.command !== command) result.resolvedCommand = address.command
+      return result
+    }
     const selection = shipSelection(spaced)
     if (!selection) return single(run, command)
     const { ids, multiple, urgent, body } = selection
-    const add = !urgent && /^(g\d+)\s+(a|add)$/i.exec(body)
-    if (add) return { ...group(add[1] + ' add ' + ids.join(' ')), groupMembers: ids }
+    if (!urgent && /^g/i.test(body)) {
+      const target = groupAddress(body, groups)
+      const prefix = ids.join(' ') + ' '
+      if (target.matches) return {
+        text: 'Choose a group with Tab.',
+        groupChoices: target.matches.map(({ label, value }) => ({ label, value: prefix + value })),
+        groupMembers: ids,
+      }
+      const add = /^(g\d+)\s+(a|add)$/i.exec(target.command)
+      if (add) return { ...group(add[1] + ' add ' + ids.join(' ')), groupMembers: ids }
+      if (/^g\d+\s*$/i.test(target.command) && target.command !== body)
+        return { text: 'Add selected ships', resolvedCommand: prefix + target.command, groupMembers: ids }
+    }
     if (!multiple) return single(run, command)
 
     const unavailable = ids.find((id) => !run.ships.some((ship) => ship.id === id))
@@ -64,6 +86,7 @@ export function parse(run: Run, input: string): Preview {
     const result = invalid < 0 ? first : orders[invalid]
     return {
       ...result,
+      statusIds: result.statusIds && ids,
       groupMembers: ids,
       batch: orders,
       recognized: result.recognized?.replace(/^S\d+\b/, ids.join(' ')),
@@ -106,16 +129,18 @@ export function parse(run: Run, input: string): Preview {
   }
 }
 
-export function splitOrders(input: string) {
+export function splitOrders(input: string, groups?: Run['groups']) {
   const commands: string[] = []
   for (const part of input.split(',')) {
     const leg = /^\s*([a-z]+)\s+(\d+)\s*!?\s*$/i.exec(separateTokens(part))
-    const prior = separateTokens(commands.at(-1) ?? '')
+    const previousInput = commands.at(-1) ?? ''
+    const prior = separateTokens(groups ? groupAddress(previousInput, groups).command : previousInput)
     const previous = shipSelection(prior)
     const recipient = previous?.body === '' && /^\s*s(?:hip)?\d/i.test(part)
     const member =
-      groupAdd.test(prior) &&
-      /^\s*S\d+(?:\s+S\d+)*\s*$/i.test(separateTokens(part))
+      groupAdd.test(prior) && !namedAddition(prior) &&
+      (/^\s*S(?:hip)?\d+(?:\s+S(?:hip)?\d+)*\s*$/i.test(separateTokens(part)) ||
+        !!namedAddition(prior + ',' + part))
     if (recipient || member || (commands.length && leg && aliases.has(leg[1].toLowerCase())))
       commands[commands.length - 1] += ',' + part
     else commands.push(part)
@@ -144,7 +169,7 @@ function interpret(run: Run, input: string): Preview {
       execute: true,
     }
   if (raw.indexOf('!') !== raw.lastIndexOf('!')) return { text: 'Use a single ! before or after the order.' }
-  const response = /^(n\d+|s\d+)(?:\s+(s\d+))?\s+(follow|move)$/.exec(raw)
+  const response = /^(a\d+|s\d+)(?:\s+(s\d+))?\s+(follow|move)$/.exec(raw)
   if (response) {
     const [, id, attached, verb] = response
     const report = run.reports.find((r) => [r.ref, r.ship.id].includes(id.toUpperCase()))
@@ -209,10 +234,10 @@ function interpret(run: Run, input: string): Preview {
               .map((v) => v.id)
               .join(' '),
         )
-    } else if (/^n\d+$/.test(token)) {
-      if (ref) return error('Use one report.')
+    } else if (/^a\d+$/.test(token)) {
+      if (ref) return error('Use one alert.')
       ref = run.reports.find((v) => v.ref === token.toUpperCase() && !v.answered)
-      if (!ref) return error('No active report with that number.')
+      if (!ref) return error('No active alert with that number.')
     } else if (aliases.has(token)) {
       if (d !== undefined) return error('Choose one direction.')
       d = aliases.get(token)
@@ -249,7 +274,7 @@ function interpret(run: Run, input: string): Preview {
   }
   if (extra.length && (!u || d === undefined || !n))
     return error('Start with a ship, direction and distance.')
-  if (ref && u && ref.ship !== u) return error('Report belongs to ' + ref.ship.id)
+  if (ref && u && ref.ship !== u) return error('Alert belongs to ' + ref.ship.id)
   u ??= ref?.ship
   const ship = u
   const action =
@@ -257,7 +282,7 @@ function interpret(run: Run, input: string): Preview {
       ? 'Move' + (n ? ' ' + n : '') + ' · Choose direction · E NE NW W SW SE N S'
       : 'Move ' + describe({ d, left: n ?? 1 })
   if ((ref || reply()) && (d !== undefined || n || urgent || verb === 'move' || verb === 'm'))
-    return error('Use a reply alone with the ship or report ID.')
+    return error('Use a reply alone with the ship or alert ID.')
   const expanded =
     last === 'm'
       ? 'move'
@@ -321,7 +346,7 @@ function interpret(run: Run, input: string): Preview {
         recognized: recognized(),
         missing: r.choices.join(' · '),
         note: title,
-        completion: /^n\d+$/.test(raw) ? r.ref + ' ' + ship.id + ' ' : undefined,
+        completion: /^a\d+$/.test(raw) ? r.ref + ' ' + ship.id + ' ' : undefined,
         text: title + ' ' + r.choices.join(' · '),
       }
     if (!r.choices.some((c) => c.toLowerCase() === verb)) return error('Choose ' + r.choices.join(' / '))

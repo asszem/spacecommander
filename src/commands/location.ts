@@ -92,6 +92,7 @@ export function location(run: Run, raw: string, urgent: boolean): Preview {
     route: [...ahead, ...(copy.path ?? [])],
     approach: copy.approach ? ahead.length + copy.approach : 0,
     danger: u.e,
+    destinationOrder: order.goal && !order.entityId ? order : undefined,
     commit: () => run.issue(u, [order], urgent),
   }
 }

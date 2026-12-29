@@ -1,3 +1,5 @@
+import { drawOrderLabels, drawOrderRoutes } from './orderMap'
+import type { MappedOrder } from '../commands/orderMap'
 import { cells, random, type Cell } from '../board'
 import { base, ctx as c, dot, line, silhouettes } from './arena'
 import { trace, type Run } from '../simulation/sandbox'
@@ -5,10 +7,12 @@ import type { Preview } from '../commands/sandbox'
 import { view } from '../config'
 const hull = new Path2D(silhouettes[0]),
   cyan = view.colors[0]
-export function draw(run: Run, preview: Preview, hover?: Cell) {
+export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrder[] = []) {
   base([], [])
   if (hover) dot(hover.x, hover.y, 0.78, '#78d8ff25')
+  const inspected = new Set(mapped.map((order) => order.ship))
   for (const u of run.ships) {
+    if (inspected.has(u.id)) continue
     const order = preview.groupMembers?.includes(u.id) ? preview.batch?.findLast((item) => item.u === u) : undefined
     const draft = order?.route ?? (preview.u === u && preview.route)
     const { route, edge } = draft ? { route: draft, edge: false } : trace(u, u.queue.slice(0, 1))
@@ -39,6 +43,7 @@ export function draw(run: Run, preview: Preview, hover?: Cell) {
     if (edge) dot(last.x, last.y, 0.79, '#ff836740')
     c.globalAlpha = 1
   }
+  drawOrderRoutes(mapped)
   if (preview.overlay) {
     // Use whole font sizes so small labels survive browser font rounding.
     c.save()
@@ -110,7 +115,7 @@ export function draw(run: Run, preview: Preview, hover?: Cell) {
       c.translate(0, 0.27)
       c.scale(0.66, 0.66)
     }
-    const member = preview.groupMembers?.includes(u.id)
+    const member = inspected.has(u.id) || preview.groupMembers?.includes(u.id)
     if (member) {
       dot(0, 0, 0.95, '#ffe09b36')
       c.strokeStyle = '#ffe09b'
@@ -139,6 +144,7 @@ export function draw(run: Run, preview: Preview, hover?: Cell) {
     c.restore()
   }
 
+  drawOrderLabels(mapped)
   for (const point of preview.waypoints ?? []) {
     dot(point.x, point.y, 0.39, '#ffe09b33')
     c.strokeStyle = '#ffe09b'

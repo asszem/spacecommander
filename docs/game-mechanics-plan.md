@@ -66,7 +66,7 @@ Interpret each token by its role. Order is flexible and capitalization is unimpo
 | Direction | NW, NE, SE, SW, E, W, N, S and aliases below |
 | Distance | One positive whole number. Default 1. |
 | Priority | Optional ! |
-| Report | N1, N2, N3, … in the current planning window |
+| Alert | A1, A2, A3, … in the current planning window |
 
 | Input | Interpretation |
 | --- | --- |
@@ -78,7 +78,7 @@ Interpret each token by its role. Order is flexible and capitalization is unimpo
 | `S1 E` | Ship S1 · Move 1 hex east |
 | `E` | Execute all committed orders for one tick |
 
-Reserve the standalone token E for Execute, even when a ship is selected. Within a movement instruction E means east. An S followed by digits identifies a ship, while S alone in a movement order means south. A bare integer is always distance. A notification ID supplies the subject only after resolving it to a valid report. Show a short acknowledgement after submission and leave the input ready for the next order.
+Reserve the standalone token E for Execute, even when a ship is selected. Within a movement instruction E means east. An S followed by digits identifies a ship, while S alone in a movement order means south. A bare integer is always distance. An alert ID supplies the subject only after resolving it to a valid report. Show a short acknowledgement after submission and leave the input ready for the next order.
 
 **Trial.** Display the proposed route and destination while typing. Mark the first known obstruction. Keep the route as a plan rather than a guarantee of future occupancy. Direct movement can be blocked even if the obstacle was visible at submission.
 
@@ -114,16 +114,16 @@ The right side is a compact conversation with ship captains. A useful report nam
 
 S1 was ordered east four hexes. After two successful steps an asteroid blocks the third. The ship stops, with two steps left and no energy spent on the failed attempt. At the next Command Phase the captain sees:
 
-> **N3 · S1 · Helm**  
+> **A3 · S1 · Helm**<br>
 > Stopped short of an asteroid. Two hexes east remain. Awaiting orders.  
 > **Wait** · **Stop** · **Navigate**
 
-1. Type `N3`. The report appears above the input so the player can check its meaning.
-2. Press Tab. Insert a compact reference to N3 and S1 in the input, with the caret immediately after it. Keep the report readable in the conversation.
+1. Type `A3`. The report appears above the input so the player can check its meaning.
+2. Press Tab. Insert a compact reference to A3 and S1 in the input, with the caret immediately after it. Keep the report readable in the conversation.
 3. Type `wait` and press Enter. The bridge acknowledges “S1 will wait one tick, then retry.” The referenced report shows that it has been answered.
 4. Type `E` and press Enter to execute when ready. Other ships can receive orders before this step.
 
-Accept `N3 wait` directly as well. Clicking a suggested response uses the same interpretation and acknowledgement. Support the equivalent `S1 wait`, `S1 stop` and `S1 navigate` when S1 has a suspended order.
+Accept `A3 wait` directly as well. Clicking a suggested response uses the same interpretation and acknowledgement. Support the equivalent `S1 wait`, `S1 stop` and `S1 navigate` when S1 has a suspended order.
 
 ### Trial meanings of the three replies
 
@@ -135,12 +135,12 @@ Accept `N3 wait` directly as well. Clicking a suggested response uses the same i
 
 If no reply arrives, keep the blocked order suspended. **Trial.** Grant no recharge while awaiting instructions, avoid repeating identical requests each tick and let unrelated ships continue. If a route is impossible, explain why and keep the ship stopped. Do not silently substitute another destination. A moving ship that later blocks a detour can trigger a fresh report.
 
-### Keeping short notification IDs safe
+### Keeping short alert IDs safe
 
-- Start numbering at N1 for each Command Phase. Keep assigned IDs stable throughout that phase. Reports generated during execution become actionable in the next planning window.
+- Start numbering at A1 for each Command Phase. Keep assigned IDs stable throughout that phase. Reports generated during execution become actionable in the next planning window.
 - Attach each response to the actual report, ship and suspended order. Keep answered or expired messages readable but visibly inactive. Reissue unresolved issues as current references without duplicating chat history.
-- If a timer expires while an N3 reply is being typed, preserve the draft and flag it for review. Never redirect it to a different ship just because N3 has been reused. Restarting clears all old references.
-- Use report IDs for actionable items. Keep simple acknowledgements short and unnumbered. A report should reduce the number of commands and facts the player must remember.
+- If a timer expires while an A3 reply is being typed, preserve the draft and flag it for review. Never redirect it to a different ship just because A3 has been reused. Restarting clears all old references.
+- Use alert IDs for actionable items. Keep simple acknowledgements short and unnumbered. A report should reduce the number of commands and facts the player must remember.
 
 ## 7. Preserved rules for later stages
 
@@ -178,4 +178,4 @@ For each trial, record the plan version, setup, exact orders, expected outcome, 
 
 ## Change history
 
-**0.1.0** · Established the navigation sandbox, short ship and notification IDs, conversational orders and the distinction between current trials and deferred game rules. No manual validation recorded yet.
+**0.1.0** · Established the navigation sandbox, short ship and alert IDs, conversational orders and the distinction between current trials and deferred game rules. No manual validation recorded yet.

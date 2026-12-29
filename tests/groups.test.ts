@@ -116,14 +116,80 @@ test('temporary orders validate all recipients and preserve explicit targets', (
 
 test('XO lists named and overlapping groups as of the list command', () => {
   const run = fleet()
-  assert.equal(parse(run, 'g list').commit!(), 'No groups.')
+  assert.equal(parse(run, 'g list').commit!(), 'We have no groups, Captain.')
   parse(run, 'g1as1s2, g1n Blue Team, g2as2s3').commit!()
   for (const command of ['g list', 'gl', 'g-list', 'Group list']) {
     const list = parse(run, command)
     assert.equal(list.sender, 'First Officer (XO)')
-    assert.equal(list.commit!(), "G1 'Blue Team' · S1, S2\nG2 · S2, S3")
+    assert.equal(list.commit!(), "G1 'Blue Team' includes S1 and S2.\nG2 includes S2 and S3.")
   }
   const batch = parse(run, 'g1d, g list, g2d')
-  assert.equal(batch.commit!().split('\n')[1], 'G2 · S2, S3')
-  assert.equal(parse(run, 'gl').commit!(), 'No groups.')
+  assert.equal(batch.commit!().split('\n')[1], 'G2 includes S2 and S3.')
+  assert.equal(parse(run, 'gl').commit!(), 'We have no groups, Captain.')
+})
+
+test('commanders explain group changes and acknowledge shared orders once', () => {
+  const run = fleet()
+  const send = (input: string) => parse(run, input).commit!()
+  assert.match(send('s1s2g2a'), /formed G2 with S1 and S2/)
+  assert.match(send('g2as3'), /added S3 to G2/)
+  assert.match(send('g2as3'), /S3 already belongs to G2/)
+  assert.match(send('g2n Wing'), /G2 is now called 'Wing'/)
+  assert.match(send('g2'), /I have S1, S2 and S3 under my command/)
+  assert.equal(send('g2e').match(/move 1 hex east/g)?.length, 1)
+  assert.match(send('g2d'), /disbanded G2.*keep their existing orders/)
+  assert.ok(run.ships.every((u) => u.queue.length === 1))
+})
+
+test('group creation accepts an optional name after the last ship', () => {
+  const run = fleet()
+  run.layout.ships.push({id: 'S4', i: 55, e: 25})
+  const game = new Run(run.layout)
+  const draft = parse(game, 'g1as2s3s4nGroupName')
+  assert.equal(draft.sender, "G1 'GroupName' commander")
+  assert.equal(game.groups.size, 0)
+  draft.commit!()
+  assert.deepEqual(game.groups.get('G1'), { name: 'GroupName', members: ['S2', 'S3', 'S4'] })
+  parse(game, 'G2 add S1,S3 name Blue-2 Wing').commit!()
+  assert.deepEqual(game.groups.get('G2'), { name: 'Blue-2 Wing', members: ['S1', 'S3'] })
+  parse(game, 'g3aallnFleet').commit!()
+  assert.equal(game.groups.get('G3')?.name, 'Fleet')
+  assert.equal(parse(game, 'g4as1n').commit, undefined)
+  assert.equal(parse(game, 'g4as1n123456789012345678901').commit, undefined)
+  assert.equal(game.groups.has('G4'), false)
+})
+
+test('group addresses match full names and fragments, including compact orders', () => {
+  const run = fleet()
+  const name = 'András Glorious Army'
+  parse(run, 'g1as1n' + name).commit!()
+  for (const fragment of ['A', 'An', 'And']) {
+    assert.equal(parse(run, 'g' + fragment).commit, undefined)
+    assert.equal(parse(run, 'g' + fragment + ' d').commit, undefined)
+  }
+  assert.equal(parse(run, 'gand').groupChoices?.[0].value, 'G1 ')
+  for (const fragment of ['Andr', 'ANDRÁS', 'rás Glo', 'orious', 'Army', name]) {
+    const draft = parse(run, 'g' + fragment)
+    assert.equal(draft.sender, "G1 'András Glorious Army' commander", fragment)
+    assert.deepEqual(draft.groupMembers, ['S1'])
+    assert.equal(parse(run, 'g' + fragment + ' status').commit!(), parse(run, 'g1s').commit!())
+  }
+  parse(run, 'gArmy add s2,s3').commit!()
+  parse(run, 'goriousmne2').commit!()
+  assert.ok(run.ships.every((ship) => ship.queue.length === 1))
+  parse(run, 'gArmy n Blue Wing, gBlue d').commit!()
+  assert.equal(run.groups.size, 0)
+})
+
+test('group commands take priority and ambiguous fragments require a choice', () => {
+  const run = fleet()
+  parse(run, 'g1as1nListOne, g2as2nListener').commit!()
+  for (const input of ['gl', 'g list', 'Group list'])
+    assert.equal(parse(run, input).sender, 'First Officer (XO)')
+  const ambiguous = parse(run, 'gList d')
+  assert.equal(ambiguous.commit, undefined)
+  assert.deepEqual(ambiguous.groupChoices?.map((choice) => choice.value), ['G1 d', 'G2 d'])
+  assert.equal(run.groups.size, 2)
+  parse(run, 's3gListener add').commit!()
+  assert.deepEqual(run.groups.get('G2')?.members, ['S2', 'S3'])
 })

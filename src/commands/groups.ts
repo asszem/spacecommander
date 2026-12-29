@@ -1,12 +1,16 @@
 import { firstOfficer } from './status'
-import { namePrefix } from './spacing'
-import type { Run } from '../simulation/sandbox'
+import { namedAddition, namePrefix } from './spacing'
+import { hex, type Run } from '../simulation/sandbox'
 import type { Preview } from './sandbox'
 
 export const groupAdd = /^\s*g\d+\s*(?:add|a)(?=\s|s\d|$)/i
 
 function liveMembers(run: Run, members: string[]) {
   return members.filter((id) => run.ships.some((ship) => ship.id === id))
+}
+
+function shipList(ids: string[]) {
+  return ids.length < 2 ? ids.join('') : ids.slice(0, -1).join(', ') + ' and ' + ids.at(-1)
 }
 
 function commander(id: string, name?: string) {
@@ -22,13 +26,14 @@ export function groupCommand(
   if (/^g (l|list)$/i.test(input)) {
     const lines = Array.from(groups, ([id, { name, members }]) => {
       const label = name ? `${id} '${name}'` : id
-      return label + ' · ' + (liveMembers(run, members).join(', ') || 'No live ships.')
+      const ships = liveMembers(run, members)
+      return label + (ships.length ? ' includes ' + shipList(ships) + '.' : ' has no ships left.')
     })
     return {
       sender: firstOfficer,
       recognized: 'Group list',
       text: firstOfficer + ' · All groups',
-      commit: () => lines.join('\n') || 'No groups.',
+      commit: () => lines.join('\n') || 'We have no groups, Captain.',
     }
   }
   const address = /^(g\d+)\s*(.*)$/i.exec(input)
@@ -37,7 +42,7 @@ export function groupCommand(
   const group = groups.get(id)
   const sender = commander(id, group?.name)
   const body = address[2]
-  const update = (members: string[], name: string): Preview => {
+  const update = (members: string[], name: string, reply: string): Preview => {
     const next = { members, name }
     groups.set(id, next)
     const label = commander(id, name)
@@ -46,7 +51,7 @@ export function groupCommand(
       text: label + ' · ' + members.join(', '),
       commit: () => {
         run.groups.set(id, next)
-        return 'Members · ' + members.join(', ')
+        return reply
       },
     }
   }
@@ -56,7 +61,10 @@ export function groupCommand(
 
   function interpret(): Preview {
     if (groupAdd.test(input)) {
-      const list = input
+      const named = namedAddition(input)
+      if (named && (!named.name || [...named.name].length > 20))
+        return { text: 'Enter a group name of 1–20 characters.' }
+      const list = (named?.addition ?? input)
         .replace(groupAdd, '')
         .trim()
         .toUpperCase()
@@ -66,7 +74,15 @@ export function groupCommand(
       if (!ids.length || ids.some((s) => !/^S\d+$/.test(s))) return { text: id + ' add S1 S2 or all' }
       const missing = ids.find((s) => !live.includes(s))
       if (missing) return { text: missing + ' is unavailable.' }
-      return update([...new Set([...(group?.members ?? []), ...ids])], group?.name ?? '')
+      const requested = [...new Set(ids)]
+      const members = [...new Set([...(group?.members ?? []), ...requested])]
+      const added = members.slice(group?.members.length ?? 0)
+      const reply = !group
+        ? `Captain, I've formed ${id} with ${shipList(members)}.`
+        : added.length
+          ? `I've added ${shipList(added)} to ${id}, Captain. We now have ${shipList(liveMembers(run, members))}.`
+          : `${shipList(requested)} already ${requested.length === 1 ? 'belongs' : 'belong'} to ${id}, Captain.`
+      return update(members, named?.name ?? group?.name ?? '', named ? reply + ` We'll go by '${named.name}'.` : reply)
     }
     if (!group) return { text: 'Create ' + id + ' with ' + id + ' add S1 or ' + id + ' add all.' }
     if (/^(d|disband|delete)$/i.test(body)) {
@@ -76,32 +92,50 @@ export function groupCommand(
         text: 'Disband ' + sender,
         commit: () => {
           run.groups.delete(id)
-          return 'Group disbanded.'
+          return `I've disbanded ${id}, Captain. The ships will keep their existing orders.`
         },
       }
     }
     if (namePrefix.test(input)) {
       const name = input.replace(namePrefix, '').trim()
       if (!name || [...name].length > 20) return { text: 'Enter a group name of 1–20 characters.' }
-      return update(group.members, name)
+      return update(group.members, name, `Captain, ${id} is now called '${name}'.`)
     }
     const members = liveMembers(run, group.members)
     if (!body) {
-      const text = members.join(', ') || 'No live ships.'
+      const text = members.length
+        ? `Captain, I have ${shipList(members)} under my command.`
+        : `Captain, I have no ships left in ${id}.`
       return { sender, text: sender + ' · ' + text, commit: () => text }
     }
     if (!members.length) return { text: sender + ' has no live ships.' }
     const orders = members.map((ship) => shipCommand(ship + ' ' + body))
+    const { overlay, match, follow } = orders[0]
+    const map = { overlay, match, follow }
     for (const [i, order] of orders.entries()) {
-      if (!order.commit || order.u?.id !== members[i]) return { text: members[i] + ' · ' + order.text }
+      if (!order.commit || order.u?.id !== members[i]) return { ...map, text: members[i] + ' · ' + order.text }
+    }
+    const goal = orders[0].destinationOrder?.goal
+    const shared = goal && orders.length > 1
+    if (shared) {
+      const formation = { claimed: false }
+      for (const order of orders) order.destinationOrder!.formation = formation
     }
     return {
       sender,
+      ...map,
+      statusIds: orders[0].statusIds && members,
       text: sender + ' · ' + body + ' · ' + members.join(', '),
-      commit: () =>
-        orders
-          .map((order, i) => members[i] + ' · ' + order.commit!().replace(/^S\d+ (?:· )?/, ''))
-          .join('\n'),
+      commit: () => {
+        const replies = orders.map((order) => order.commit!().replace(/^S\d+ · /, ''))
+        if (shared)
+          return `Captain, the first ship to reach ${hex(goal)} will take that hex. The others will take free neighboring hexes.`
+        if (!orders[0].sender && replies.every((reply) => reply === replies[0]))
+          return (
+            `I've passed your order to ${shipList(members)}. ` + replies[0].replace(/^Yes, Captain\. /, '')
+          )
+        return replies.map((reply, i) => members[i] + ' Bridge\n' + reply).join('\n')
+      },
     }
   }
 }

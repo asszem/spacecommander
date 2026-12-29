@@ -40,3 +40,11 @@ M1 · 006 Phase A
 - Added one-command ship selections, per-ship route previews and selection-first group additions. Verified build, lint, 57 tests and Chromium checks.
 - Added XO help topics with filtered guide sections, command examples and Tab suggestions. Verified build, lint, 58 tests and Chromium checks.
 - Added G list and GL with XO attribution, group help and Tab completion. Verified build, lint, 59 tests and Chromium checks.
+- Added event-driven navigation saves and automatic reload, including active orders and pending reports. Verified build, lint, 62 tests and Chromium reload and save timing checks.
+- Added the plain-English chat rule and updated group acknowledgements, ship reports and status replies. Verified build, lint, 63 tests and Chromium checks.
+- Switched notifications to yellow A-numbered alerts, including saved alert migration. Verified build, lint, 64 tests and Chromium checks.
+- Added shared group hex destinations, earliest-arrival approach reservation, adjacent landing and reload coverage. Verified build, lint, 68 tests and Chromium checks.
+- Added group hex overlays and numbered status routes for active and queued orders. Verified 70 tests, build, lint, browser checks and the status map screenshot.
+- Added inline group names and a persistent Alt+H hex number toggle. Verified 71 tests, build, lint and Chromium checks.
+- Added case-insensitive group name fragments, command precedence and Tab selection for ambiguous names. Verified build, lint, 73 tests and Chromium checks.
+- Green hints include group names. Three letters suggest IDs for Tab, four enable automatic matching. Verified 73 tests, build, lint and browser checks.

@@ -152,9 +152,15 @@ article button {
   margin: 9px 5px 0 0;
   color: var(--cyan);
 }
-article.done {
-  color: var(--dim);
-  background: #112034;
+article.alert {
+  background: #ffe378;
+  color: #302509;
+}
+article.alert b {
+  color: inherit;
+}
+article.alert.done {
+  background: #f3e5a9;
 }
 section {
   padding: 16px;

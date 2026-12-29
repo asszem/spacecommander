@@ -1,25 +1,29 @@
 import { commandGuide, guideText, help, helpTopics } from './help'
 import { match } from '../config'
 import { describe, hex, type Pilot, type Run } from '../simulation/sandbox'
+import { orderMap } from './orderMap'
 import type { Preview } from './sandbox'
 
 export function shipDetails(u: Pilot, paused: boolean) {
   const [active, ...queue] = u.queue
-  const state = u.report
-    ? 'Awaiting reply · ' + u.report.ref
-    : u.action?.kind === 'brake'
-      ? 'Braking'
-      : u.held
-        ? 'On hold'
-        : u.recover
-          ? 'Recharging to ' + match.recoveryReserve
-          : u.rest
-            ? 'Waiting'
-            : u.action?.kind === 'rest'
-              ? active?.follow
-                ? 'Adjacent · Recharging'
-                : 'Idle · Recharging'
-              : 'In progress'
+  const state =
+    u.action?.kind === 'yield'
+      ? 'Holding formation'
+      : u.report
+        ? 'Awaiting reply · ' + u.report.ref
+        : u.action?.kind === 'brake'
+          ? 'Braking'
+          : u.held
+            ? 'On hold'
+            : u.recover
+              ? 'Recharging to ' + match.recoveryReserve
+              : u.rest
+                ? 'Waiting'
+                : u.action?.kind === 'rest'
+                  ? active?.follow
+                    ? 'Adjacent · Recharging'
+                    : 'Idle · Recharging'
+                  : 'In progress'
   const items = [
     u.e + ' energy',
     active ? 'Order · ' + describe(active) : '',
@@ -30,10 +34,31 @@ export function shipDetails(u: Pilot, paused: boolean) {
   return items.filter(Boolean)
 }
 
-function summary(u: Pilot, paused: boolean) {
-  return [hex(u.p), ...shipDetails(u, paused), u.queue.length <= 1 ? 'Queue empty' : '']
-    .filter(Boolean)
-    .join(' · ')
+function summary(u: Pilot, run: Run) {
+  const [active, ...remaining] = orderMap(run, u)
+  const interrupt = remaining.splice(0, u.interrupt?.length ?? 0)
+  const lines = [`We are at ${hex(u.p)} with ${u.e} energy remaining.`]
+  if (run.paused) lines.push('The simulation is paused.')
+  if (active) lines.push(`The current order is “${active.description}”.`)
+  if (u.report) lines.push(`We need your reply to ${u.report.ref}.`)
+  else if (u.action?.kind === 'yield') lines.push('We are waiting for another ship to take position.')
+  else if (u.action?.kind === 'brake') lines.push('We are braking.')
+  else if (u.held) lines.push('We are holding position until you tell us to resume.')
+  else if (u.recover) lines.push(`We are recharging to ${match.recoveryReserve} energy.`)
+  else if (u.rest) lines.push('We are waiting before trying again.')
+  else if (u.action?.kind === 'rest')
+    lines.push(
+      u.queue[0]?.follow ? `We are recharging alongside ${u.queue[0].follow}.` : 'We are idle and recharging.',
+    )
+  else lines.push('We are underway.')
+  if (u.interrupt)
+    lines.push(
+      `After this step, we will ${u.interrupt.length ? 'switch to “' + interrupt.map((o) => o.description).join(' → ') + '”' : 'stop'}.`,
+    )
+  if (remaining.length)
+    lines.push('We have queued ' + remaining.map((o) => '“' + o.description + '”').join(', then ') + '.')
+  else lines.push('No further orders are queued.')
+  return lines.join(' ')
 }
 
 export const firstOfficer = 'First Officer (XO)'
@@ -65,15 +90,17 @@ export function inquiry(run: Run, input: string): Preview {
       text: firstOfficer + ' · Fleet status',
       sender: firstOfficer,
       commit: () =>
-        run.ships.map((u) => u.id + ' · ' + summary(u, run.paused)).join('\n\n') || 'No ships remaining.',
+        run.ships.map((u) => u.id + ' Bridge\n' + summary(u, run)).join('\n\n') ||
+        'We have no ships left, Captain.',
     }
   }
   const u = run.ships.find((ship) => ship.id === target)
   if (!u) return { text: 'Request ' + (guide ? 'help' : 'status') + ' from a live ship or XO.' }
   return {
     u,
+    statusIds: guide ? undefined : [u.id],
     text: u.id + (guide ? ' · Ship commands' : ' · Ship status'),
     sender: u.id + ' Bridge',
-    commit: () => (guide ? help(run, u) : summary(u, run.paused)),
+    commit: () => (guide ? help(run, u) : summary(u, run)),
   }
 }

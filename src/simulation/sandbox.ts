@@ -1,6 +1,7 @@
 import { cells, width, height, step, neighbors, type Cell } from '../board'
 import { defaults, match } from '../config'
 import { arrivals, type Arrival } from '../combat/motion'
+import { reserveApproaches } from './formation'
 import type { Ship } from './state'
 
 export const headings = [
@@ -20,6 +21,7 @@ export type Order = {
   path?: Cell[]
   entityId?: string
   goal?: Cell
+  formation?: { claimed: boolean }
   follow?: string
   tracked?: Cell
   patrol?: Cell[]
@@ -33,7 +35,7 @@ export type Order = {
 export type Pilot = Ship & {
   queue: Order[]
   action?: {
-    kind: 'move' | 'brake' | 'rest'
+    kind: 'move' | 'brake' | 'rest' | 'yield'
     start: number
     at: number
     move?: Arrival
@@ -128,12 +130,12 @@ export function trace(u: Pilot, orders: Order[]) {
     }
     for (let k = 0; k < o.left; k++) {
       const p = step(c.p, direction(c, o, k))
-      if (!p) return { route, edge: true }
+      if (!p) return { route, edge: true, cursor: c }
       route.push(p)
       advance(c, p, o.d)
     }
   }
-  return { route, edge: false }
+  return { route, edge: false, cursor: c }
 }
 export const hex = (p: Cell) => 'H' + (p.i + 1)
 export const persistent = (o: Order) => !!(o.follow || o.patrol)
@@ -144,7 +146,8 @@ export class Run {
   now = 0
   paused = false
   events: (Report | string)[] = []
-  private released = new Map<string, number>()
+  completedOrders = 0
+  readonly released = new Map<string, number>()
   constructor(public layout: Layout) {
     layout.objectIds = layout.rocks.map((_, i) => layout.objectIds?.[i] ?? 'O' + (i + 1))
     this.ships = layout.ships.map(pilot)
@@ -192,9 +195,12 @@ export class Run {
       o.origin = start
     } else {
       const end = o.follow ? this.entity(o.follow) : o.goal
-      if (!end) return 'Target lost.'
-      const leg = this.search(u, start, end, !!o.follow || (!!o.entityId && this.entity(o.entityId) === end))
-      if (!leg) return o.follow ? 'No reachable neighbor.' : this.problem(u, end)
+      if (!end) return 'We have lost contact with the target.'
+      const surround = o.formation && start !== end && (o.formation.claimed || !!this.obstacle(end, u))
+      const adjacent = surround || !!o.follow || (!!o.entityId && this.entity(o.entityId) === end)
+      const leg = this.search(u, start, end, adjacent)
+      if (!leg && o.formation) return 'We cannot reach a free hex next to ' + hex(end) + '.'
+      if (!leg) return o.follow ? 'We cannot reach a hex next to the target.' : this.problem(u, end)
       o.tracked = end
       path = leg
     }
@@ -203,7 +209,8 @@ export class Run {
   }
   problem(u: Pilot, end: Cell) {
     const block = this.obstacle(end, u)
-    return hex(end) + (block ? ' occupied by ' + block + '.' : ' unreachable.')
+    if (!block) return 'We cannot reach ' + hex(end) + '.'
+    return (block === 'Asteroid' ? 'An asteroid' : block) + ' is blocking ' + hex(end) + '.'
   }
   detour(u: Pilot) {
     const o = u.queue[0]
@@ -231,22 +238,19 @@ export class Run {
   }
   private block(u: Pilot, reason: string, low = false, choices?: string[]) {
     let i = 1
-    while (this.reports.some((r) => r.ref === 'N' + i) || (this.released.get('N' + i) ?? 0) > this.now) i++
+    while (this.reports.some((r) => r.ref === 'A' + i) || (this.released.get('A' + i) ?? 0) > this.now) i++
     const order = u.queue[0]
     u.heading = undefined
     u.action = undefined
     const text =
-      reason +
-      ' ' +
-      describe(order) +
-      ' · reserve ' +
-      u.e +
-      (low ? ' · Recharge to ' + match.recoveryReserve + ' then resume.' : '')
+      `Captain, we have stopped at ${hex(u.p)}. ${reason} We have ${u.e} energy left. ` +
+      `Our current order is “${describe(order)}”. ` +
+      (low ? `Shall we recharge to ${match.recoveryReserve} energy and resume?` : 'How should we proceed?')
     u.report = {
       ship: u,
       order,
       text,
-      ref: 'N' + i,
+      ref: 'A' + i,
       at: this.now,
       choices: choices ?? (low ? ['Recharge', 'Remain', 'Cancel'] : ['Wait', 'Stop', 'Navigate']),
     }
@@ -255,11 +259,11 @@ export class Run {
   answer(r: Report, reply: string, path?: Cell[]) {
     const u = r.ship,
       o = r.order
-    if (u.report !== r || u.queue[0] !== o) return 'Report expired.'
+    if (u.report !== r || u.queue[0] !== o) return 'That alert has expired, Captain.'
     if (o.entityId && (reply === 'move' || reply === 'follow')) {
       const id = o.entityId,
         goal = this.entity(id)
-      if (!goal) return 'Target unavailable. Choose Stop.'
+      if (!goal) return 'We cannot locate the target. Please select Stop.'
       this.resolve(u, reply)
       return this.issue(
         u,
@@ -269,7 +273,7 @@ export class Run {
     }
     if (reply === 'stop' || reply === 'cancel') return this.issue(u, [], true, reply === 'stop')
     if (reply === 'navigate') {
-      if (!path?.length) return 'No open route. Wait or stop.'
+      if (!path?.length) return 'We cannot find an open route. Should we wait or stop?'
       if (o.patrol && o.path) {
         // Keep the untouched suffix and its waypoint flags by index.
         let skip = 1
@@ -290,12 +294,12 @@ export class Run {
       u.id +
       ' · ' +
       (reply === 'remain'
-        ? 'Stopped. Use ' + u.id + ' resume or stop.'
+        ? 'We will hold position. Use ' + u.id + ' resume or stop.'
         : reply === 'recharge'
-          ? 'Recharging to ' + match.recoveryReserve
+          ? 'We will recharge to ' + match.recoveryReserve + ' energy and resume.'
           : reply === 'wait'
-            ? 'Waiting, then retrying.'
-            : 'Navigating.')
+            ? 'We will wait and try again.'
+            : 'We will take the detour.')
     )
   }
   issue(u: Pilot, orders: Order[], urgent: boolean, hold = false) {
@@ -346,16 +350,16 @@ export class Run {
             .join(', then ') +
           '.' +
           (urgent && active
-            ? ' · Immediately! Replaces ' + describe(active)
+            ? ' This replaces our previous order, “' + describe(active) + '”.'
             : behind
-              ? ' Queued behind continuous order · use ! to replace'
+              ? ' We have queued this behind a continuous order. Use ! to replace that order.'
               : u.held
-                ? ' Queued on hold.'
+                ? ' We will wait for you to resume the queue.'
                 : u.queue.includes(orders[0]) || u.report
                   ? active
-                    ? ' Queued.'
+                    ? ' We will carry this out after our earlier orders.'
                     : ''
-                  : ' Already there.'))
+                  : ' We are already there.'))
     )
   }
   private brake(): Pilot['action'] {
@@ -363,6 +367,7 @@ export class Run {
   }
   schedule(edited = false) {
     for (const u of this.ships) this.prepare(u, edited)
+    reserveApproaches(this.ships, this.now)
   }
   private prepare(u: Pilot, edited = false): void {
     if (u.report || u.action?.kind === 'brake' || u.interrupt) return
@@ -372,17 +377,25 @@ export class Run {
     }
     if (!o || u.held || u.rest || u.recover) return rest()
     const a = u.action
-    const changed = o.follow && this.entity(o.follow) !== o.tracked
+    if (a?.kind === 'yield' && !o.path && !o.formation?.claimed) return
+    // A faster member can finish while this ship is already on its final approach.
+    const claimed = o.formation?.claimed && o.path?.at(-1) === o.goal
+    const changed = claimed || (o.follow && this.entity(o.follow) !== o.tracked)
     const obstructed = (o.goal || o.patrol || o.follow) && a?.to && this.obstacle(a.to, u)
-    if (
-      a?.move &&
-      ((!changed && !obstructed) ||
-        (!edited && this.now > a.start && !this.layout.rocks.includes(a.to?.i ?? -1)))
-    )
-      return
+    if (a?.move && !(claimed && a.to === o.goal)) {
+      if (!changed && !obstructed) return
+      if (!edited && this.now > a.start && !this.layout.rocks.includes(a.to?.i ?? -1)) return
+    }
     if (o.goal || o.follow || o.patrol) {
       if (!o.path || changed || (!o.patrol && o.path[0] && this.obstacle(o.path[0], u))) {
         const error = this.plan(u, o)
+        // A full ring can open up when its first member steps into the center.
+        // Allow one movement interval for that step before raising an alert.
+        if (error && o.formation && !o.formation.claimed && !o.tracked && !this.obstacle(o.goal!, u)) {
+          o.tracked = o.goal
+          u.action = { kind: 'yield', start: this.now, at: this.now + rules.tick }
+          return
+        }
         if (error) return this.block(u, error)
       }
       if (!o.left && o.entityId && this.entity(o.entityId) !== o.goal) {
@@ -408,10 +421,16 @@ export class Run {
           u.heading = undefined
           return rest()
         }
+        if (o.formation) {
+          if (u.p === o.goal) o.formation.claimed = true
+          u.action = undefined
+          u.heading = undefined
+        }
+        this.completedOrders++
         u.queue.shift()
         return this.prepare(u)
       }
-      if (persistent(o) && u.e <= 1) return this.block(u, 'Safety stop.', true)
+      if (persistent(o) && u.e <= 1) return this.block(u, 'We need more energy to continue safely.', true)
       if (o.patrol && this.obstacle(o.path![0], u)) return this.block(u, this.problem(u, o.path![0]))
     }
     const d = direction(u, o, 0),
@@ -444,6 +463,7 @@ export class Run {
       }
       o.currentMark = mark
     }
+    if (o.formation && p === o.goal) o.formation.claimed = true
     advance(u, p, o.d)
     o.path?.shift()
     if (--o.left || o.follow || o.entityId) return
@@ -453,7 +473,10 @@ export class Run {
       o.marks = o.past!.reverse()
       o.past = []
       o.left = o.path.length
-    } else if (!u.interrupt) u.queue.shift()
+    } else if (!u.interrupt) {
+      this.completedOrders++
+      u.queue.shift()
+    }
   }
   advance(delta: number) {
     if (this.paused) return
@@ -487,7 +510,7 @@ export class Run {
         const o = u.queue[0]
         if (p) {
           if (!--u.e) {
-            this.events.push(u.id + ' lost at origin. Energy exhausted.')
+            this.events.push(u.id + ' ran out of energy and was lost at ' + hex(u.p) + '.')
             continue
           }
           this.arrived(u, p)
@@ -495,10 +518,11 @@ export class Run {
           u.heading = undefined
           if (!u.interrupt) {
             if (o.goal || o.follow) o.path = undefined
-            else this.block(u, a.to ? this.problem(u, a.to) : 'Board edge.')
+            else this.block(u, a.to ? this.problem(u, a.to) : 'We have reached the edge of the board.')
           }
         }
         if (u.interrupt) {
+          this.completedOrders++
           u.queue.splice(0, 1, ...u.interrupt)
           u.interrupt = undefined
           if (u.heading !== undefined) u.action = this.brake()

@@ -1,3 +1,5 @@
+import { decodeRun, encodeRun } from '../simulation/navigationSave'
+import type { Run } from '../simulation/sandbox'
 import { cells } from '../board'
 import { fresh, type Layout } from '../simulation/sandbox'
 const key = 'space-commander.navigation.v1'
@@ -42,4 +44,35 @@ export function save(layout: Layout | null, warn: (s: string) => void) {
   } catch {
     warn('Storage unavailable. Changes apply only to this page.')
   }
+}
+
+const progressKey = 'space-commander.run.v1'
+export function loadProgress(layout: Layout, warn: (s: string) => void) {
+  try {
+    const raw = localStorage.getItem(progressKey)
+    if (raw) return decodeRun(raw, layout)
+  } catch {
+    warn('Saved progress unavailable or incompatible. Starting from the saved layout.')
+  }
+}
+
+export function saveProgress(run: Run | null, warn: (s: string) => void) {
+  try {
+    if (run) localStorage.setItem(progressKey, encodeRun(run))
+    else localStorage.removeItem(progressKey)
+  } catch {
+    warn('Could not update saved progress. Reloading may lose changes.')
+  }
+}
+
+export function hexNumbers(warn: (s: string) => void, enabled?: boolean) {
+  const key = 'space-commander.hex-numbers.v1'
+  try {
+    if (enabled === undefined) return localStorage.getItem(key) === 'on'
+    if (enabled) localStorage.setItem(key, 'on')
+    else localStorage.removeItem(key)
+  } catch {
+    warn('Hex number preferences are only available on this page.')
+  }
+  return enabled ?? false
 }

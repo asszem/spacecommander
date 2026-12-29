@@ -1,0 +1,113 @@
+import { cells, type Cell } from '../board'
+import { match } from '../config'
+import { Run, type Layout, type Order, type Pilot } from './sandbox'
+
+// Board cells are compared by identity. Reports also point back to their
+// owning pilot and the head of its queue, so rebuild those links on load.
+export function encodeRun(run: Run) {
+  const ships = run.ships.map(({ report, ...ship }) => ({
+    ...ship,
+    report: report && { ref: report.ref, at: report.at, choices: report.choices, text: report.text },
+  }))
+  const data = {
+    rules: match.version,
+    layout: run.layout,
+    now: run.now,
+    paused: run.paused,
+    ships,
+    groups: [...run.groups],
+    released: [...run.released],
+  }
+  // Members of one order must still share a claim after reloading.
+  const formations = new Map<NonNullable<Order['formation']>, number>()
+  return JSON.stringify(data, (key, value) => {
+    if (key === 'formation' && value) {
+      if (!formations.has(value)) formations.set(value, formations.size)
+      return { id: formations.get(value), claimed: value.claimed }
+    }
+    return value && Number.isInteger(value.i) && cells[value.i] === value ? { cellIndex: value.i } : value
+  })
+}
+
+function check(valid: unknown): asserts valid {
+  if (!valid) throw Error('Invalid saved navigation state')
+}
+
+const onBoard = (p: Cell) => p && Number.isInteger(p.i) && cells[p.i] === p
+const time = (n: number) => Number.isSafeInteger(n) && n >= 0
+
+function checkOrder(order: Order) {
+  check(Number.isInteger(order.d) && order.d >= 0 && order.d <= 8 && time(order.left))
+  for (const point of [order.goal, order.tracked, order.origin]) if (point !== undefined) check(onBoard(point))
+  for (const path of [order.path, order.patrol, order.trail])
+    if (path !== undefined) check(Array.isArray(path) && path.every(onBoard))
+  if (order.path) check(order.path.length === order.left)
+  if (order.patrol && order.path) {
+    check(Array.isArray(order.marks) && order.marks.length === order.path.length)
+    check(Array.isArray(order.past) && Array.isArray(order.trail) && order.past.length === order.trail.length)
+  }
+  if (order.d === 8) check(order.path || order.follow || order.goal || order.patrol)
+}
+
+export function decodeRun(raw: string, layout: Layout) {
+  const formations = new Map<number, NonNullable<Order['formation']>>()
+  const data = JSON.parse(raw, (key, value) => {
+    if (key === 'formation') {
+      check(time(value.id) && typeof value.claimed === 'boolean')
+      if (!formations.has(value.id)) formations.set(value.id, { claimed: value.claimed })
+      return formations.get(value.id)
+    }
+    if (value && typeof value === 'object' && 'cellIndex' in value) {
+      check(Number.isInteger(value.cellIndex) && cells[value.cellIndex])
+      return cells[value.cellIndex]
+    }
+    return value
+  })
+  const run = new Run(layout)
+  check(data.rules === match.version && JSON.stringify(data.layout) === JSON.stringify(layout))
+  check(time(data.now) && typeof data.paused === 'boolean' && Array.isArray(data.ships))
+  run.now = data.now
+  run.paused = data.paused
+  const ids = new Set(layout.ships.map((ship) => ship.id))
+  const occupied = new Set(layout.rocks)
+  const refs = new Set<string>()
+  for (const ship of data.ships as Pilot[]) {
+    check(ids.delete(ship.id) && onBoard(ship.p) && !occupied.has(ship.p.i))
+    occupied.add(ship.p.i)
+    check(Number.isSafeInteger(ship.e) && ship.e > 0 && Array.isArray(ship.queue))
+    ship.queue.forEach(checkOrder)
+    if (ship.interrupt !== undefined) ship.interrupt.forEach(checkOrder)
+    const { report, action } = ship
+    if (report) {
+      // Migrate notification IDs from existing saves, including their reuse timers.
+      report.ref = report.ref.replace(/^N/, 'A')
+      check(!action && ship.queue.length && /^A\d+$/.test(report.ref) && !refs.has(report.ref))
+      check(typeof report.text === 'string' && Array.isArray(report.choices))
+      check(report.choices.every((choice) => typeof choice === 'string'))
+      refs.add(report.ref)
+      report.ship = ship
+      report.order = ship.queue[0]
+    } else {
+      check(action && time(action.at) && action.at > run.now && time(action.start))
+      check(['move', 'rest', 'brake', 'yield'].includes(action.kind))
+      if (action.kind === 'move') {
+        check(ship.queue.length && action.move && action.move.members[0] === ship.id)
+        check(Number.isInteger(action.move.d) && action.move.d >= 0 && action.move.d < 6)
+        if (action.to !== undefined) check(onBoard(action.to))
+      } else check(!action.move)
+    }
+  }
+  run.ships = data.ships
+  for (const [id, group] of data.groups) {
+    check(/^G\d+$/.test(id) && typeof group.name === 'string' && [...group.name].length <= 20)
+    check(Array.isArray(group.members) && group.members.every((member: string) =>
+      layout.ships.some((ship) => ship.id === member)))
+    run.groups.set(id, group)
+  }
+  for (const [savedRef, until] of data.released) {
+    const ref = savedRef.replace(/^N/, 'A')
+    check(/^A\d+$/.test(ref) && time(until))
+    run.released.set(ref, until)
+  }
+  return run
+}

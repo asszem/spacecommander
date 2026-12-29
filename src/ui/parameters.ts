@@ -8,7 +8,7 @@ const actions = ['move', 'patrol', 'follow', 'status', 'help']
 export const directions = short.map((d) => d.toUpperCase())
 
 export function parameters(run: Run, input: string, preview: Preview) {
-  if (/^(Command \d+ ·|Report expired)/.test(preview.text)) return
+  if (/^(Command \d+ ·|Alert expired)/.test(preview.text)) return
   const clean = input
     .replace(/^\s*!|!\s*$/g, '')
     .trim()
@@ -30,7 +30,7 @@ export function parameters(run: Run, input: string, preview: Preview) {
   if (!id) return hint('', ...root)
   if (/^(HELP|STATUS)$/.test(id) && verb === 'S') return hint(id, ...live)
   if (id === 'S' || id === 'SHIP') return hint('Ship', ...live)
-  if (id === 'N') return hint(id, ...run.reports.map((r) => r.ref))
+  if (id === 'A') return hint(id, ...run.reports.map((r) => r.ref))
   if (id === 'O') return hint(id, ...(run.layout.objectIds ?? []))
   if (id === 'H') return hint(id, ...cells.filter((p) => !run.layout.rocks.includes(p.i)).map(hex))
   if (!verb && !/^(XO|GROUP|G|HELP|STATUS)$/.test(id) && /^[A-Z]+$/.test(id)) {
@@ -54,7 +54,7 @@ export function parameters(run: Run, input: string, preview: Preview) {
     return
   }
   if (/^(HELP|STATUS)$/.test(id) && !verb) return hint(id, 'Ship', 'XO')
-  if (/^N\d+$/.test(id)) {
+  if (/^A\d+$/.test(id)) {
     const report = run.reports.find((r) => r.ref === id)
     if (report && !preview.commit) {
       const attached = verb === report.ship.id
@@ -71,14 +71,14 @@ export function parameters(run: Run, input: string, preview: Preview) {
   const ships = run.ships.filter((u) => memberIds?.includes(u.id))
   if (group) {
     if (/^(A|ADD)$/.test(verb)) {
-      if (/^(ALL|A)$/.test(values[0])) return
+      if (/^(ALL|A)$/.test(values[0])) return values.length === 1 ? hint(id + ' add all', 'Name') : undefined
       const available = live.filter((s) => !values.includes(s))
-      if (available.length && values.every((value) => live.includes(value) || value === 'S'))
+      if (values.every((value) => live.includes(value) || value === 'S'))
         return hint(
           [id, 'add', ...values.filter((v) => v !== 'S')].join(' '),
-          ...(values.at(-1) === 'S' ? [] : ['Ship']),
+          ...(available.length && values.at(-1) !== 'S' ? ['Ship'] : []),
           ...available,
-          ...(!values.length ? ['All'] : []),
+          ...(!values.length ? ['All'] : values.at(-1) === 'S' ? [] : ['Name']),
         )
       return
     }

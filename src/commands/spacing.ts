@@ -7,11 +7,18 @@ const directionBeforeDistance =
 
 // Keep free-form names intact, including hyphens and digits.
 export const namePrefix = /^\s*(g\d+)[\s-]*(?:name|n)(?:[\s-]+|$)/i
-export function separateTokens(input: string) {
+export function namedAddition(input: string) {
+  const match = /^\s*(g\d+[\s-]*(?:add|a)[\s-]*(?:all|a|s(?:hip)?\d+(?:[\s,-]*s(?:hip)?\d+)*))[\s-]*(?:name\b|n)[\s-]*(.*)$/i.exec(input)
+  if (match) return { addition: match[1], name: match[2].trim() }
+}
+
+export function separateTokens(input: string): string {
   input = input.replace(/^\s*group\s*(?=\d)/i, 'G').replace(/^\s*ship(?:\s+s?|s)(?=\d)/i, 'S')
   input = input.replace(/^\s*(?:group|g)[\s-]*(?=l)/i, 'G ')
   const help = /^\s*xo[\s-]*(?:help|h(?!e))[\s-]*([a-z]*)\s*$/i.exec(input)
   if (help) return 'XO help ' + help[1]
+  const named = namedAddition(input)
+  if (named) return separateTokens(named.addition) + ' n ' + named.name
   const name =
     namePrefix.exec(input) ?? /^\s*(g\d+)[\s-]*(?:name|n)(?!e\d*\b|w\d*\b|orth\b)(?=[a-z])/i.exec(input)
   if (name) return name[1] + ' n ' + input.slice(name[0].length)
@@ -27,7 +34,7 @@ export function separateTokens(input: string) {
 
 export function expandCommand(input: string) {
   const spaced = separateTokens(input)
-  if (namePrefix.test(spaced)) return spaced
+  if (namePrefix.test(spaced) || namedAddition(spaced)) return spaced
   // A heading makes the number a distance, even when it precedes the heading.
   const patrol = /\b(p|patrol)\b/i.test(spaced)
   const destination =
@@ -50,7 +57,7 @@ export function shortcuts(input: string) {
     }
     return request[1] + ' ' + verbs[request[2]]
   }
-  const reply = /^(n\d+(?:\s+s\d+)?)\s+([a-z]+)$/.exec(input)
+  const reply = /^(a\d+(?:\s+s\d+)?)\s+([a-z]+)$/.exec(input)
   if (!reply) return input
   const verbs: Record<string, string> = {
     w: 'wait',

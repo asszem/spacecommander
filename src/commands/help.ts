@@ -21,10 +21,13 @@ const guide = [
     [
       'S1S2G1[a] · Add the selected ships to G1.',
       'G1 [a]dd S1 S2 · Create or extend a group.',
+      'G1 [a]dd S2 S3 [n]ame Red Wing · Name the group as you create it.',
       'G1 [a]dd [a]ll · Include every live ship.',
       'G1 [n]ame Red Wing · Up to 20 characters.',
+      'Gwing [s]tatus · Use four or more letters of a group name. Tab completes the ID after three.',
       'G1 · List members. Use G1 in place of S1 for orders.',
       'G1 [m]ove NE 3 · Order every member together.',
+      'G1 [m]ove H12 · The first ship takes H12. The others stop on free neighboring hexes.',
       'G1 [d]isband · Remove the group.',
       'G [l]ist · Ask the XO for all groups and their ships.',
     ],
@@ -39,11 +42,11 @@ const guide = [
     ],
   ],
   [
-    'Report', 'Report replies',
+    'Alert', 'Alert replies',
     [
-      'N1 [w]ait / [s]top / [n]avigate · Blocked route.',
-      'N1 [r]echarge / [rem]ain / [c]ancel · Low energy.',
-      'N1 [f]ollow / [m]ove / [s]top · Target moved.',
+      'A1 [w]ait / [s]top / [n]avigate · Blocked route.',
+      'A1 [r]echarge / [rem]ain / [c]ancel · Low energy.',
+      'A1 [f]ollow / [m]ove / [s]top · Target moved.',
     ],
   ],
   [
@@ -52,6 +55,7 @@ const guide = [
       'G1AS1S2 · Spaces and hyphens are optional between tokens.',
       'S1 M S · Move south. S1 S requests status.',
       '! · Replace an order. Comma submits orders together.',
+      'Alt+H · Toggle permanent hex numbers.',
       'Tab · Complete a command. ↑ ↓ · Browse history outside plotting.',
     ],
   ],
@@ -95,6 +99,7 @@ export function help(run: Run, ship: Pilot) {
   const id = ship.id
   const target = run.ships.find((u) => u.id !== id)?.id ?? run.layout.objectIds?.[0]
   const lines = [
+    'Captain, here are the orders we can take.',
     id + ' move NE 3 · Burn three hexes northeast.',
     id + ' m H12 · Navigate to a hex. Use a ship or asteroid ID for its current location.',
     id + ' patrol H12 H34 · Repeat between waypoints. One waypoint returns to the start.',

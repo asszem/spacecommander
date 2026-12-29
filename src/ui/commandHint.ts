@@ -1,5 +1,5 @@
 import { choices, type Choice } from './completion'
-import { namePrefix, shipSelection, shortcuts } from '../commands/spacing'
+import { namedAddition, namePrefix, shipSelection, shortcuts } from '../commands/spacing'
 import { headings, type Run } from '../simulation/sandbox'
 import { short, type Preview } from '../commands/sandbox'
 
@@ -8,16 +8,18 @@ const identifiers: Record<string, string> = {
   g: 'Group',
   h: 'Hex',
   o: 'Asteroid',
-  n: 'Report',
+  a: 'Alert',
 }
 
 function longForm(text: string) {
   return text
-    .replace(/\b(?:Ship )?([sghon])(\d+)\b/gi, (_, kind, number) => identifiers[kind.toLowerCase()] + number)
+    .replace(/\b(?:Ship )?([sghoa])(\d+)\b/gi, (_, kind, number) => identifiers[kind.toLowerCase()] + number)
     .replace(/\bship(\d+)\b/gi, 'Ship$1')
 }
 
 function commandLabel(input: string): string {
+  const named = namedAddition(input)
+  if (named) return commandLabel(named.addition) + ' name ' + named.name
   const name = namePrefix.exec(input)
   if (name) return longForm(name[1]) + ' name ' + input.slice(name[0].length)
   if (/^(ship|s)$/i.test(input)) return 'Ship'
@@ -62,6 +64,12 @@ export function showHint(
   index = 0,
 ) {
   target.replaceChildren()
+  function recognizedLabel(value: string) {
+    return commandLabel(value).replace(/^Group(\d+)\b/, (label, number) => {
+      const name = run.groups.get('G' + number)?.name
+      return name ? `${label} '${name}'` : label
+    })
+  }
   function part(kind: string, text?: string) {
     if (!text) return
     const span = document.createElement('span')
@@ -71,13 +79,17 @@ export function showHint(
   }
   const next = cycle.length ? { accepted: '', options: cycle } : choices(run, input, preview)
   if (next.options.length) {
-    part('recognized', next.accepted ? commandLabel(next.accepted) : '')
+    part('recognized', next.accepted ? recognizedLabel(next.accepted) : '')
     const start =
       cycle.length && next.options.length > 16 ? Math.max(0, Math.min(index - 3, next.options.length - 8)) : 0
     next.options.slice(start, start + (next.options.length > 16 ? 8 : 16)).forEach(({ label }, i) => {
       if (cycle.length && i + start === index) {
         const direction = short.indexOf(label.toLowerCase())
-        part('recognized', direction >= 0 ? headings[direction] : longForm(label))
+        const groupChoice = /^G\d+ '/.test(label)
+        const display = groupChoice ? label.replace(/^G/, 'Group') : /^G\d+$/.test(label)
+          ? recognizedLabel(label)
+          : direction >= 0 ? headings[direction] : longForm(label)
+        part('recognized', display)
       } else part('missing', label)
     })
     if (cycle.length) part('suggestion', 'Tab / ⇧ Tab · Space to accept')
@@ -88,12 +100,12 @@ export function showHint(
   }
   if (!input.trim()) return
   if (preview.sender) {
-    part('recognized', preview.recognized ?? commandLabel(input))
+    part('recognized', preview.recognized ?? recognizedLabel(input))
     part('note', preview.text)
     return
   }
   if (preview.recognized) part('recognized', longForm(preview.recognized))
-  else if (preview.commit) part('recognized', preview.recognized ?? commandLabel(input))
+  else if (preview.commit) part('recognized', preview.recognized ?? recognizedLabel(input))
   part(
     'missing',
     preview.canTarget
