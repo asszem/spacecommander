@@ -1,5 +1,5 @@
 import { splitOrders } from '../commands/sandbox'
-import { namedAddition, namePrefix, separateTokens } from '../commands/spacing'
+import { namedAddition, namePrefix, shipNamePrefix, separateTokens } from '../commands/spacing'
 import { color } from '../rendering/arena'
 
 // Match quoted names before their contents, including punctuation and IDs.
@@ -50,6 +50,7 @@ export function chatCommand(parent: HTMLElement, text: string) {
     if (offset) parent.append(document.createElement('br'))
     const normalized = separateTokens(command)
     const name = namedAddition(normalized)?.name ??
+      (shipNamePrefix.test(normalized) ? normalized.replace(shipNamePrefix, '').trim() : undefined) ??
       (namePrefix.test(normalized) ? normalized.replace(namePrefix, '').trim() : '')
     const at = name ? command.lastIndexOf(name) : -1
     if (at < 0) chatText(parent, command)

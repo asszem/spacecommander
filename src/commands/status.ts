@@ -5,8 +5,12 @@ import { describe, hex, type Pilot, type Report, type Run } from '../simulation/
 import { orderMap } from './orderMap'
 import type { Preview } from './sandbox'
 
+export function bridge(ship: Pilot) {
+  return ship.name ? `${ship.id} '${ship.name}' Bridge` : ship.id + ' Bridge'
+}
+
 export function alertTitle(report: Report) {
-  const sender = report.order.groupSender ?? report.ship.id + ' Bridge'
+  const sender = report.order.groupSender ?? bridge(report.ship)
   return `${report.ref} Alert from ${sender}!`
 }
 
@@ -96,7 +100,7 @@ export function inquiry(run: Run, input: string): Preview {
       text: firstOfficer + ' · Fleet status',
       sender: firstOfficer,
       commit: () =>
-        run.ships.map((u) => u.id + ' Bridge\n' + summary(u, run)).join('\n\n') ||
+        run.ships.map((u) => bridge(u) + '\n' + summary(u, run)).join('\n\n') ||
         'We have no ships left, Captain.',
     }
   }
@@ -108,7 +112,7 @@ export function inquiry(run: Run, input: string): Preview {
     guide: sections,
     statusIds: guide ? undefined : [u.id],
     text: u.id + (guide ? ' · Ship commands' : ' · Ship status'),
-    sender: u.id + ' Bridge',
+    sender: bridge(u),
     commit: () => (sections ? guideText(sections) : summary(u, run)),
   }
 }

@@ -1,5 +1,5 @@
 import { replyLabel } from '../commands/replies'
-import { alertTitle } from '../commands/status'
+import { alertTitle, bridge } from '../commands/status'
 import type { Guide } from '../commands/help'
 import type { Report } from '../simulation/sandbox'
 import { showGuide } from './commandGuide'
@@ -30,7 +30,7 @@ export function chatCard(
   } else {
     card.className = 'alert'
     chatText(title, alertTitle(item))
-    if (item.order.groupSender) chatMessage(card, item.ship.id + ' Bridge\n')
+    if (item.order.groupSender) chatMessage(card, bridge(item.ship) + '\n')
     chatMessage(card, item.text)
     if (item.answered) {
       card.classList.add('done')

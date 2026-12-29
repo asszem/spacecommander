@@ -46,6 +46,7 @@ Start with a ship or group ID. Suggestions omit unavailable actions.
 | <kbd>m</kbd>ove → `<target>` | Travel to a hex, ship or asteroid location. | `G1m3`, `S1ms2`, `S1mo1` |
 | <kbd>p</kbd>atrol → `<hex> (next hex …)` | Repeat a route. One waypoint uses the start as the return point. | `S1p3h4` |
 | <kbd>f</kbd>ollow → `<ship or asteroid>` | Stay beside the target. | `S1fs2`, `G1fo1` |
+| <kbd>n</kbd>ame → `<text>` | Name one ship using 1–20 characters. | `S1 name Red Falcon`, `S1nFalcon` |
 | <kbd>q</kbd>ueue → `(position or next)` | Inspect one ship’s orders. See queue actions below. | `S1q` |
 | <kbd>sto</kbd>p | End the active order and hold the remaining queue. | `G1sto` |
 | <kbd>r</kbd>esume | Continue held orders. For groups, all members must be held. | `S1r`, `G1r` |
@@ -100,9 +101,10 @@ Ship status and map labels use current queue positions, starting with Q1 for the
 | `S2qn` | Start the next order, or resume Q1 if held |
 | `S2q` | List queue IDs including Q1. Tab cycles through orders. Each selection previews its route and targets and shows available actions. Space accepts the ID so Tab can cycle actions |
 | `S2q3` or `S2q3e` | Replace the current order with Q3 and preserve other waiting orders in sequence |
-| `S2q3d` | Delete Q3. Deleting Q1 cancels the active order |
+| `S2q3d` | Delete Q3. Deleting Q1 starts the next order if available, even when the queue is held |
 | `S1sto` | Ship1 Stop and hold the remaining queue |
 | `S1r` | Ship1 Resume a held queue |
+| `S1!` | Cancel all active and queued orders for S1 |
 | `S1e3!` | Ship1 Clear the queue and move east 3 hexes |
 
 Directions are `E`, `NE`, `N`, `NW`, `W`, `SW`, `S` and `SE`. A number after a direction is a distance. A number immediately after Move is a hex ID. Use `S1 m s 3` or `S1msouth3` for three hexes south.
@@ -130,9 +132,16 @@ Directions are `E`, `NE`, `N`, `NW`, `W`, `SW`, `S` and `SE`. A number after a d
 | `G1sto` | Group1 Stop |
 | `G1rc` | Group1 Recalculate route (`G1 recalculate route` or `G1 recalc`). Try open lanes first for patrols, keeping waypoints and queued orders. Ships finish any step already in flight. Held ships and ships awaiting recharge stay put. |
 | `G1r` | Resume when every live member is held. Otherwise recalculate routes. Use `G1rc` to always request recalculation. |
+| `G1!` | Cancel all individual and group orders for every member without disbanding G1 |
 | `G1!mn3` | Group1 Clear every member’s queue and move north 3 hexes |
 
+Use `S` and a unique fragment of at least four characters to address a named ship. For example, after `S1 name Red Falcon`, use `Sfalcon` for status, `Sfalconmne3` to move, `S2 follow Sfalcon` to follow it or `G1 add Sfalcon` to add it to a group. Three characters offer Tab suggestions. Choose an ID for ambiguous matches. Names are case-insensitive for lookup. Renaming preserves the ID and orders.
+
+`S1 N` and `S1 N 3` still move north. Use the full `name` command for names that could be read as directions or alert replies.
+
 Adding ships creates the group if needed. Names can contain 1–20 characters. Use `G` followed by at least four letters of a unique name fragment, such as `Gwing` for Red Wing. Three letters can suggest an ID with Tab. Choose an ID if several groups match.
+
+With `S1!` or `G1!`, ships finish any movement step already underway and then stop. There is no queue to resume.
 
 **Urgent orders** accept `G1!mn3`, `!G1mn3` or `G1mn3!`. Each member clears pending individual and group orders. A movement step already underway finishes safely. Ships outside the group keep their orders.
 

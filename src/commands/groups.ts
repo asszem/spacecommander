@@ -143,7 +143,7 @@ export function groupCommand(
       ...map,
       cursor: goal,
       statusIds: orders[0].statusIds && members,
-      text: sender + ' · ' + body + ' · ' + members.join(', ') +
+      text: sender + ' · ' + (body === '!' ? 'Cancel all orders' : body) + ' · ' + members.join(', ') +
         (urgent ? ' · Clears all group and individual orders for these ships.' : ''),
       commit: () => {
         const replies = commitMembers(run, orders).map((reply) => reply.replace(/^S\d+ · /, ''))

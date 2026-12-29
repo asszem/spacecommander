@@ -18,13 +18,13 @@ export function actionOrder(group: boolean) {
     'status', 'help', 'move', 'patrol', 'follow',
     ...(group ? [] : ['queue']),
     'stop', 'resume',
-    ...(group ? ['add', 'name', 'disband', 'recalculate route'] : []),
+    ...(group ? ['add', 'name', 'disband', 'recalculate route'] : ['name']),
   ]
 }
 
 export function availableActions(ships: Pilot[], group: boolean) {
   return actionOrder(group).filter((action) => {
-    if (action === 'queue') return ships.length === 1
+    if (action === 'queue' || (!group && action === 'name')) return ships.length === 1
     if (action === 'stop') return ships.length && ships.every((u) => u.queue.length)
     if (action === 'resume') return ships.length && ships.every((u) => u.held)
     return true
@@ -63,6 +63,8 @@ function withArguments(input: string) {
 export const hexPrefix = /^\s*h(?!elp|\d)[\s-]*/i
 
 // Keep free-form names intact, including hyphens and digits.
+// Bare N and N followed by a distance still mean north for ships.
+export const shipNamePrefix = /^\s*(s(?:hip)?\s*\d+)[\s-]*(?:name(?:[\s-]+|$)|n(?!orth|(?:a|am|av|avi|avig|aviga|avigat|avigate|[ew]\d*)\b)(?=[\p{L}]|[\s-]+[^\s\d-])[\s-]*)/iu
 export const namePrefix = /^\s*(g\d+)[\s-]*(?:name|n)(?:[\s-]+|$)/i
 export function namedAddition(input: string) {
   const match = /^\s*(g\d+[\s-]*(?:add|a)[\s-]*(?:all|a|s(?:hip)?\d+(?:[\s,-]*s(?:hip)?\d+)*))[\s-]*(?:name\b|n)[\s-]*(.*)$/i.exec(input)
@@ -74,6 +76,8 @@ export function separateTokens(input: string): string {
   input = input.replace(/^\s*(?:group|g)[\s-]*(?=l)/i, 'G ')
   const help = /^\s*xo[\s-]*(?:help|h(?!e))[\s-]*([a-z]*)\s*$/i.exec(input)
   if (help) return 'XO help ' + help[1]
+  const rename = shipNamePrefix.exec(input)
+  if (rename) return rename[1] + ' name ' + input.slice(rename[0].length)
   // Protect the name from digit and hyphen splitting just as in group-first additions.
   const selected = /^\s*((?:s(?:hip)?\d+[\s,-]*)+g\d+)[\s-]*(?:add|a)[\s-]*(?:name\b|n)[\s-]*(.*)$/i.exec(input)
   if (selected) return separateTokens(selected[1]) + ' add n ' + selected[2].trim()
@@ -99,7 +103,7 @@ export function separateTokens(input: string): string {
 
 export function expandCommand(input: string) {
   const spaced = separateTokens(input)
-  if (namePrefix.test(spaced) || namedAddition(spaced)) return spaced
+  if (shipNamePrefix.test(spaced) || namePrefix.test(spaced) || namedAddition(spaced)) return spaced
   // A heading makes the number a distance, even when it precedes the heading.
   const patrol = /\b(p|patrol)\b/i.test(spaced)
   const destination =

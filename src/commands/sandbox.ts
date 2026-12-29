@@ -1,6 +1,7 @@
 import { queueCommand } from './queue'
 import { replyLabel, replyCommand, replyTitle, tokenizeReply } from './replies'
 import { intervalLabel } from '../simulation/obstruction'
+import { shipNames, shipAddress, renameShip } from './shipAddress'
 import { groupAddress } from './groupAddress'
 import { commitMembers, groupAdd, groupCommand, linkGroupOrders } from './groups'
 import { alertTitle, inquiry } from './status'
@@ -25,6 +26,7 @@ export type Preview = {
   resolvedCommand?: string
   queueIndex?: number
   queueChoices?: { label: string; value: string }[]
+  shipChoices?: { label: string; value: string }[]
   groupChoices?: { label: string; value: string }[]
   guide?: import('./help').Guide
   statusIds?: string[]
@@ -59,11 +61,19 @@ export function parse(run: Run, input: string): Preview {
   // Stage membership edits so later commands see them without mutating a draft.
   const groups = new Map(run.groups)
   const group = (value: string) => groupCommand(run, groups, value, (order) => single(run, order))
-  const batch = commands.map((command): Preview => {
+  const names = shipNames(run)
+  const batch = commands.map((input): Preview => {
+    const { command, matches } = shipAddress(input, names)
+    if (matches) return { text: 'Choose a ship with Tab.', shipChoices: matches }
+    const result = renameShip(run, names, command) ?? parseCommand(command)
+    if (command !== input) result.resolvedCommand ??= command
+    return result
+  })
+  function parseCommand(command: string): Preview {
     const queue = queueCommand(run, command)
     if (queue) return queue
     // Accept the priority marker immediately after the selected group IDs too.
-    command = command.replace(/^\s*((?:g(?:roup)?\s*\d+\s*)+)![ \t]*/i, '!$1 ')
+    command = command.replace(/^\s*((?:g(?:roup)?\s*\d+\s*)+)![ \t]*(?=\S)/i, '!$1 ')
     const urgentGroup = /^\s*!\s*g/i.test(command)
     const address = groupAddress(urgentGroup ? command.replace(/^\s*!\s*/, '') : command, groups)
     let spaced = separateTokens(address.command).trim()
@@ -141,7 +151,7 @@ export function parse(run: Run, input: string): Preview {
       completion: first.completion?.replace(/S\d+|Ship\d+/i, ids.join(' ')),
       commit: invalid < 0 ? () => commitMembers(run, orders).join('\n') : undefined,
     }
-  })
+  }
   if (batch.length === 1) {
     if (hexPrefix.test(input)) batch[0].hexPrefix = true
     return batch[0]
@@ -210,6 +220,20 @@ function single(run: Run, input: string): Preview {
 }
 function interpret(run: Run, input: string): Preview {
   const normalized = input.trim().toLowerCase()
+  const cancel = /^s(?:hip)?(\d+)\s*!$/.exec(normalized)
+  if (cancel) {
+    const id = 'S' + cancel[1]
+    const u = run.ships.find((ship) => ship.id === id)
+    if (!u) return { text: id + ' is unavailable.' }
+    const text = id + ' · Cancel all orders'
+    return {
+      u, text, recognized: id + ' cancel all orders',
+      commit: () => {
+        run.issue(u, [], 'replaceAll')
+        return id + ' · Yes, Captain. We will cancel all orders and stop after any step already underway.'
+      },
+    }
+  }
   const timed = /^((?:a\d+(?:\s+s\d+)?|s(?:hip)?\d+)\s+)(wait|wai|wa|w)\s*(\d+)\s*(s|sec|m|min)$/.exec(normalized)
   if (timed && timed[1].startsWith('s') && timed[2] === 'w')
     return { text: 'Use wait for clearance or W followed by a distance to move west.' }

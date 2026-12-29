@@ -6,7 +6,7 @@ export function showShip(bar: HTMLElement, u: Pilot | undefined, paused: boolean
     return
   }
   const name = document.createElement('b')
-  name.textContent = 'Ship ' + u.id.slice(1)
+  name.textContent = u.name ? u.id + " '" + u.name + "'" : 'Ship ' + u.id.slice(1)
   const items = shipDetails(u, paused)
   bar.replaceChildren(
     name,

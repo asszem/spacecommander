@@ -3,7 +3,7 @@ import { helpTopics, rootCommands } from '../commands/help'
 import { cells } from '../board'
 import { headings, hex, type Run } from '../simulation/sandbox'
 import { short, type Preview } from '../commands/sandbox'
-import { availableActions, groupVerb, namePrefix, shipSelection } from '../commands/spacing'
+import { availableActions, groupVerb, namePrefix, shipNamePrefix, shipSelection } from '../commands/spacing'
 
 export const directions = short.map((d) => d.toUpperCase())
 
@@ -13,6 +13,7 @@ export function parameters(run: Run, input: string, preview: Preview) {
     .replace(/^\s*!|!\s*$/g, '')
     .trim()
     .replace(/\bship(?=\d)/gi, 'S')
+  if (shipNamePrefix.test(clean)) return
   const selection = shipSelection(clean)
   const normalized = selection ? selection.ids[0] + ' ' + selection.body.trim() : clean
   const [id, ...args] = normalized

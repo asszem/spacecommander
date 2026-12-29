@@ -1,9 +1,10 @@
 import { groupAddress } from './commands/groupAddress'
 import { orderMap, type MappedOrder } from './commands/orderMap'
-import { firstOfficer } from './commands/status'
+import { shipAddress, shipNames } from './commands/shipAddress'
+import { bridge, firstOfficer } from './commands/status'
 import { chatCard, type ChatItem } from './ui/chat'
 import { CommandHistory } from './ui/commandHistory'
-import { expandCommand, hexPrefix, namedAddition, namePrefix, separateTokens } from './commands/spacing'
+import { expandCommand, hexPrefix, namedAddition, namePrefix, shipNamePrefix, separateTokens } from './commands/spacing'
 import { choices, type Choice } from './ui/completion'
 import { showShip } from './ui/shipStatus'
 import { Target } from './ui/target'
@@ -64,7 +65,7 @@ function interpret() {
   )
   const refs = new Set(
     commands
-      .filter((command) => !namePrefix.test(command) && !namedAddition(command))
+      .filter((command) => !shipNamePrefix.test(command) && !namePrefix.test(command) && !namedAddition(command))
       .join(' ')
       .toUpperCase()
       .match(/\bA\d+\b/g),
@@ -192,7 +193,7 @@ function submit(value: string, clicked = false) {
     const ack = order.commit!()
     if (order.sender) history.push({ sender: order.sender, ack, guide: order.guide })
     else
-      history.push(order.u ? { sender: order.u.id + ' Bridge', ack: ack.replace(/^S\d+ (?:· )?/, '') } : ack)
+      history.push(order.u ? { sender: bridge(order.u), ack: ack.replace(/^S\d+ (?:· )?/, '') } : ack)
   }
   if (!clicked) {
     inspected = cmd.statusIds ?? []
@@ -213,10 +214,11 @@ input.oninput = (event) => {
   commandHistory.finish()
   // Select only on entry into rename mode. Deletion and cursor edits stay native.
   const tail = splitOrders(input.value, run.groups).at(-1)!
-  const resolved = groupAddress(tail, run.groups).command
-  const prefix = namePrefix.exec(resolved)
+  const resolved = shipAddress(groupAddress(tail, run.groups).command, shipNames(run)).command
+  const prefix = namePrefix.exec(resolved) ?? shipNamePrefix.exec(resolved)
   if (prefix?.[0] === resolved && event instanceof InputEvent && event.inputType === 'insertText') {
-    const name = run.groups.get(prefix[1].toUpperCase())?.name
+    const id = prefix[1].toUpperCase().replace(/^SHIP\s*/, 'S')
+    const name = run.groups.get(id)?.name ?? run.ships.find((ship) => ship.id === id)?.name
     if (name && input.selectionStart === input.value.length) {
       if (!input.value.endsWith(' ')) input.value += ' '
       const start = input.value.length
@@ -281,7 +283,7 @@ input.onkeydown = (e) => {
       const tail = splitOrders(input.value, run.groups).at(-1)!.trimStart()
       const prefix = input.value.slice(0, input.value.length - tail.length)
       // Finish the address before cycling actions for a matched name.
-      if (preview.resolvedCommand && /^G\d+\s*$/.test(preview.resolvedCommand)) {
+      if (preview.resolvedCommand && /^[GS]\d+\s*$/.test(preview.resolvedCommand)) {
         input.value = prefix + preview.resolvedCommand.trim() + ' '
         input.dispatchEvent(new Event('input'))
         return

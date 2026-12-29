@@ -32,6 +32,7 @@ export function choices(run: Run, input: string, preview: Preview): { accepted: 
     const position = preview.queueIndex === undefined ? '' : ' ' + (preview.queueIndex + 1)
     return { accepted: preview.u.id + ' queue' + position, options: preview.queueChoices }
   }
+  if (preview.shipChoices) return { accepted: 'Ship', options: preview.shipChoices }
   if (preview.groupChoices) return { accepted: 'Group', options: preview.groupChoices }
   const hint = parameters(run, input, preview)
   if (hint?.options.length) {

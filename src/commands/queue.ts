@@ -54,8 +54,10 @@ export function queueCommand(run: Run, input: string): Preview | undefined {
         else u.queue.splice(index - pending, 1)
       }
       if (remove) {
-        if (!index) run.issue(u, [], 'replace', !!u.held)
-        return id + ' · We have deleted ' + label + ' (“' + describe(order) + '”).'
+        const resume = !index && u.queue.length > 1
+        if (!index) run.issue(u, [], 'replace')
+        return id + ' · We have deleted ' + label + ' (“' + describe(order) + '”).' +
+          (resume ? ' We will start the next order.' : '')
       }
       // Preserve other pending orders when replacing the committed step again.
       return run.issue(u, [order, ...(u.interrupt ?? [])], 'replace')

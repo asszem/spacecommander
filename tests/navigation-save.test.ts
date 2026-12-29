@@ -150,3 +150,10 @@ test('Wait resumes the original queue on clearance without waiting for a reporti
     assert.equal(run.events.length, 1)
   }
 })
+
+test('ship names survive a saved run and still address the same ship', () => {
+  const run = new Run(fresh())
+  parse(run, 'S1 name Night Watch').commit!()
+  const saved = restore(run)
+  assert.equal(parse(saved, 'Swatch').sender, "S1 'Night Watch' Bridge")
+})

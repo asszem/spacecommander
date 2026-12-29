@@ -1,6 +1,6 @@
 import { topicKey } from '../commands/help'
 import { choices, type Choice } from './completion'
-import { namedAddition, namePrefix, shipSelection, shortcuts } from '../commands/spacing'
+import { namedAddition, namePrefix, shipNamePrefix, shipSelection, shortcuts } from '../commands/spacing'
 import { headings, type Run } from '../simulation/sandbox'
 import { short, type Preview } from '../commands/sandbox'
 
@@ -21,7 +21,7 @@ function longForm(text: string) {
 function commandLabel(input: string): string {
   const named = namedAddition(input)
   if (named) return commandLabel(named.addition) + ' name ' + named.name
-  const name = namePrefix.exec(input)
+  const name = namePrefix.exec(input) ?? shipNamePrefix.exec(input)
   if (name) return longForm(name[1]) + ' name ' + input.slice(name[0].length)
   if (/^(ship|s)$/i.test(input)) return 'Ship'
   if (/^(group|g)$/i.test(input)) return 'Group'
@@ -89,8 +89,9 @@ export function showHint(
 ) {
   target.replaceChildren()
   function recognizedLabel(value: string) {
-    return commandLabel(value).replace(/^Group(\d+)\b/, (label, number) => {
-      const name = run.groups.get('G' + number)?.name
+    return commandLabel(value).replace(/^(Group|Ship)(\d+)\b/, (label, kind, number) => {
+      const name = kind === 'Group' ? run.groups.get('G' + number)?.name
+        : run.ships.find((ship) => ship.id === 'S' + number)?.name
       return name ? `${label} '${name}'` : label
     })
   }
@@ -124,8 +125,8 @@ export function showHint(
       const { label } = choice
       if (cycle.length && !selectingOrder && i + start === index) {
         const direction = short.indexOf(label.toLowerCase())
-        const groupChoice = /^G\d+ '/.test(label)
-        const display = groupChoice ? label.replace(/^G/, 'Group') : /^G\d+$/.test(label)
+        const groupChoice = /^[GS]\d+ '/.test(label)
+        const display = groupChoice ? label.replace(/^G/, 'Group').replace(/^S/, 'Ship') : /^[GS]\d+$/.test(label)
           ? recognizedLabel(label)
           : direction >= 0 ? headings[direction] : longForm(label)
         part('recognized', display, choice)

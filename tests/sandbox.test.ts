@@ -591,3 +591,33 @@ test('a bare queue number executes the same order as the explicit suffix', () =>
   send(run, 's1q3')
   assert.deepEqual(run.ships[0].queue.map((order) => order.left), [4, 3])
 })
+
+test('S1! finishes only the committed step and discards pending replacements', () => {
+  const run = new Run(fresh())
+  const ship = run.ships[0]
+  send(run, 's1e3,s1w3')
+  run.advance(300)
+  const destination = ship.action!.to!.i
+  send(run, 's1q2e')
+  send(run, 's1!')
+  assert.deepEqual(ship.interrupt, [])
+  next(run)
+  assert.equal(ship.p.i, destination)
+  assert.equal(ship.queue.length, 0)
+  assert.equal(ship.interrupt, undefined)
+})
+
+test('deleting Q1 resumes the next held order without skipping it', () => {
+  const run = new Run(fresh())
+  const ship = run.ships[0]
+  send(run, 's1e2,s1w3,s1ne4,s1nw5')
+  send(run, 's1 stop')
+  assert.ok(ship.held)
+  send(run, 's1q3d')
+  assert.ok(ship.held)
+  assert.match(send(run, 's1q1d'), /start the next order/)
+  assert.equal(ship.held, false)
+  assert.deepEqual(ship.queue.map((order) => order.left), [4])
+  next(run)
+  assert.equal(ship.queue[0].left, 3)
+})

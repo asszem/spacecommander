@@ -39,6 +39,7 @@ export type Order = {
   past?: boolean[]
 }
 export type Pilot = Ship & {
+  name?: string
   queue: Order[]
   action?: {
     kind: 'move' | 'brake' | 'rest' | 'yield' | 'retry'

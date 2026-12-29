@@ -18,7 +18,7 @@ const examples: Record<string, string[]> = {
     '[q]ueue · Inspect orders by position.',
     '[q]ueue [n]ext · Start the next order or resume a held queue.',
     '[q]ueue 3 [e]xecute · Start Q3 now. The number alone also starts it.',
-    '[q]ueue 3 [d]elete · Remove Q3. Deleting Q1 cancels the active order.',
+    '[q]ueue 3 [d]elete · Remove Q3. Deleting Q1 starts the next order if available, even when the queue is held.',
   ],
   stop: ['[sto]p · Stop and hold the remaining queue.'],
   resume: ['[r]esume · Continue a held queue.'],
@@ -66,9 +66,15 @@ export function topicKey(label: string, paused: boolean) {
 }
 
 function orders(id: string, actions: string[], target = 'S2') {
-  return actions.flatMap((action) => examples[action].map((row) =>
-    id + ' ' + (action === 'follow' ? row.replace('S2', target) : row),
-  ))
+  const rows = actions.flatMap((action) => {
+    if (action === 'name' && id.startsWith('S'))
+      return [id + ' [name] Red Falcon · Set a name of 1–20 characters.']
+    return examples[action].map((row) =>
+      id + ' ' + (action === 'follow' ? row.replace('S2', target) : row),
+    )
+  })
+  rows.push(id + '[!] · Cancel all active and queued orders.')
+  return rows
 }
 
 export function commandGuide(paused: boolean, topic = ''): Guide {
@@ -85,6 +91,7 @@ export function commandGuide(paused: boolean, topic = ''): Guide {
   if (!topic) add('', 'Start here', rootCommands(paused, true).map(([, example]) => example))
   add('Ship', 'Ship orders', [
     ...orders('S1', actionOrder(false)),
+    'Sfalcon · Use four or more letters of a unique ship name. Tab suggests IDs after three.',
     'S1S2 [m]ove NE 3 · Order both ships once.',
     'S1 A1 · Inspect an alert for this ship.',
   ])

@@ -76,6 +76,8 @@ export function decodeRun(raw: string, layout: Layout) {
   const refs = new Set<string>()
   for (const ship of data.ships as Pilot[]) {
     check(ids.delete(ship.id) && onBoard(ship.p) && !occupied.has(ship.p.i))
+    if (ship.name !== undefined)
+      check(typeof ship.name === 'string' && !!ship.name.trim() && [...ship.name].length <= 20)
     occupied.add(ship.p.i)
     check(Number.isSafeInteger(ship.e) && ship.e > 0 && Array.isArray(ship.queue))
     ship.queue.forEach(checkOrder)
