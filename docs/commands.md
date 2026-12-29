@@ -193,7 +193,7 @@ A joint move enters each selected group’s queue. Each group advances independe
 
 Group commanders send peach-colored alerts for group orders. Each alert lists the affected ships. Ships that need the same decision share one alert, even if they stop at different times. Different choices, such as a blocked route and low energy, get separate alerts. A group member executing a personal order still sends its own yellow alert.
 
-Use the alert ID alone to address a group, for example `A1W`. Wait, Find way, Recharge, Move and Follow apply to the listed ships. Stay at position holds the group until `G1 resume` (use the actual group ID). Cancel order and Stop end the current group order for everyone and release the next order. The group commander also sends wait updates and clearance messages.
+Use `A1`, `G1A1` or `G Blue Wing A1` to inspect a group alert. Append the reply as usual, for example `G1A1W`. The group must own the alert. A bare `G1A` still means Add. Wait, Find way, Recharge, Move and Follow apply to the listed ships. Stay at position holds the group until `G1 resume` (use the actual group ID). Cancel order and Stop end the current group order for everyone and release the next order. The group commander also sends wait updates and clearance messages.
 
 The alert determines the meaning of each shortcut. Select a ship or group to see active alert IDs in Command Details. Type `A1` to inspect the alert or `S5A1` to verify that a personal alert belongs to S5. Both forms accept the same replies. For example, `S5A1F` finds a way around an obstacle when A1 is S5’s blockage alert. Expired and mismatched alerts cannot be answered.
 

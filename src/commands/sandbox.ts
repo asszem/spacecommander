@@ -120,6 +120,16 @@ export function parse(run: Run, input: string): Preview {
       return { ...group(spaced + '!'), resolvedCommand: '!' + spaced }
     }
     if (address.matches) return { text: 'Choose a group with Tab.', groupChoices: address.matches }
+    const groupAlert = /^(g\d+)\s+(a\d+)\b(.*)$/i.exec(spaced)
+    if (groupAlert) {
+      const [, id, ref, suffix] = groupAlert
+      const report = run.reports.find((r) => r.ref === ref.toUpperCase())
+      if (!report) return { text: 'No active alert with that number.' }
+      const owner = report.members ? report.ship.duty : report.ship.id
+      if (owner !== id.toUpperCase()) return { text: 'Alert belongs to ' + owner }
+      const resolvedCommand = report.ref + suffix
+      return { ...single(run, resolvedCommand), resolvedCommand }
+    }
     if (/^g/i.test(spaced)) {
       const result = group(spaced)
       if (address.command !== command) result.resolvedCommand = address.command

@@ -9,6 +9,7 @@ export type Choice = { label: string; value: string; topic?: boolean; reply?: bo
 // Nonliteral hints start an editable parameter instead of inserting its description.
 function insert(run: Run, accepted: string, label: string) {
   const base = accepted ? accepted + ' ' : ''
+  if (/^G\d+ add$/i.test(accepted) && /^A\d+$/.test(label)) return accepted.split(' ')[0] + ' ' + label + ' '
   if (accepted === 'XO help') return base + label + ' '
   if (!accepted && label === 'Alert') return 'A'
   if (!accepted) return ['Ship', 'Group'].includes(label) ? label : label + ' '

@@ -69,6 +69,7 @@ export function parameters(run: Run, input: string, preview: Preview) {
     return
   }
   const group = /^G\d+$/.test(id)
+  const groupAlerts = group ? run.reports.filter((r) => r.members && r.ship.duty === id).map((r) => r.ref) : []
   const memberIds = group ? preview.groupMembers : (selection?.ids ?? [id])
   const ships = run.ships.filter((u) => memberIds?.includes(u.id))
   if (combined) {
@@ -92,6 +93,7 @@ export function parameters(run: Run, input: string, preview: Preview) {
           [id, 'add', ...values.filter((v) => v !== 'S')].join(' '),
           ...(available.length && values.at(-1) !== 'S' ? ['Ship'] : []),
           ...available,
+          ...(verb === 'A' && !values.length ? groupAlerts : []),
           ...(!values.length ? ['All'] : values.at(-1) === 'S' ? [] : ['Name']),
         )
       return
@@ -122,6 +124,7 @@ export function parameters(run: Run, input: string, preview: Preview) {
       address,
       ...new Set([
         ...options,
+        ...groupAlerts,
         ...(!group && ships.length > 1 && ships.length === memberIds?.length &&
           ships.every((ship) => !membership(run.groups, ship.id)) ? ['Group'] : []),
         ...(!group && ships.length === 1 && membership(run.groups, id) ? ['Leave group'] : []),

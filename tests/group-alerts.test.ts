@@ -92,3 +92,20 @@ for (const group of [false, true]) {
     assert.equal(saved.events.length, 0)
   })
 }
+
+test('group-first alerts verify ownership and accept names, shortcuts and timed replies', () => {
+  const run = blocked()
+  parse(run, 'G1 name Blue Wing').commit!()
+  for (const address of ['g1a1', 'Group1 A1', 'G Blue Wing A1', 'gblue winga1', 'gwinga1']) {
+    assert.equal(parse(run, address).report, run.reports[0], address)
+    for (const suffix of ['w5s', 'f', ' Find way', 'c']) {
+      const draft = parse(run, address + suffix)
+      assert.ok(draft.commit, address + suffix)
+      assert.equal(draft.text, parse(run, 'A1' + suffix).text)
+    }
+  }
+  assert.equal(parse(run, 'G2A1C').commit, undefined)
+  assert.equal(parse(run, 'G1A2W').commit, undefined)
+  parse(run, 'G1A1W5s').commit!()
+  assert.ok(run.ships.every((u) => u.action?.reportEveryMs === 5000))
+})
