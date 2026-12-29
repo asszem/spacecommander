@@ -1,12 +1,15 @@
 # For Human Usage - AI agents do not touch this file
 
-feat: add queue numbers so they can be referensed s2q3e = ship 3 queue 3 execute or s2qn = ship2 queue next s2q3d = ship2 queue3 delete
+feat: display move direction in patrol with arrows in path marker
+fix: recalculate route should keep the original waypoints and align the ships that they can follow that path. Do not include in route the temporary navigation detours.
+
+fix: consistent suggestions
+not good: s1 all directions there. the suggestions should work like command and subcommand and subcommand
+so move directions suggested only when move is 
+
+feat: add ! after ship or group to cancel all orders. 
 feat: select multiple groups execute commands for each group member. If ship is part of multiple groups, execute it once.
 feat: let ships to be named and refrenced like groups 
-
-fix: status not completing, like s2s should autocomplete to s2status. simply calling a ship also display the status
-fix: distance value should be accepted witout space (for all move commands for ship, group, multiselect ships or groups), like g3mn3 = group 3 move north 3 but g3m3 group3 move H3 
-fix: add group name command after multiple select group creation, s1s2g2anAndrás = ship1 ship2 group2 add name András
 
 
 # commands to implement
@@ -26,7 +29,26 @@ comm channel between enemy ships - Later
 shield - target - up|down|energy? 'minden energiát az elülső elhárító pajzsokra'
 protect - target - when target is being attacked by another ship, attack that ship
 
+# roadmap
+- feature complete move commands
+- add players (prompt milestone)
+- add AI player for move commands (prompt milestone)
+- add ship components (prompt milestone)
+- add fireing (prompt milestone) 
+- add shields (prompt milestone)
+- add repair (prompt milestone)
+- add scan (prompt milestone)
+- add interplayer communication (cease fire, threaten, alliance, declare war, no firing)
+- add alerts and fleet wide commands (prompt milestone)
+- add formations (prompt milestone)
+- reserve domain and deploy to mediacenter (prompt milestone)
+- user account to save progress (prompt milestone)
+
+
 # concepts
+## AI chat
+Switch chat between players. If AI player is playing, disable the input field, but let see the commands AI put there and see all messages. So the spectator will see how and what decisions that AI made
+
 ## Ship Components Health and targeted damage and repair.
 TBD: how damage is calculated. Should energy be distributed among parts?
 Shield 100% 100hp
@@ -54,3 +76,14 @@ gameplay: the battle is just one part of the game, but also can be run as standa
 
 ## General gameplay
 Player can be named
+
+
+| UI element | Name |
+|---|---|
+| Green expanded command text | Command Preview |
+| Available command options | Suggestions |
+| Information below the preview | Command Details |
+| Editable text field | Command Input |
+| Yellow active alert indicator | Alert Badge |
+
+Collectively, we can call this area the Command Panel

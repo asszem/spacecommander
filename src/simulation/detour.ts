@@ -37,3 +37,35 @@ export function applyDetour(run: Run, u: Pilot, automatic = false) {
   }
   return true
 }
+
+// Rebuild the remaining patrol from its marked waypoints. Prefer open
+// lanes on an explicit replan, allowing coordinated crossings as a fallback.
+export function recalculateRoute(run: Run, u: Pilot) {
+  const o = u.queue[0]
+  delete o.recalculate
+  if (o.goal || o.follow) {
+    o.path = undefined
+    return
+  }
+  if (!o.patrol) {
+    applyDetour(run, u)
+    return
+  }
+  if (!o.path || !o.marks) return
+  const path: Pilot['p'][] = []
+  const marks: boolean[] = []
+  let from = u.p
+  let approach = 0
+  for (const [i, waypoint] of o.path.entries()) {
+    if (!o.marks[i]) continue
+    const leg = run.search(u, from, waypoint) ?? (o.formation && run.search(u, from, waypoint, false, true))
+    if (!leg) return
+    path.push(...leg)
+    marks.push(...leg.map((_, j) => j === leg.length - 1))
+    if (o.approach && i < o.approach) approach = path.length
+    from = waypoint
+  }
+  if (!path.length) return
+  delete o.admitted
+  Object.assign(o, { path, marks, approach, left: path.length })
+}

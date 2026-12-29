@@ -1,6 +1,6 @@
 # Space Commander command reference
 
-Type a command in the Command Input and press **Enter**. Commands are case-insensitive. **Tab** cycles through suggestions, **Shift+Tab** cycles backward, and **Space** accepts the highlighted suggestion. A recognized shortcut works with Enter alone.
+Type a command in the Command Input and press **Enter**. Commands are case-insensitive. **Tab** cycles through suggestions, **Shift+Tab** cycles backward, and **Space** accepts the highlighted suggestion. Press **Enter** directly after a shortcut or an unambiguous command prefix. Required arguments still apply. Explicit shortcuts take priority.
 
 The tables pair short inputs with their expanded meaning. Substitute live ship IDs (`S1`), group IDs (`G1`), hex IDs (`H3`), asteroid IDs (`O1`) and active alert IDs (`A1`). Spaces and hyphens can separate command tokens. Keep names and multi-digit numbers intact.
 
@@ -88,7 +88,8 @@ Directions are `E`, `NE`, `N`, `NW`, `W`, `SW`, `S` and `SE`. A number after a d
 | `G1p3` | Group1 Patrol H3 |
 | `G1fs3` | Group1 Follow Ship3 |
 | `G1sto` | Group1 Stop |
-| `G1r` | Group1 Resume |
+| `G1rc` | Group1 Recalculate route (`G1 recalculate route` or `G1 recalc`). Try open lanes first for patrols, keeping waypoints and queued orders. Ships finish any step already in flight. Held ships and ships awaiting recharge stay put. |
+| `G1r` | Resume when every live member is held. Otherwise recalculate routes. Use `G1rc` to always request recalculation. |
 | `G1!mn3` | Group1 Clear every member’s queue and move north 3 hexes |
 
 Adding ships creates the group if needed. Names can contain 1–20 characters. Use `G` followed by at least four letters of a unique name fragment, such as `Gwing` for Red Wing. Three letters can suggest an ID with Tab. Choose an ID if several groups match.

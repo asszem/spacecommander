@@ -3,9 +3,8 @@ import { helpTopics } from '../commands/help'
 import { cells } from '../board'
 import { headings, hex, type Run } from '../simulation/sandbox'
 import { short, type Preview } from '../commands/sandbox'
-import { namePrefix, shipSelection } from '../commands/spacing'
+import { actions, availableActions, groupVerb, namePrefix, shipSelection } from '../commands/spacing'
 
-const actions = ['move', 'patrol', 'follow', 'status', 'help']
 export const directions = short.map((d) => d.toUpperCase())
 
 export function parameters(run: Run, input: string, preview: Preview) {
@@ -86,9 +85,7 @@ export function parameters(run: Run, input: string, preview: Preview) {
     if (namePrefix.test(clean)) return
   }
   if (!group && !ships.length) return
-  const options = [...(group ? ['add', 'name', 'disband'] : []), ...actions]
-  if (ships.length && ships.every((u) => u.queue.length)) options.push('stop')
-  if (ships.length && ships.every((u) => u.held)) options.push('resume')
+  const options = availableActions(ships, group)
   const address = selection?.multiple
     ? selection.ids.join(' ')
     : input.trim().replace(/^!\s*/, '').split(/\s+/)[0].replace(/!$/, '')
@@ -144,6 +141,8 @@ export function parameters(run: Run, input: string, preview: Preview) {
     const replies = ships[0].report.choices.filter((choice) => replyLabel(choice).toUpperCase().startsWith(prefix))
     if (replies.length) return hint(address, ...replies)
   }
+  if (group && verb === 'R' && !values.length && preview.commit)
+    return hint(address, groupVerb(verb, ships))
   if (!values.length && (!preview.commit || verb.length > 1)) {
     const matches = options.filter((v) => v.length > verb.length && v.startsWith(verb.toLowerCase()))
     if (matches.length) return hint(address, ...matches)

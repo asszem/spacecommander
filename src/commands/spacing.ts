@@ -1,4 +1,4 @@
-import { headings } from '../simulation/sandbox'
+import { headings, type Pilot } from '../simulation/sandbox'
 import { matchingReplies } from './replies'
 
 // Digits end an ID or distance. Keep multi-digit values and incomplete
@@ -11,6 +11,26 @@ const directionBeforeDistance =
 function uniquePrefix(prefix: string, words: readonly string[]) {
   const matches = words.filter((word) => word.startsWith(prefix.toLowerCase()))
   return matches.length === 1 ? matches[0] : undefined
+}
+
+export const actions = ['move', 'patrol', 'follow', 'status', 'help']
+
+// Keep direct submission and Tab completion on the same set of available verbs.
+export function availableActions(ships: Pilot[], group: boolean) {
+  const options = [...(group ? ['add', 'name', 'disband', 'recalculate route'] : []), ...actions]
+  if (ships.length && ships.every((u) => u.queue.length)) options.push('stop')
+  if (ships.length && ships.every((u) => u.held)) options.push('resume')
+  return options
+}
+
+export function groupVerb(body: string, ships: Pilot[]) {
+  const prefix = body.toLowerCase()
+  const options = availableActions(ships, true)
+  // Preserve explicit shortcuts and the status/stop ambiguity.
+  if (prefix === 'rc') return 'recalculate route'
+  if (['r', 're'].includes(prefix) && options.includes('resume')) return 'resume'
+  if (['s', 'st', 'n', 'a', 'm', 'p', 'f'].includes(prefix)) return body
+  return uniquePrefix(prefix, options) ?? body
 }
 
 // Resolve partial verbs only with an argument. Exact shortcuts take precedence

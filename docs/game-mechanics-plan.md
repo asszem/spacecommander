@@ -129,6 +129,8 @@ Accept `A3 wait` directly as well. Clicking a suggested response uses the same i
 
 Ships on the same group move or patrol can follow into vacated hexes, exchange places simultaneously or detour around each other. Each successful step costs one energy. Patrols retain their ordered waypoints. A shared destination still accommodates one ship in the center and up to six neighbors.
 
+Group patrols plan together. The ship with a clear step at the front of a column leads, and followers can enter vacated hexes as it moves. Head-on exchanges can start immediately. If a route stays blocked, patrols look for a detour. In a narrow passage where two ships keep exchanging waypoints, one can move back down the waiting line to let others through. These temporary steps cost energy and preserve the patrol waypoints.
+
 In `configuration/match.json`, `groupWaitTicks` sets how long ships retry an unresolved group blockage before requesting orders. It defaults to 30 simulation ticks and must be a whole number at least as large as `obstacleWaitTicks`. Ordinary obstacles keep their shorter timeout. Low-energy alerts still take priority.
 
 ### Trial meanings of the three replies

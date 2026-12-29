@@ -283,3 +283,19 @@ test('unique command prefixes can be submitted without Tab', () => {
   }
   assert.equal(parse(run, 'S1st').commit, undefined)
 })
+
+test('group route prefixes submit directly and held groups retain the resume shortcut', () => {
+  const run = fleet()
+  parse(run, 'g1as1s2, g1nBlue Fleet, g1ph34').commit!()
+  const full = parse(run, 'G1 recalculate route')
+  for (const prefix of ['g1r', 'G1 re', 'g1rec', 'g1reca', 'G1rc', 'gBlueR', 'gBluerecalcu']) {
+    const draft = parse(run, prefix)
+    assert.equal(draft.recognized, full.recognized, prefix)
+    assert.match(draft.commit!(), /S1 and S2.*recalculate/, prefix)
+  }
+  parse(run, 'G1sto').commit!()
+  assert.ok(run.ships.slice(0, 2).every((u) => u.held))
+  assert.match(parse(run, 'g1rc').commit!(), /no ships/)
+  assert.match(parse(run, 'g1r').commit!(), /resume/)
+  assert.ok(run.ships.slice(0, 2).every((u) => !u.held))
+})

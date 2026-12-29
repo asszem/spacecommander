@@ -68,7 +68,7 @@ test('head-on group patrols exchange occupied waypoints atomically across reload
   run.advance(500)
   const saved = decodeRun(encodeRun(run), run.layout)
   for (const game of [run, saved]) {
-    game.advance(1500)
+    game.advance(500)
     assert.deepEqual(game.ships.map((u) => [u.p.i, u.e]), [[87, 99], [86, 99]])
     game.advance(40000)
     assert.equal(game.events.length, 0)
@@ -128,4 +128,104 @@ test('a full group perimeter gets the longer window and resumes when a member mo
   assert.equal(saved.ships[7].p, cells[86])
   assert.equal(saved.ships[7].queue.length, 0)
   assert.equal(saved.events.length, 0)
+})
+
+test('the front patrol ship leads in either direction regardless of fleet order', () => {
+  for (const [command, delta] of [['g1ph90h92', 1], ['g1ph81h82', -1]] as const) {
+    const run = groupRoute([84, 85, 83], command)
+    for (const ship of run.ships) {
+      assert.equal(ship.action?.kind, 'move')
+      assert.equal(ship.action?.to, cells[ship.p.i + delta])
+    }
+    run.advance(1000)
+    assert.deepEqual(run.ships.map((u) => u.p.i), [84 + delta, 85 + delta, 83 + delta])
+  }
+})
+
+test('a single-file patrol rotates the entire waiting line through adjacent waypoints', () => {
+  const rocks = cells.filter((p) => p.i < 80 || p.i > 95).map((p) => p.i)
+  const run = groupRoute([82, 83, 84, 85, 86, 87, 88], 'g1ph87h88', rocks)
+  run.advance(500)
+  const saved = decodeRun(encodeRun(run), run.layout)
+  const visited = run.ships.map(() => new Set<number>())
+  for (let i = 0; i < 350; i++) {
+    run.advance(200)
+    assert.equal(new Set(run.ships.map((u) => u.p)).size, 7)
+    for (const [j, u] of run.ships.entries()) visited[j].add(u.p.i)
+  }
+  saved.advance(70000)
+  assert.equal(encodeRun(saved), encodeRun(run))
+  assert.equal(run.events.length, 0)
+  assert.ok(visited.every((seen) => seen.has(86) && seen.has(87)))
+})
+
+test('a group patrol detours around an asteroid added to its route', () => {
+  const run = groupRoute([83, 84], 'g1ph90h92')
+  run.layout.rocks.push(86)
+  const visited = new Set<string>()
+  for (let i = 0; i < 150; i++) {
+    run.advance(100)
+    for (const u of run.ships) {
+      assert.notEqual(u.p.i, 86)
+      if (u.p.i === 91) visited.add(u.id)
+    }
+  }
+  assert.equal(visited.size, 2)
+  assert.equal(run.events.length, 0)
+})
+
+test('group recalculation clears a stalled patrol and takes a newly opened detour', () => {
+  const run = groupRoute([83, 84], 'g1ph90h92')
+  parse(run, 'g1e2').commit!()
+  const queued = run.ships.map((u) => u.queue[1])
+  run.layout.rocks.push(...cells.filter((p) => ![83, 84, 89, 91].includes(p.i)).map((p) => p.i))
+  run.schedule(true)
+  run.advance(35000)
+  assert.equal(run.reports.length, 2)
+  run.layout.rocks.splice(0, run.layout.rocks.length, 85)
+  const draft = parse(run, 'G1 recalculate route')
+  assert.equal(run.reports.length, 2)
+  assert.match(draft.commit!(), /S1 and S2.*recalculate/)
+  assert.equal(run.reports.length, 0)
+  const visited = run.ships.map(() => new Set<number>())
+  for (let i = 0; i < 250; i++) {
+    run.advance(100)
+    for (const [j, u] of run.ships.entries()) {
+      assert.notEqual(u.p.i, 85)
+      assert.equal(u.queue[1], queued[j])
+      visited[j].add(u.p.i)
+    }
+  }
+  assert.ok(visited.every((seen) => seen.has(89) && seen.has(91)))
+})
+
+test('recalculation respects committed steps, saved orders and single-point patrol origins', () => {
+  const run = groupRoute([83, 84], 'g1ph92')
+  run.advance(500)
+  const actions = run.ships.map((u) => u.action)
+  assert.ok(actions.every((a) => a!.start < run.now && a!.at > run.now))
+  parse(run, 'G1rc').commit!()
+  for (const [i, u] of run.ships.entries()) assert.equal(u.action, actions[i])
+  const saved = decodeRun(encodeRun(run), run.layout)
+  for (const game of [saved, run]) {
+    game.advance(1500)
+    assert.deepEqual(game.ships.map((u) => u.queue[0].origin!.i), [83, 84])
+    assert.ok(game.ships.every((u) => !u.queue[0].recalculate))
+  }
+  assert.equal(encodeRun(saved), encodeRun(run))
+})
+
+test('manual recalculation routes around a teammate without resuming its held order', () => {
+  const run = groupRoute([83, 84], 'g1ph90h92')
+  const [rear, front] = run.ships
+  assert.equal(rear.action?.to, front.p)
+  parse(run, 'S2 stop').commit!()
+  assert.ok(front.held)
+  parse(run, 'G1 recalc').commit!()
+  assert.notEqual(rear.action?.to, front.p)
+  assert.equal(rear.action?.kind, 'move')
+  run.advance(5000)
+  assert.ok(front.held)
+  assert.equal(front.p, cells[84])
+  assert.ok(rear.p.x > front.p.x)
 })

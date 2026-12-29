@@ -1,5 +1,5 @@
 import { firstOfficer } from './status'
-import { namedAddition, namePrefix } from './spacing'
+import { groupVerb, namedAddition, namePrefix } from './spacing'
 import { hex, type Run } from '../simulation/sandbox'
 import type { Preview } from './sandbox'
 
@@ -106,7 +106,21 @@ export function groupCommand(
       const text = 'Captain, I have no ships left in ' + id + '.'
       return /^(s|status)$/i.test(body) ? { sender, text, commit: () => text } : { text: sender + ' has no live ships.' }
     }
-    const orders = members.map((ship) => shipCommand(ship + ' ' + body))
+    const verb = groupVerb(body, run.ships.filter((u) => members.includes(u.id)))
+    if (/^(?:recalc|recalc?ulate)(?:\s*route)?$/i.test(verb)) {
+      return {
+        sender,
+        recognized: id + ' recalculate route',
+        text: sender + ' · Recalculate active routes',
+        commit: () => {
+          const pilots = run.recalculateRoutes(members)
+          return pilots.length
+            ? `Captain, I've ordered ${shipList(pilots)} to recalculate their routes. They'll keep their destinations and queued orders.`
+            : `Captain, no ships in ${id} have an active route I can recalculate.`
+        },
+      }
+    }
+    const orders = members.map((ship) => shipCommand(ship + ' ' + verb))
     const { overlay, match, follow } = orders[0]
     // Keep individual routes for drawing without submitting members as separate commands.
     const map = { overlay, match, follow, memberPreviews: orders }
@@ -126,7 +140,7 @@ export function groupCommand(
       text: sender + ' · ' + body + ' · ' + members.join(', ') +
         (urgent ? ' · Clears all group and individual orders for these ships.' : ''),
       commit: () => {
-        const replies = orders.map((order) => order.commit!().replace(/^S\d+ · /, ''))
+        const replies = commitMembers(run, orders).map((reply) => reply.replace(/^S\d+ · /, ''))
         const cleared = urgent ? "I've cleared all group and individual orders for " + shipList(members) + '. ' : ''
         if (shared)
           return cleared + `Captain, the first ship to reach ${hex(goal)} will take that hex. The others will take free neighboring hexes.`
@@ -154,4 +168,10 @@ export function linkGroupOrders(orders: Preview[], sender?: string) {
       order.formation = formations?.[index]
     }
   }
+}
+
+export function commitMembers(run: Run, orders: Preview[]) {
+  const first = orders[0].issuedOrders?.[0]
+  const commit = () => orders.map((order) => order.commit!())
+  return first?.formation && first.patrol ? run.issuePatrolGroup(commit) : commit()
 }

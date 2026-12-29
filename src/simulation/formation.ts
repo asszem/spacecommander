@@ -45,6 +45,38 @@ function admitWaitingShip(cycle: Pilot[], ships: Pilot[]) {
     cycle.splice(index + 1, 0, entrant)
     return
   }
+
+  // In a single-file passage there is no triangle to rotate through.
+  // Exchange with the oldest waiting ship and route the displaced pilot
+  // back through its original cell before continuing its patrol.
+  if (!cycle.every((u) => u.queue[0].marks?.[0])) return
+  // Let a newly admitted pilot cross before displacing another.
+  if (cycle.some((u) => u.queue[0].admitted)) {
+    for (const u of cycle) delete u.queue[0].admitted
+    return
+  }
+  for (const entrant of waiting) {
+    const blocker = cycle.find((u) => u.p === entrant.action!.to)
+    const order = blocker?.queue[0]
+    if (!blocker || !order?.patrol || !entrant.queue[0].patrol || order.currentMark === false) continue
+    const line = [blocker, entrant]
+    let tail = entrant
+    while (true) {
+      const next = waiting.find((u) => u.action!.to === tail.p && u.queue[0].patrol && !line.includes(u))
+      if (!next) break
+      line.push(next)
+      tail = next
+    }
+    entrant.queue[0].admitted = true
+    const cells = line.map((u) => u.p)
+    const steps = [...cells.slice(1), ...cells.slice(0, -1).reverse()]
+    order.path!.unshift(...steps)
+    order.marks!.unshift(...steps.map(() => false))
+    order.left += steps.length
+    if (order.approach) order.approach += steps.length
+    cycle.splice(0, cycle.length, blocker, entrant)
+    return
+  }
 }
 
 // A closed chain can rotate in one atomic arrival. Never pull a resting,
@@ -94,6 +126,14 @@ export function coordinateCrossings(ships: Pilot[], rocks: number[], startMove: 
       .map((u) => [u.p, u]),
   )
   for (const [cell, leader] of departing) {
+    // A previous scheduling pass may already have launched part of
+    // this column. Trace it to the tail before admitting another follower.
+    const moving = ships.find((u) => u.action?.move && u.action.to === cell)
+    if (moving) {
+      if (moving.queue[0]?.formation === leader.queue[0]?.formation && moving.action!.at >= leader.action!.at)
+        departing.set(moving.p, moving)
+      continue
+    }
     const follower = ships.find(
       (u) =>
         u.action?.kind === 'retry' &&

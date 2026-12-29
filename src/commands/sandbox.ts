@@ -2,7 +2,7 @@ import { queueCommand } from './queue'
 import { replyLabel, replyCommand, replyTitle, tokenizeReply } from './replies'
 import { intervalLabel } from '../simulation/obstruction'
 import { groupAddress } from './groupAddress'
-import { groupAdd, groupCommand, linkGroupOrders } from './groups'
+import { commitMembers, groupAdd, groupCommand, linkGroupOrders } from './groups'
 import { alertTitle, inquiry } from './status'
 import { expandCommand, hexPrefix, namedAddition, namePrefix, separateTokens, shipSelection, shortcuts } from './spacing'
 import { location, projected } from './location'
@@ -138,7 +138,7 @@ export function parse(run: Run, input: string): Preview {
       batch: orders,
       recognized: result.recognized?.replace(/^S\d+\b/, ids.join(' ')),
       completion: first.completion?.replace(/S\d+|Ship\d+/i, ids.join(' ')),
-      commit: invalid < 0 ? () => orders.map((o) => o.commit!()).join('\n') : undefined,
+      commit: invalid < 0 ? () => commitMembers(run, orders).join('\n') : undefined,
     }
   })
   if (batch.length === 1) return batch[0]

@@ -1,5 +1,5 @@
 import type { Run } from '../simulation/sandbox'
-import { separateTokens } from './spacing'
+import { availableActions, separateTokens } from './spacing'
 
 type Address = {
   command: string
@@ -12,7 +12,8 @@ const fold = (text: string) => text.normalize('NFC').toLowerCase()
 // complete fragment, then a compact suffix such as "mH92" or "as2".
 function commandSuffix(body: string) {
   const verb = separateTokens(body).trim().split(/\s+/)[0]
-  return /^(?:a|add|n|name|d|delete|disband|m|move|p|patrol|f|follow|s|status|h|help|sto|stop|r|resume|wait|navigate|recharge|remain|cancel|[ew]|[ns][ew]|north(?:east|west)?|south(?:east|west)?|east|west|left|right|up|down|h\d+|\d+)!?$/i.test(verb)
+  if (verb && availableActions([], true).some((action) => action.startsWith(verb.toLowerCase()))) return true
+  return /^(?:a|add|n|name|d|delete|disband|m|move|p|patrol|f|follow|s|status|h|help|sto|stop|r|resume|rc|recalc?ulate|wait|navigate|recharge|remain|cancel|[ew]|[ns][ew]|north(?:east|west)?|south(?:east|west)?|east|west|left|right|up|down|h\d+|\d+)!?$/i.test(verb)
 }
 
 export function groupAddress(input: string, groups: Run['groups']): Address {

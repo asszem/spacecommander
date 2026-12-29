@@ -1,7 +1,7 @@
 import { cells, width, height, step, neighbors, type Cell } from '../board'
 import { defaults, match } from '../config'
 import { accountWait, duration, intervalLabel, reportWait, retryObstacle, type BridgeMessage } from './obstruction'
-import { applyDetour } from './detour'
+import { applyDetour, recalculateRoute } from './detour'
 import { resolveMoves } from './arrivals'
 import type { Arrival } from '../combat/motion'
 import { coordinateCrossings, reserveApproaches } from './formation'
@@ -30,6 +30,8 @@ export type Order = {
   tracked?: Cell
   patrol?: Cell[]
   approach?: number
+  recalculate?: boolean
+  admitted?: boolean
   currentMark?: boolean
   origin?: Cell
   trail?: Cell[]
@@ -193,7 +195,9 @@ export class Run {
       const marks: boolean[] = []
       let from = start
       for (const [i, end] of o.patrol.entries()) {
-        const leg = this.search(u, from, end) ?? (o.formation && this.search(u, from, end, false, true))
+        // Let a column follow its front ship instead of routing every
+        // follower around teammates that are about to vacate their cells.
+        const leg = this.search(u, from, end, false, !!o.formation)
         if (!leg) return this.problem(u, end)
         path.push(...leg)
         marks.push(...leg.map((_, j) => j === leg.length - 1))
@@ -328,6 +332,30 @@ export class Run {
         : 'We will recharge to ' + match.recoveryReserve + ' energy and resume.')
     )
   }
+  recalculateRoutes(members: string[]) {
+    const pilots = this.ships.filter((u) =>
+      members.includes(u.id) && u.queue.length && !u.held && !u.recover && !u.rest && !u.interrupt &&
+      (!u.report || u.report.choices.includes('Navigate')))
+    for (const u of pilots) {
+      this.resolve(u, 'recalculate route')
+      u.queue[0].recalculate = true
+      // Finish a step already in flight before using the new starting hex.
+      if (u.action?.kind !== 'brake' && !(u.action?.move && this.now > u.action.start)) u.action = undefined
+    }
+    if (pilots.length) this.schedule()
+    return pilots.map((u) => u.id)
+  }
+  private batchingPatrol = false
+  issuePatrolGroup(commit: () => string[]) {
+    // All members must have the order before the first route is planned.
+    this.batchingPatrol = true
+    try {
+      return commit()
+    } finally {
+      this.batchingPatrol = false
+      this.schedule()
+    }
+  }
   issue(u: Pilot, orders: Order[], mode: 'append' | 'replace' | 'replaceAll', hold = false) {
     const urgent = mode !== 'append'
     // Keep the committed step until arrival. Later submissions must survive braking.
@@ -351,7 +379,7 @@ export class Run {
       if (!active || (u.interrupt?.length === 0 && u.queue.length === 1)) u.held = false
       u.queue.push(...orders)
     }
-    this.schedule()
+    if (!this.batchingPatrol) this.schedule()
     return (
       u.id +
       ' · ' +
@@ -413,6 +441,7 @@ export class Run {
   }
   private prepare(u: Pilot, edited = false): void {
     if (u.report || u.action?.kind === 'brake' || u.interrupt) return
+    if (u.queue[0]?.recalculate && !u.action?.move) recalculateRoute(this, u)
     if (u.action?.kind === 'retry') {
       if (u.action.at > this.now && u.action.reportEveryMs === undefined) return
       if (u.action.searching && !this.findWay(u)) return
@@ -479,7 +508,7 @@ export class Run {
     if (!to && a?.reportEveryMs !== undefined) return this.obstructed(u, 'We have reached the edge of the board.')
     if (to && (o.patrol || a?.kind === 'retry' || this.teammate(u, to)) && this.obstacle(to, u)) {
       // Give a moving peer one tick to vacate before changing the route.
-      if (a?.kind === 'retry' && a.reportEveryMs === undefined && this.teammate(u, to) &&
+      if (a?.kind === 'retry' && a.reportEveryMs === undefined && (this.teammate(u, to) || (o.patrol && o.formation)) &&
           !o.goal && applyDetour(this, u, true)) return this.prepare(u)
       return this.obstructed(u, this.problem(u, to), to)
     }
@@ -509,9 +538,13 @@ export class Run {
   private arrived(u: Pilot, p: Cell) {
     const o = u.queue[0]
     if (o.patrol) {
-      const mark = o.marks!.shift()!
+      let mark = o.marks!.shift()!
       if (o.approach) o.approach--
-      else {
+      else if (!mark && !o.currentMark && o.trail!.at(-1) === p) {
+        // A temporary step aside and back is not part of the return leg.
+        o.trail!.pop()
+        mark = o.past!.pop()!
+      } else {
         o.trail!.push(u.p)
         o.past!.push(o.currentMark ?? true)
       }

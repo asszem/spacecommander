@@ -33,6 +33,7 @@ const guide = [
       'G1 [m]ove NE 3 · Order every member together.',
       'G1!mNE3 · Clear every member’s group and individual orders, then move northeast three hexes.',
       'G1 [m]ove H12 · The first ship takes H12. The others stop on free neighboring hexes.',
+      'G1 [rc] · Recalculate active routes around obstacles and other ships.',
       'G1 [d]isband · Remove the group.',
       'G [l]ist · Ask the XO for all groups and their ships.',
     ],
