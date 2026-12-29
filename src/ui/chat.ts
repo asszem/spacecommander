@@ -1,4 +1,4 @@
-import { playerPrefix } from '../commands/player'
+import { playerPrefix, renameSuffix } from '../commands/player'
 import { replyLabel } from '../commands/replies'
 import { alertTitle } from '../commands/status'
 import type { Message } from '../simulation/players'
@@ -37,7 +37,8 @@ export function chatCard(
     if (prefix) {
       const name = document.createElement('span')
       const rename = !item.switchId
-      name.textContent = item.command.slice(prefix[0].length).replace(/\s+rename$/i, '')
+      const rest = item.command.slice(prefix[0].length)
+      name.textContent = rename ? rest.replace(renameSuffix, '') : rest
       tint(name, item.switchId ? ownerColor(item.switchId) : playerColor)
       card.append(prefix[0], name, rename ? ' rename' : '')
     } else chatCommand(card, item.command)

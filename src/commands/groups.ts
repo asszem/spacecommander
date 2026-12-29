@@ -1,3 +1,4 @@
+import { isPrefix } from './prefix'
 import {cancelWeapons} from '../simulation/weaponOrders'
 import { combineOperations, enqueueGroup } from '../simulation/groupOperations'
 import { groupQueue, groupSummary } from './groupQueue'
@@ -36,8 +37,8 @@ export function combineGroups(run: Run, groups: Run['groups'], input: string, ur
   const first = groups.get(into)!
   const from = idList(sources)
   const option = (match[4] ?? '').trim().replace(/\s+/g, ' ')
-  const retain = /^(R|RETAIN(?: ORDERS)?)$/.test(option)
-  const clear = /^(C|CLEAR(?: ORDERS)?)$/.test(option)
+  const retain = isPrefix(option, 'Retain orders')
+  const clear = isPrefix(option, 'Clear orders')
   const cancel = urgent || !!match[5] || clear
   if (retain && cancel) return { text: 'Remove ! to retain orders.' }
   const commandOptions = cancel || retain ? undefined : {

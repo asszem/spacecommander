@@ -181,7 +181,7 @@ export function weaponCommand(
         ...run.objects,
         ...(follow ? [] : [...axes, ...cells.map((p) => 'H' + (p.i + 1))]),
       ]
-  const [target, power, ...extra] = action[2].split(/POWER|P/)
+  const [target, power, ...extra] = action[2].split(/P(?:O(?:W(?:ER?)?)?)?/)
   if (charging && target) return { text: 'Charge takes Power only.' }
   if (!charging && !targets.includes(target)) {
     const options = targets.filter((t) => t.startsWith(target))
@@ -218,7 +218,7 @@ export function weaponCommand(
           : 'Choose Maximum, a percentage or an exact energy amount.',
       commandOptions: { address: prefix + ' Power', options: ['Maximum', '50%', '30'] },
     }
-  const value = stored ? 'stored' : power === 'MAXIMUM' ? 'M' : power
+  const value = stored ? 'stored' : power && 'MAXIMUM'.startsWith(power) ? 'M' : power
   const freeEnergy = (u: Pilot) => u.e + u.charge
   const estimate = (u: Pilot) => {
     if (!urgent && pendingCharge.has(u)) return pendingCharge.get(u)!

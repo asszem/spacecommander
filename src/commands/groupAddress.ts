@@ -11,8 +11,8 @@ const fold = (text: string) => text.normalize('NFC').toLowerCase()
 // A name can contain spaces. Prefer a command after a separator, then a
 // complete fragment, then a compact suffix such as "mH92" or "as2".
 function commandSuffix(body: string) {
+  if ('comm'.startsWith(body.toLowerCase())) return true
   if(/^(?:n(?:avigation|[tfpsrq])|w(?:eapons|[fcdq]|$)|m(?:anagement|[arcdnl])|ff)/i.test(body))return true
-  if (/^(?:c|comm)$/i.test(body)) return true
   if (body === '!' || /^(?:a\d+|q(?:ueue)?(?:n(?:ext)?|\d+[ed]?)|(?:remove|r)s\d+)/i.test(body)) return true
   const verb = separateTokens(body).trim().split(/\s+/)[0]
   if (verb && availableActions([], true).some((action) => action.startsWith(verb.toLowerCase()))) return true

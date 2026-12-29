@@ -1,4 +1,5 @@
-import type { Run } from '../simulation/sandbox'
+import { isPrefix, prefixLength, queueArgument } from './prefix'
+import { headings, type Run } from '../simulation/sandbox'
 import type { Preview } from './sandbox'
 import { availableActions } from './spacing'
 
@@ -26,25 +27,20 @@ const strip = (s: string) => s.replace(/^[\s-]+/, '')
 // MA is the complete Management Add path, even though it also prefixes Management.
 function read(level: string, input: string) {
   const entries = Object.entries(levels[level])
+  // Prefer the longest match (Recal... over Re...), but keep MA for Management Add.
+  let best = 1
+  let matched = ''
   for (const [, name] of entries) {
-    const full = new RegExp('^' + name.replaceAll(' ', '[\\s-]*'), 'i').exec(input)
-    if (full) return { name, rest: input.slice(full[0].length) }
+    const length = prefixLength(input, name)
+    if (length <= best) continue
+    if (name === 'Management' && length === 2) continue
+    // A compact name beginning with A belongs to the N shortcut (MNAnna).
+    if (name === 'Name' && length < name.length && /\S/.test(input[length] ?? '')) continue
+    if (name === 'Travel' && /^tright/i.test(input)) continue
+    best = length
+    matched = name
   }
-  const token = input.match(/^[a-z]+/i)?.[0].toLowerCase() ?? ''
-  if (level !== 'root' && token.length > 2) {
-    for (let i = token.length - 1; i >= 2; i--) {
-      const partial = entries.filter(([, name]) => name.toLowerCase().startsWith(token.slice(0, i)))
-      if (
-        partial.length === 1 &&
-        /^(?:travel|follow|patrol|add)$/i.test(partial[0][1]) &&
-        /^(?:ne|nw|se|sw|[neswhco])$/.test(token.slice(i))
-      )
-        return { name: partial[0][1], rest: input.slice(i) }
-    }
-  }
-  const matches = entries.filter(([, name]) => name.toLowerCase().startsWith(token))
-  if (token.length > 1 && matches.length === 1 && !(level === 'root' && token === 'ma'))
-    return { name: matches[0][1], rest: input.slice(token.length) }
+  if (matched) return { name: matched, rest: input.slice(best) }
   for (const [key, name] of entries.sort(([a], [b]) => b.length - a.length))
     if (input.toLowerCase().startsWith(key.toLowerCase())) return { name, rest: input.slice(key.length) }
 }
@@ -131,7 +127,7 @@ export function hierarchy(
     }
   }
   if (!body) return menu('root')
-  if (canComm && /^(?:c|comm)$/i.test(body.trim()))
+  if (canComm && isPrefix(body.trim(), 'Comm'))
     return { ...base, comm: id, text: 'Open direct communication with ' + id, commandOptions: { address, options: ['Comm'] } }
   if (/^n[esw]\d+$/i.test(body))
     return invalid(
@@ -139,7 +135,8 @@ export function hierarchy(
     )
   if (/^m(?:ove)?(?:[nesw]+|h|o|c)?\d+/i.test(body) && !/^mn/i.test(body))
     return invalid('Use ' + id + 'NT for Travel. Use Ship3 for a ship destination.')
-  const root = read('root', body)
+  const addingNamedGroup = selected && /^man/i.test(body) && !/^management/i.test(body)
+  const root = read('root', addingNamedGroup ? 'm ' + body.slice(1) : body)
   if (/^f$/i.test(body)) return menu('root', 'F')
   if (!root && !/^(?:di|q|[ewnpfragd]|move)/i.test(body))
     return { ...invalid('Command is not recognized.'), note: 'Command is not recognized.' }
@@ -148,8 +145,17 @@ export function hierarchy(
       /^di/i.test(body) ? 'Use ' + id + 'WD to discharge or ' + id + 'MD to disband.' : undefined,
     )
   const system = levels[root.name] ? root.name : ''
-  const tail = strip(root.rest)
+  let tail = strip(root.rest)
+  // MA is only an Add shortcut for groups. On ships it can abbreviate Management.
+  if (!group && system === 'Management' && /^ma/i.test(body) && /^a/i.test(tail))
+    tail = strip(tail.slice(1))
+  // A compact child shortcut may also be the next letter in its parent (NavigaTE).
+  if (system && tail && !read(system, tail) && body.length - root.rest.length < system.length) {
+    const previous = body.slice(body.length - root.rest.length - 1)
+    if (read(system, previous)) tail = previous
+  }
   if (system && !tail) return menu(system)
+  if (system === 'Navigation' && group && /^re$/i.test(tail.trim())) return menu(system, 'Re')
   const action = system ? read(system, tail) : root
   if (!action) return invalid()
   const { name, rest } = action
@@ -174,7 +180,7 @@ export function hierarchy(
     return invalid()
   const targeting = name === 'Travel' && /^t/i.test(args)
   if (targeting) {
-    args = strip(args.replace(/^(?:target|t)/i, '')).replace(/^ship\s*/i, 'S').trimEnd().toUpperCase()
+    args = strip(args.slice(prefixLength(args, 'Target'))).replace(/^sh(?:ip?)?\s*/i, 'S').trimEnd().toUpperCase()
     const address = prefix + ' Navigation Travel Target'
     const options = [
       ...run.fleet.map((ship) => ship.id).filter((ship) => !members.includes(ship)),
@@ -199,12 +205,20 @@ export function hierarchy(
   }
   const directional = name === 'Travel' && /^d(?!own)/i.test(args)
   if (directional) {
-    args = strip(args.replace(/^(?:direction|d)/i, ''))
-    if (args && !/^(?:north(?:east|west)?|south(?:east|west)?|east|west|ne|nw|se|sw|[nesw])(?=[\s\d,!]|$)/i.test(args))
-      return invalid('Choose a direction such as N or NW.')
+    const length = prefixLength(args, 'Direction')
+    let heading = strip(args.slice(length))
+    const valid = (value: string) => {
+      const token = value.match(/^[a-z]+/i)?.[0] ?? ''
+      return /^(ne|nw|se|sw)$/i.test(token) || headings.slice(0, 8).some((word) => isPrefix(token, word))
+    }
+    // In DirEast the E starts East. A complete Direction always takes priority.
+    if (heading && !valid(heading) && length > 1 && length < 'Direction'.length && !/^\d/.test(heading))
+      heading = args.slice(length - 1)
+    if (heading && !valid(heading)) return invalid('Choose a direction such as N or NW.')
+    args = heading
   }
   if (name === 'Travel' && /^h/i.test(args)) {
-    const target = args.replace(/^(?:hex|h)\s*/i, '')
+    const target = args.slice(prefixLength(args, 'Hex')).trimStart()
     if (!target) {
       const path = prefix + ' Navigation Travel Hex'
       return {
@@ -218,9 +232,14 @@ export function hierarchy(
     if (!/^\d/.test(target)) return invalid('Enter a destination number after Hex.')
     args = 'H' + target
   }
-  if (name === 'Travel' && !targeting) args = args.replace(/^s(?=\d)/i, 'south ').replace(/^ship\s*(\d+)/i, 'S$1')
-  if (name === 'Queue' && !/^(?:n(?:ext)?|\d+[ -]*(?:e(?:xecute)?|d(?:elete)?)?)?$/i.test(args))
-    return invalid()
+  if (name === 'Travel' && !targeting) args = args.replace(/^s(?=\d)/i, 'south ').replace(/^sh(?:ip?)?\s*(\d+)/i, 'S$1')
+
+  if (name === 'Queue') {
+    const argument = queueArgument(args.trim())
+    if (argument === undefined) return invalid()
+    args = argument
+  }
+  if (name === 'Add' && isPrefix(args.trim(), 'All')) args = 'All'
   // Existing order handlers use the simulation's internal verbs. Only translate
   // after resolving a full path, so a system can never issue an order on its own.
   const verb = name === 'Travel' ? 'move' : name === 'Queue' && system === 'Weapons' ? 'QW' : name

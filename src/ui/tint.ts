@@ -1,4 +1,4 @@
-import { playerPrefix } from '../commands/player'
+import { playerPrefix, renameSuffix } from '../commands/player'
 import { color, backdrop } from '../rendering/arena'
 
 export function tint(element: HTMLElement, ink: string) {
@@ -53,7 +53,7 @@ export function commandInk(input: HTMLInputElement) {
     if (address && ownerInk) {
       const name = document.createElement('span')
       const rest = input.value.slice(address[0].length)
-      name.textContent = rest.replace(/\s+rename\s*$/i, '')
+      name.textContent = rest.replace(renameSuffix, '')
       tint(name, ownerInk)
       mirror.replaceChildren(address[0], name, rest.slice(name.textContent.length))
     } else if (!address) tintIds(mirror)

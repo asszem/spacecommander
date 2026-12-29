@@ -1,0 +1,125 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { fresh, Run } from '../src/simulation/sandbox'
+import { parse } from '../src/commands/sandbox'
+import { choices } from '../src/ui/completion'
+
+function fleet() {
+  const run = new Run(fresh())
+  run.paused = true
+  run.addShip(91)
+  parse(run, 'G1MAS1').commit!()
+  parse(run, 'G2MAS2').commit!()
+  return run
+}
+
+function prefixes(word: string, start = 1) {
+  return Array.from({ length: word.length - start + 1 }, (_, i) => word.slice(0, i + start))
+}
+
+test('direct Comm recognizes every prefix without Tab', () => {
+  const run = fleet()
+  for (const id of ['S1', 'G1']) {
+    for (const word of prefixes('Comm')) {
+      for (const input of [(id + word).toLowerCase(), id + ' ' + word]) {
+        const draft = parse(run, input)
+        assert.equal(draft.comm, id, input)
+        assert.equal(choices(run, input, draft).options[0].value, id + ' Comm ', input)
+      }
+    }
+  }
+})
+
+test('intermediate prefixes produce the same preview as expanded commands', () => {
+  const run = fleet()
+  const cases: [string, string, string, number?][] = [
+    ['', 'Ship', '1S'],
+    ['', 'Group', '1S'],
+    ['G', 'List', ''],
+    ['XO', 'Help', ''],
+    ['XO', 'Status', ''],
+    ['S1', 'Status', ''],
+    ['G1', 'Help', ''],
+    ['S1', 'Navigation', 'TE2'],
+    ['S1', 'Management', 'N Blue'],
+    ['S1', 'Weapons', 'CP10'],
+    ['S1N', 'Travel', 'NE2'],
+    ['S1NT', 'Direction', 'SE2'],
+    ['S1NT', 'Hex', '42'],
+    ['S1NT', 'Target', 'S2'],
+    ['S1N', 'Patrol', 'H42'],
+    ['S1N', 'Follow', 'S2'],
+    ['S1W', 'Charge', 'P10'],
+    ['S1WC', 'Power', '10'],
+    ['S1WCP', 'Maximum', ''],
+    ['S1W', 'Fire', 'S2P10'],
+    ['S1', 'Follow and Fire', 'S2P10', 2],
+    ['G1M', 'Remove', 'S1'],
+    ['G1M', 'Add', 'S2'],
+    ['G1MA', 'All', ''],
+    ['G1M', 'Disband', ''],
+    ['G1M', 'Combine', 'G2'],
+    ['G1MCG2', 'Retain orders', ''],
+    ['G1MCG2', 'Clear orders', ''],
+    ['S1M', 'Leave group', ''],
+    ['G1N', 'Recalculate route', '', 3],
+    ['S1NTH42', 'After group orders', ''],
+    ['S1NTH42', 'Leave group', ''],
+    ['S1NTH42', 'Now, then rejoin', ''],
+  ]
+  for (const [before, label, after, start] of cases) {
+    const expected = parse(run, [before, label, after].join(' ').trim())
+    assert.ok(expected.commit, label)
+    for (const word of prefixes(label, start)) {
+      for (const space of ['', ' ']) {
+        const input = [before, word, after].join(space).trim()
+        const actual = parse(run, input)
+        assert.ok(actual.commit, input)
+        assert.equal(actual.text, expected.text, input)
+      }
+    }
+  }
+})
+
+test('queue edits and shortcuts preserve their meaning', () => {
+  const run = new Run(fresh())
+  for (const input of ['S1NTE', 'S1NTW', 'S1WCP10', 'S1WCP20']) parse(run, input).commit!()
+  for (const system of ['S1N', 'S1W']) {
+    for (const queue of prefixes('Queue')) {
+      for (const label of ['Next', 'Execute', 'Delete']) {
+        for (const word of prefixes(label)) {
+          const input = system + queue + (label === 'Next' ? '' : '2') + word
+          assert.ok(parse(run, input).commit, input)
+        }
+      }
+    }
+  }
+  assert.equal(parse(run, 'S1MNAnna').text, "S1 · Name 'Anna'")
+  assert.equal(parse(run, 'S1NTDShip2').commit, undefined)
+  assert.equal(parse(run, 'S1NTDirection2').commit, undefined)
+})
+
+test('player, contact and rename prefixes preserve names and matching players', () => {
+  const run = fleet()
+  run.editPlayer('Anna', '#ff8669')
+  run.editPlayer('Leo', '#ff2255')
+  for (const word of prefixes('Player')) {
+    assert.equal(parse(run, word + 'Anna').switchId, 2, word)
+    assert.equal(parse(run, word + ' Anna').switchId, 2, word)
+  }
+  for (const word of prefixes('Contact')) assert.equal(parse(run, word + 'Anna').contactName, 'Anna', word)
+  for (const word of prefixes('rename'))
+    assert.equal(parse(run, 'Player Grace ' + word).text, 'Rename ' + run.player.name + ' to Grace')
+  assert.equal(parse(run, 'PLeo').switchId, 3)
+})
+
+test('ambiguous group navigation prefix offers both available options without submitting', () => {
+  const run = fleet()
+  parse(run, 'G1NTE').commit!()
+  parse(run, 'G1NS').commit!()
+  const draft = parse(run, 'G1NRe')
+  assert.equal(draft.commit, undefined)
+  assert.deepEqual(draft.commandOptions?.options, ['Resume', 'Recalculate route'])
+  assert.ok(parse(run, 'G1NR').commit)
+  assert.ok(parse(run, 'G1NRc').commit)
+})

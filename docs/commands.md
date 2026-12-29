@@ -4,6 +4,15 @@ Type a command in the Command Input and press **Enter**. Commands and shortcuts 
 
 The tables pair short inputs with their expanded meaning. Substitute live ship IDs (`S1`), contacts (`C1`), group IDs (`G1`), hex IDs (`H3`), asteroid IDs (`O1`) and active alert IDs (`A1`). Spaces and hyphens can separate command tokens. Keep names and multi-digit numbers intact.
 
+## Prefix matching
+
+Every command and nested subcommand accepts its shortcut, every unambiguous prefix and the full label. This rule also applies to new and updated commands. Use any capitalization and press **Enter** without first pressing Tab. The same matching rules apply in direct channels.
+
+- `g1c`, `G1Co`, `g1com` and `G1 Comm` open the same group channel.
+- `S1 Nav Tra Dir NW 2` and `S1NTDNW2` travel northwest two hexes. `S1NQu2Del` deletes the second navigation order.
+- Explicit shortcuts and complete words take priority. For example, `G1MA` means Management Add. Use `G1 Man` for the Management menu. `G1NRe` can mean Resume or Recalculate route. Use `R` or `Rc` to choose.
+- When a prefix has several meanings, the preview offers matching choices. Type more letters or use Tab. Separate tokens with spaces if they overlap. For example, `DirectionW` means Direction West. Use `Dir NW` for northwest. Keep a space before a name after an abbreviated Name command, as in `S1 M Na Anna`. The shortcut `S1MNAnna` preserves the full name.
+
 ## Players and contacts
 
 With multiple players, use the Crew channel selector or type `Player` followed by a name. The root shortcut is **P**. Both `pAnna` and `P Anna` switch to Anna. Tab and Shift+Tab cycle matching names. Matching ignores case, accepts a unique prefix and gives the full name priority. An ambiguous or missing name leaves you in the same crew.
@@ -13,7 +22,7 @@ With multiple players, use the Crew channel selector or type `Player` followed b
 | `Player Anna` | Switch to Anna. The clock keeps its current state. |
 | `Player Anna Maria rename` | Rename the active player to Anna Maria. This never switches players. |
 
-Names can include spaces and accents. Choose a unique name and color. Omit commas, exclamation marks and the final word `rename` in names. Send Player commands separately from orders and Execute. With one player, use **Players** to edit the name or add someone.
+A trailing prefix of `rename` (such as `ren`) renames the active player if the entire input after Player does not match an existing player name or name prefix. Names can include spaces and accents. Choose a unique name and color. Omit commas, exclamation marks and the final word `rename` in names. Send Player commands separately from orders and Execute. With one player, use **Players** to edit the name or add someone.
 
 Each crew has its own S, G and A numbers, named ships and groups, history and alert replies. `XO`, `G list` and `G1MAA` only see your fleet. Switching clears the draft and route overlays. Other crews keep flying. The selector shows unread alert counts. Reading a channel leaves unanswered alerts open.
 

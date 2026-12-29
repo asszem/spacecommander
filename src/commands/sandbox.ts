@@ -94,7 +94,13 @@ export function parse(run: Run, input: string): Preview {
 }
 
 function parseOrders(run: Run, input: string): Preview {
-  const commands = splitOrders(input, run.groups)
+  const commands = splitOrders(input, run.groups).map((part) =>
+    part
+      .replace(/^(\s*!?\s*)(sh(?:ip?)?|gr(?:o(?:up?)?)?|al(?:e(?:rt?)?)?)\s*(?=\d)/i,
+        (_, before, label) => before + label[0])
+      .replace(/^\s*gr(?:o(?:up?)?)?\s*(?=l(?:i(?:st?)?)?\s*$)/i, 'G ')
+      .replace(/^\s*x(?=\s*(?:$|[hs]))/i, 'XO'),
+  )
   // Stage membership edits so later commands see them without mutating a draft.
   const groups = new Map(run.groups)
   const pendingCharge = new Map<Pilot, number>()
@@ -303,7 +309,12 @@ function parseOrders(run: Run, input: string): Preview {
 
 export function splitOrders(input: string, groups?: Run['groups']) {
   const commands: string[] = []
-  for (const part of input.replace(hexPrefix, '').split(/,(?!\s*then rejoin\b)/i)) {
+  for (const part of input.replace(hexPrefix, '').split(',')) {
+    const last = commands.at(-1)
+    if (last && /now$/i.test(last) && 'thenrejoin'.startsWith(part.toLowerCase().replace(/\s/g, ''))) {
+      commands[commands.length - 1] += ',' + part
+      continue
+    }
     const leg = /^\s*([a-z]+)\s+(\d+)\s*!?\s*$/i.exec(separateTokens(part))
     const previousInput = commands.at(-1) ?? ''
     const prior = separateTokens(

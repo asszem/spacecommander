@@ -1,3 +1,4 @@
+import { isPrefix } from './prefix'
 import { assignNow } from '../simulation/groupOperations'
 import type { Run } from '../simulation/sandbox'
 import type { Preview } from './sandbox'
@@ -13,8 +14,11 @@ export function individual(
   const u = run.fleet.find((ship) => ship.id === id)
   if (!u) return parse(command)
   const leave = /^\s*s(?:hip)?\d+\s*(?:l|leave(?: group)?)\s*$/i.test(command)
-  const suffix = /(?:\s+(after group orders|now,? then rejoin|leave group)|(?<=\d|\s)([anl]))\s*$/i.exec(command)
-  let mode = (suffix?.[1] ?? suffix?.[2])?.[0].toLowerCase()
+  const candidate = /(?<=\d|\s)([anl][a-z, ]*)$/i.exec(command.trimEnd())
+  const suffix = candidate && options.some((label) =>
+    isPrefix(candidate[1].replace(',', ''), label.replace(',', '')),
+  ) ? candidate : undefined
+  let mode = suffix?.[1][0].toLowerCase()
   let base = suffix ? command.slice(0, suffix.index).trim() : command.trim()
   let draft: Preview = leave ? { u, text: id + ' · Leave ' + group } : parse(base)
   // A bare N is also a direction. A policy suffix needs a complete order before it.

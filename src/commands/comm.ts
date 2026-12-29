@@ -1,3 +1,4 @@
+import { isPrefix } from './prefix'
 import { commander } from './groups'
 import { bridge } from './status'
 import { parse, splitOrders, type Preview } from './sandbox'
@@ -39,7 +40,7 @@ export function directPreview(run: Run, id: string, input: string): Preview {
   ): Preview => ({ text, note: text, path: id, commandOptions: { address: id, options: [] } })
   if (!ship && !group) return blocked(id + ' is no longer available.')
   const value = input.trim()
-  if (value && 'close'.startsWith(value.toLowerCase()))
+  if (isPrefix(value, 'Close'))
     return {
       u: ship,
       text: 'Return to the crew channel.',

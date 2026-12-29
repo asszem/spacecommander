@@ -2,17 +2,31 @@ import { foldName, playerError } from '../simulation/players'
 import type { Run } from '../simulation/sandbox'
 import type { Preview } from './sandbox'
 
-export const playerPrefix = /^\s*(?:player(?:\s+|$)|p\s*)/i
+export const playerPrefix = /^\s*p(?:l(?:a(?:y(?:er?)?)?)?)?\s*/i
+
+// In compact input the first letters of a name may also extend the verb (PLeo).
+function nameArgument(input: string, prefix: string, players: Run['players']) {
+  const value = input.slice(prefix.length).trim()
+  if (/\s$/.test(prefix) || prefix.trim().length === 1) return value
+  const raw = input.trimStart()
+  for (let i = 1; i < prefix.trim().length; i++) {
+    const candidate = raw.slice(i).trim()
+    if (players.some((player) => foldName(player.name) === foldName(candidate))) return candidate
+  }
+  return value
+}
+
+export const renameSuffix = /\s+r(?:e(?:n(?:a(?:me?)?)?)?)?\s*$/i
 
 export function playerCommand(run: Run, input: string): Preview | undefined {
   const match = playerPrefix.exec(input)
   if (!match) return
   if (run.players.length < 2) return { text: 'Add another player in Players first.' }
-  const value = input.slice(match[0].length).trim()
+  const value = nameArgument(input, match[0], run.players)
   if (/[,!]/.test(value)) return { text: 'Send Player on its own, without commas or !.' }
-  const rename = /^(.*?)\s+rename$/i.exec(value)
-  if (rename) {
-    const name = rename[1].trim()
+  const rename = renameSuffix.exec(value)
+  if (rename && !run.players.some((p) => foldName(p.name).startsWith(foldName(value)))) {
+    const name = value.slice(0, rename.index).trim()
     const error = playerError(run.players, name, run.player.color, run.active)
     if (error) return { text: error, playerChoices: [] }
     return {
@@ -53,13 +67,13 @@ export function playerCommand(run: Run, input: string): Preview | undefined {
   }
 }
 
-export const contactPrefix = /^\s*(?:contact(?:\s+|$)|c(?!\d)\s*)/i
+export const contactPrefix = /^\s*c(?!\d)(?:o(?:n(?:t(?:a(?:ct?)?)?)?)?)?\s*/i
 
 export function contactCommand(run: Run, input: string): Preview | undefined {
   const match = contactPrefix.exec(input)
   if (!match) return
-  const key = foldName(input.slice(match[0].length))
   const others = run.players.filter(p => p.id !== run.active)
+  const key = foldName(nameArgument(input, match[0], others))
   const matches = others.filter(p => foldName(p.name).startsWith(key))
   const suffix = matches.length ? null : /\s+(c\d*)$/.exec(key)
   const owner = matches.find(p => foldName(p.name) === key)

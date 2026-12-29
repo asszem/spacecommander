@@ -69,19 +69,20 @@ export const hexPrefix = /^\s*h(?!elp|\d)[\s-]*/i
 export const shipNamePrefix = /^\s*(s(?:hip)?\s*\d+)[\s-]*(?:name(?:[\s-]+|$)|n(?!orth|(?:a|am|av|avi|avig|aviga|avigat|avigate|[ew]\d*)\b)(?=[\p{L}]|[\s-]+[^\s\d-])[\s-]*)/iu
 export const namePrefix = /^\s*(g\d+)[\s-]*(?:name|n)(?:[\s-]+|$)/i
 export function namedAddition(input: string) {
-  const match = /^\s*(g\d+[\s-]*(?:add|a)[\s-]*(?:all|a|s(?:hip)?\d+(?:[\s,-]*s(?:hip)?\d+)*))[\s-]*(?:name\b|n)[\s-]*(.*)$/i.exec(input)
+  const match = /^\s*(g\d+[\s-]*(?:add|a)[\s-]*(?:all|a|s(?:hip)?\d+(?:[\s,-]*s(?:hip)?\d+)*))[\s-]*(?:na(?:me?)?\b|n)[\s-]*(.*)$/i.exec(input)
   if (match) return { addition: match[1], name: match[2].trim() }
 }
 
 export function separateTokens(input: string): string {
   input = input.replace(/^\s*group\s*(?=\d)/i, 'G').replace(/^\s*ship(?:\s+s?|s)(?=\d)/i, 'S')
   input = input.replace(/^\s*(?:group|g)[\s-]*(?=l)/i, 'G ')
-  const help = /^\s*xo[\s-]*(?:help|h(?!e))[\s-]*([a-z]*)\s*$/i.exec(input)
+  if (/^\s*xo[\s-]*hel?\s*$/i.test(input)) return input.trim().replace(/^xo[\s-]*/i, 'XO ')
+  const help = /^\s*xo[\s-]*h(?:e(?:lp?)?)?[\s-]*([a-z]*)\s*$/i.exec(input)
   if (help) return 'XO help ' + help[1]
   const rename = shipNamePrefix.exec(input)
   if (rename) return rename[1] + ' name ' + input.slice(rename[0].length)
   // Protect the name from digit and hyphen splitting just as in group-first additions.
-  const selected = /^\s*((?:s(?:hip)?\d+[\s,-]*)+g\d+)[\s-]*(?:add|a)[\s-]*(?:name\b|n)[\s-]*(.*)$/i.exec(input)
+  const selected = /^\s*((?:s(?:hip)?\d+[\s,-]*)+g\d+)[\s-]*(?:add|a)[\s-]*(?:na(?:me?)?\b|n)[\s-]*(.*)$/i.exec(input)
   if (selected) return separateTokens(selected[1]) + ' add n ' + selected[2].trim()
   const named = namedAddition(input)
   if (named) return separateTokens(named.addition) + ' n ' + named.name
@@ -129,7 +130,7 @@ export function shortcuts(input: string, alertChoices?: string[]) {
   }
   const partial = /^(s(?:hip)?\d+|g\d+|xo)\s+([a-z]{2,})$/.exec(input)
   if (partial) {
-    const match = uniquePrefix(partial[2], ['help', 'status', 'stop', 'resume'])
+    const match = uniquePrefix(partial[2], partial[1] === 'xo' ? ['help', 'status'] : ['help', 'status', 'stop', 'resume'])
     if (match) return partial[1] + ' ' + match
   }
   const request = /^(s(?:hip)?\d+|g\d+|xo)\s+(h|s|r|sto)$/.exec(input)
