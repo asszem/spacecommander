@@ -1,5 +1,5 @@
 import { replyLabel } from '../commands/replies'
-import { alertTitle, bridge } from '../commands/status'
+import { alertTitle } from '../commands/status'
 import type { Guide } from '../commands/help'
 import type { Report } from '../simulation/sandbox'
 import { showGuide } from './commandGuide'
@@ -30,7 +30,7 @@ export function chatCard(
   } else {
     card.className = 'alert'
     chatText(title, alertTitle(item))
-    if (item.order.groupSender) chatMessage(card, bridge(item.ship) + '\n')
+    if (item.members) card.classList.add('group-alert')
     chatMessage(card, item.text)
     if (item.answered) {
       card.classList.add('done')
@@ -39,7 +39,7 @@ export function chatCard(
       const select = document.createElement('button')
       select.className = 'alert-sender'
       select.append(...title.childNodes)
-      select.title = 'Select this alert and highlight the sending ship'
+      select.title = item.members ? 'Highlight affected group members' : 'Select this alert and highlight the sending ship'
       select.onclick = () => {
         if (item.ship.report !== item) return
         selectAlert(item.ref)

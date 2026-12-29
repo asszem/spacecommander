@@ -60,7 +60,7 @@ export function parameters(run: Run, input: string, preview: Preview) {
   if (/^A\d+$/.test(id)) {
     const report = run.reports.find((r) => r.ref === id)
     if (report) {
-      const attached = verb === report.ship.id
+      const attached = !report.members && verb === report.ship.id
       const prefix = args.slice(attached ? 1 : 0).join(' ').replaceAll('_', ' ')
       const matches = matchingReplies(report.choices, prefix)
       if (!matches.some((choice) => replyLabel(choice).toUpperCase() === prefix))
@@ -110,7 +110,7 @@ export function parameters(run: Run, input: string, preview: Preview) {
   const address = selection && selection.ids.length > 1
     ? selection.ids.join(' ')
     : input.trim().replace(/^!\s*/, '').split(/\s+/)[0].replace(/!$/, '')
-  if (selection && !combined && selection.ids.length === 1 && verb === 'A' && !values.length && ships[0].report)
+  if (selection && !combined && selection.ids.length === 1 && verb === 'A' && !values.length && ships[0].report && !ships[0].report.members)
     return hint('A', ships[0].report.ref)
   if (selection && /^(G|GROUP)$/.test(verb)) return hint(address, 'Group number', ...groups)
   if (selection && /^G\d+$/.test(verb) && !values.length) return hint(address + ' ' + verb, 'Add')
@@ -125,7 +125,7 @@ export function parameters(run: Run, input: string, preview: Preview) {
         ...(!group && ships.length > 1 && ships.length === memberIds?.length &&
           ships.every((ship) => !membership(run.groups, ship.id)) ? ['Group'] : []),
         ...(!group && ships.length === 1 && membership(run.groups, id) ? ['Leave group'] : []),
-        ...(!group && ships.length === 1 && ships[0].report ? [ships[0].report.ref] : []),
+        ...(!group && ships.length === 1 && ships[0].report && !ships[0].report.members ? [ships[0].report.ref] : []),
       ]),
     )
   if (/^(M|MOVE)$/.test(verb) && !values.length)
@@ -157,7 +157,7 @@ export function parameters(run: Run, input: string, preview: Preview) {
     const matches = [...headings.slice(0, 8), ...targets].filter((v) => v.toUpperCase().startsWith(prefix))
     if (matches.length) return hint(address + ' move', ...matches)
   }
-  if (!preview.commit && !group && ships.length === 1 && ships[0].report) {
+  if (!preview.commit && !group && ships.length === 1 && ships[0].report && !ships[0].report.members) {
     const prefix = args.join(' ').replaceAll('_', ' ')
     const replies = ships[0].report.choices.filter((choice) => replyLabel(choice).toUpperCase().startsWith(prefix))
     if (replies.length) return hint(address, ...replies)

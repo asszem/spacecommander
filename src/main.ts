@@ -79,7 +79,7 @@ function interpret() {
   const expanded = preview.resolvedCommand ? expandCommand(preview.resolvedCommand) : commands.at(-1)!
   const alertId = /^\s*(A\d+)\b/i.exec(expanded)?.[1].toUpperCase()
   const alert = alertId && bindings.get(alertId)
-  if (alert && !alert.answered) preview.alertSender = alert.ship
+  if (alert && !alert.answered && !alert.members) preview.alertSender = alert.ship
   if (input.value) inspected = []
   mapped = preview.u && preview.queueIndex !== undefined
     ? orderMap(run, preview.u).filter((order) => order.index === preview.queueIndex)
@@ -425,11 +425,13 @@ function advance(delta: number) {
   const n = Math.floor(fraction)
   fraction -= n
   const due = run.ships.some((u) => u.action && u.action.at <= run.now + n)
+  const revision = run.alertRevision
   const completed = run.completedOrders
   run.advance(n)
   const waiting = due && run.ships.some((u) => u.action?.kind === 'retry')
-  if (waiting || run.completedOrders !== completed || run.events.length) saveProgress(run, add)
-  if (run.events.length) refresh()
+  const alertsChanged = revision !== run.alertRevision
+  if (alertsChanged || waiting || run.completedOrders !== completed || run.events.length) saveProgress(run, add)
+  if (alertsChanged || run.events.length) refresh()
   else if (due) interpret()
   else if (run.ships.some((u) => u.action?.move)) paint()
 }

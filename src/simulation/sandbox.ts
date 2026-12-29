@@ -1,3 +1,4 @@
+import { attachReport, detachReport, groupReply } from './groupAlerts'
 import { synchronize, type Operation } from './groupOperations'
 import { cells, width, height, step, neighbors, type Cell } from '../board'
 import { defaults, match } from '../config'
@@ -62,6 +63,7 @@ export type Pilot = Ship & {
   report?: Report
 }
 export type Report = {
+  members?: Report[]
   ship: Pilot
   order: Order
   text: string
@@ -166,8 +168,9 @@ export class Run {
     this.ships = layout.ships.map(pilot)
     this.schedule()
   }
+  alertRevision = 0
   get reports() {
-    return this.ships.flatMap((u) => (u.report ? [u.report] : []))
+    return [...new Set(this.ships.flatMap((u) => (u.report ? [u.report] : [])))]
   }
   entity(id: string) {
     const i = this.layout.objectIds!.indexOf(id)
@@ -247,9 +250,11 @@ export class Run {
   }
   private resolve(u: Pilot, answer: string) {
     if (!u.report) return
-    u.report.answered = answer
-    this.released.set(u.report.ref, this.now + match.reportCooldown)
-    u.report = undefined
+    const card = u.report
+    this.alertRevision++
+    if (!detachReport(u)) return
+    card.answered = answer
+    this.released.set(card.ref, this.now + match.reportCooldown)
   }
   private obstructed(u: Pilot, reason: string, to?: Cell) {
     const peer = to && this.teammate(u, to)
@@ -273,15 +278,17 @@ export class Run {
       `Our current order is “${describe(order)}”. ` +
       (low ? `Shall we recharge to ${match.recoveryReserve} energy and resume?` : 'How should we proceed?')
     u.action = undefined
-    u.report = {
+    const active = this.reports
+    const card = attachReport(active, {
       ship: u,
       order,
-      text,
+      text: order.groupSender ? `${hex(u.p)} · ${u.e} energy · ${describe(order)}. ${reason}` : text,
       ref: 'A' + i,
       at: this.now,
       choices: choices ?? (low ? ['Recharge', 'Remain', 'Cancel'] : ['Wait', 'Navigate', 'Cancel']),
-    }
-    this.events.push(u.report)
+    })
+    this.alertRevision++
+    if (!active.includes(card)) this.events.push(card)
   }
   private findWay(u: Pilot) {
     if (applyDetour(this, u)) return true
@@ -289,9 +296,12 @@ export class Run {
     return false
   }
   answer(r: Report, reply: string, reportEveryMs = 0) {
-    const u = r.ship,
-      o = r.order
-    if (u.report !== r || u.queue[0] !== o) return 'That alert has expired, Captain.'
+    if (r.ship.report !== r || r.ship.queue[0] !== r.order) return 'That alert has expired, Captain.'
+    if (r.members) return groupReply(this, r, reply, reportEveryMs, (u) => this.answerOne(u, reply, reportEveryMs))
+    return this.answerOne(r.ship, reply, reportEveryMs)
+  }
+  private answerOne(u: Pilot, reply: string, reportEveryMs: number) {
+    const o = u.queue[0]
     if (o.entityId && (reply === 'move' || reply === 'follow')) {
       const id = o.entityId,
         goal = this.entity(id)
@@ -299,7 +309,7 @@ export class Run {
       this.resolve(u, reply)
       return this.issue(
         u,
-        [reply === 'move' ? { d: 8, left: 0, entityId: id, goal } : { d: 8, left: 0, follow: id }],
+        [{ d: 8, left: 0, groupSender: o.groupSender, ...(reply === 'move' ? { entityId: id, goal } : { follow: id }) }],
         'replace',
       )
     }
@@ -433,6 +443,7 @@ export class Run {
     return { kind: 'brake', start: this.now, at: this.now + rules.brake }
   }
   schedule(edited = false) {
+    if (this.batching) return
     const waiting = this.ships.filter((u) => u.action?.reportEveryMs !== undefined)
     this.batching = true
     try {
@@ -445,11 +456,7 @@ export class Run {
     }
     coordinateCrossings(this.ships, this.layout.rocks, (u) => this.startMove(u))
     reserveApproaches(this.ships, this.now)
-    for (const u of waiting) {
-      if (u.action?.reportEveryMs === undefined && !u.report)
-        this.events.push({ sender: u.id + ' Bridge', ack: "Captain, the route is clear. I'm resuming my original order." })
-      reportWait(u, this.events)
-    }
+    reportWait(waiting, this.events, true)
   }
   private prepare(u: Pilot, edited = false): void {
     if (u.report || u.action?.kind === 'brake' || u.interrupt) return
@@ -633,6 +640,6 @@ export class Run {
     }
     accountWait(this.ships, end - this.now, this.layout.ms)
     this.now = end
-    for (const u of this.ships) reportWait(u, this.events)
+    reportWait(this.ships, this.events)
   }
 }

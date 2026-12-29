@@ -132,6 +132,7 @@ export function parse(run: Run, input: string): Preview {
     if (!urgent && !multiple && alertId) {
       const report = run.reports.find((r) => r.ref === alertId)
       if (!report) return { text: 'No active alert with that number.' }
+      if (report.members) return { text: 'Use ' + alertId + ' to reply to ' + report.order.groupSender + '.' }
       if (report.ship.id !== ids[0]) return { text: 'Alert belongs to ' + report.ship.id }
       const resolvedCommand = alertId + body.slice(alertId.length)
       return { ...single(run, resolvedCommand), resolvedCommand }
@@ -281,11 +282,14 @@ function interpret(run: Run, input: string): Preview {
     const [, id, attached, verb] = response
     const report = run.reports.find((r) => [r.ref, r.ship.id].includes(id.toUpperCase()))
     if (report?.choices.includes('Follow') && (!attached || attached.toUpperCase() === report.ship.id)) {
-      const text = report.ship.id + ' · ' + verb + ' ' + report.order.entityId
+      if (report.members && (attached || !id.startsWith('a'))) return { text: 'Reply with ' + report.ref }
+      const text = (report.order.groupSender ?? report.ship.id) + ' · ' + verb + ' ' + report.order.entityId
       return {
         text,
         recognized: text,
         u: report.ship,
+        sender: report.order.groupSender,
+        groupMembers: report.members?.map((m) => m.ship.id),
         report,
         commit: () => run.answer(report, verb),
       }
@@ -383,6 +387,7 @@ function interpret(run: Run, input: string): Preview {
   }
   if (extra.length && (!u || d === undefined || !n))
     return error('Start with a ship, direction and distance.')
+  if (ref?.members && u) return error('Reply with ' + ref.ref + ' alone.')
   if (ref && u && ref.ship !== u) return error('Alert belongs to ' + ref.ship.id)
   u ??= ref?.ship
   const ship = u
@@ -447,30 +452,35 @@ function interpret(run: Run, input: string): Preview {
         commit: () => run.issue(ship, [], 'replace', true),
       }
     if (!r || verb === 'resume') return error('No matching request from ' + ship.id)
+    if (r.members && !ref) return error('Use ' + r.ref + ' to reply to ' + r.order.groupSender + '.')
+    const groupMembers = r.members?.map((m) => m.ship.id)
     const title = alertTitle(r) + ' ' + r.text
     if (!verb)
       return {
         u,
         report: r,
+        groupMembers,
         recognized: recognized(),
         missing: r.choices.map(replyLabel).join(' · '),
         note: title,
-        completion: /^a\d+$/.test(raw) ? r.ref + ' ' + ship.id + ' ' : undefined,
+        completion: /^a\d+$/.test(raw) ? r.members ? r.ref + ' ' : r.ref + ' ' + ship.id + ' ' : undefined,
         text: title + ' ' + r.choices.map(replyLabel).join(' · '),
       }
     const legacyStop = verb === 'stop' && r.choices.includes('Wait')
     if (!legacyStop && !r.choices.some((c) => c.toLowerCase() === verb))
       return error('Choose ' + r.choices.map(replyLabel).join(' / '))
-    const path = verb === 'navigate' ? run.detour(ship) : undefined
+    const path = verb === 'navigate' && !r.members ? run.detour(ship) : undefined
     const searching = verb === 'navigate' && !path
     return {
       u,
       report: r,
+      sender: r.order.groupSender,
+      groupMembers,
       recognized: recognized(),
       note: searching ? 'Search for an open route' : verb === 'recharge' ? r.text : undefined,
       completion,
       text:
-        ship.id +
+        (r.order.groupSender ?? ship.id) +
         ' · ' +
         replyLabel(verb) +
         (interval ? ' · Report every ' + intervalLabel(interval) : '') +

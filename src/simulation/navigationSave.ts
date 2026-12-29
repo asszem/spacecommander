@@ -1,3 +1,4 @@
+import { attachReport } from './groupAlerts'
 import { cells, type Cell } from '../board'
 import { match } from '../config'
 import { Run, type Layout, type Order, type Pilot } from './sandbox'
@@ -7,7 +8,7 @@ import { Run, type Layout, type Order, type Pilot } from './sandbox'
 export function encodeRun(run: Run) {
   const ships = run.ships.map(({ report, ...ship }) => ({
     ...ship,
-    report: report && { ref: report.ref, at: report.at, choices: report.choices, text: report.text },
+    report: report && { ref: report.ref, at: report.at, choices: report.choices, text: report.members?.find((m) => m.ship.id === ship.id)?.text ?? report.text },
   }))
   const data = {
     rules: match.version,
@@ -78,7 +79,7 @@ export function decodeRun(raw: string, layout: Layout) {
   run.paused = data.paused
   const ids = new Set(layout.ships.map((ship) => ship.id))
   const occupied = new Set(layout.rocks)
-  const refs = new Set<string>()
+  const active = [] as Run['reports']
   for (const ship of data.ships as Pilot[]) {
     check(ids.delete(ship.id) && onBoard(ship.p) && !occupied.has(ship.p.i))
     if (ship.name !== undefined)
@@ -96,13 +97,16 @@ export function decodeRun(raw: string, layout: Layout) {
     if (report) {
       // Migrate notification IDs from existing saves, including their reuse timers.
       report.ref = report.ref.replace(/^N/, 'A')
-      check(!action && ship.queue.length && /^A\d+$/.test(report.ref) && !refs.has(report.ref))
+      check(!action && ship.queue.length && /^A\d+$/.test(report.ref))
       check(typeof report.text === 'string' && Array.isArray(report.choices))
       check(report.choices.every((choice) => typeof choice === 'string'))
       if (report.choices.join() === 'Wait,Stop,Navigate') report.choices = ['Wait', 'Navigate', 'Cancel']
-      refs.add(report.ref)
       report.ship = ship
       report.order = ship.queue[0]
+      delete report.members
+      const card = attachReport(active, report)
+      check(!active.some((r) => r.ref === report.ref && r !== card))
+      if (!active.includes(card)) active.push(card)
     } else {
       check(action && time(action.at) && action.at > run.now && time(action.start))
       check(['move', 'rest', 'brake', 'yield', 'retry'].includes(action.kind))

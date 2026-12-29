@@ -161,6 +161,12 @@ article.alert {
   background: #ffe378;
   color: #302509;
 }
+article.alert.group-alert {
+  background: #ffca8a;
+}
+article.alert.group-alert.done {
+  background: #f3d9b8;
+}
 article.alert b {
   color: inherit;
 }
