@@ -147,6 +147,21 @@ test('independent deadlines, pause and committed replacement with braking', () =
   assert.equal(a.e, 398)
   assert.equal(b.p.i, 22)
 })
+test('a patrol starts without resume when stop left no other orders', () => {
+  for (const elapsed of [0, 300]) {
+    const run = new Run(fresh())
+    const ship = run.ships[0]
+    send(run, 'S1 E 3')
+    run.advance(elapsed)
+    send(run, 'S1 stop')
+    send(run, 'S1 patrol H90 H94')
+    assert.ok(!ship.held)
+    if (elapsed) next(run)
+    next(run)
+    assert.equal(ship.p.i, elapsed ? 89 : 88)
+    assert.ok(ship.queue[0].patrol)
+  }
+})
 test('queued patrol, explicit origin and mirrored intermediate cells', () => {
   for (const cmd of ['S1 p H93', 'S1 patrol H90 H94 H89', 'S1 p H90 H123 H126']) {
     const r = new Run(fresh()),

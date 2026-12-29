@@ -1,12 +1,11 @@
 # For Human Usage - AI agents do not touch this file
 
-fix!: remove hex markers for non selected ship (patrol and move markers), just let the ship move
-feat: let ships to be named and refrenced like groups 
 feat: when order execution is blocked, wait a few ticks before reporting an alert and if the obstacle disappeared, resume execution
 feat: when an order is blocked for a longer time, send reminder alert
 
 feat: add queue numbers so they can be referensed s2q3e = ship 3 queue 3 execute or s2qn = ship2 queue next s2q3d = ship2 queue3 delete
 feat: select multiple groups execute commands for each group member. If ship is part of multiple groups, execute it once.
+feat: let ships to be named and refrenced like groups 
 
 fix: when group move command target is selected, display marker on map of planned route 
 fix: status not completing, like s2s should autocomplete to s2status. simply calling a ship also display the status

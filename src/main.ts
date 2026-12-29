@@ -465,6 +465,7 @@ Object.assign(window, {
         held: u.held,
       })),
       cursor: preview.cursor?.i,
+      patrolRoute: preview.waypoints && preview.route?.map((cell) => cell.i),
       preview: preview.text,
     }),
 })

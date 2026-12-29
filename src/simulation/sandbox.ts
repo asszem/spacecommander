@@ -322,7 +322,11 @@ export class Run {
         if (a?.kind !== 'brake') u.action = u.heading === undefined ? undefined : this.brake()
         u.heading = undefined
       }
-    } else u.queue.push(...orders)
+    } else {
+      // A stop can still be finishing its committed step with an empty replacement.
+      if (!active || (u.interrupt?.length === 0 && u.queue.length === 1)) u.held = false
+      u.queue.push(...orders)
+    }
     this.schedule()
     return (
       u.id +

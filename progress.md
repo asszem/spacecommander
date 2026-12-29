@@ -53,3 +53,4 @@ M1 · 006 Phase A
 - Added the chat formatting rule, shared map and chat ship colors, emphasized message details and line breaks. Verified 74 tests, lint, build and Chromium checks including punctuation and literal markup in names.
 - Urgent orders now clear earlier queued orders for each addressed ship while preserving any committed step and subsequent commands. Verified build, lint, 75 tests and Chromium checks.
 - Navigation now previews scheduled arrivals before drawing movement. Verified contested moves and coordinated translations, 75 tests, typecheck, lint, build and Chromium checks.
+- Released empty stop holds on new orders and kept patrol legs visible through incomplete waypoint input. Verified 76 tests, build, lint and Chromium including the plotted approach.

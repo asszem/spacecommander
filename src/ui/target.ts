@@ -48,7 +48,18 @@ export class Target {
     if (/\b(p|patrol)\b/i.test(value)) {
       const points = Array.from(value.matchAll(/\bh(\d+)\b/gi), (m) => cells[+m[1] - 1]).filter(Boolean)
       p.waypoints = points
-      p.cursor = points.at(-1) ?? trace(p.u, projected(run, p.u, value.includes('!'))).route.at(-1) ?? p.u.p
+      // Keep completed legs visible while the next waypoint is incomplete or unreachable.
+      if (!p.route?.length || (points.length && p.route.at(-1) !== points.at(-1))) {
+        const route = trace(p.u, projected(run, p.u, value.includes('!'))).route
+        for (const [i, point] of points.entries()) {
+          const leg = run.search(p.u, route.at(-1) ?? p.u.p, point)
+          if (!leg) break
+          route.push(...leg)
+          if (i === 0 && points.length > 1) p.approach = route.length
+        }
+        p.route = route
+      }
+      p.cursor = points.at(-1) ?? p.route.at(-1) ?? p.u.p
       p.note = [p.note, 'Space pins · Enter submits'].filter(Boolean).join(' · ')
       return
     }
