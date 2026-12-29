@@ -1,3 +1,5 @@
+import { rays } from '../src/board'
+import { directPreview } from '../src/commands/comm'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fresh, Run } from '../src/simulation/sandbox'
@@ -86,7 +88,8 @@ test('completed charge survives reload, discharge and top-up use only stored poi
   const u = r.ships[0]
   assert.deepEqual([u.e, u.charge, u.weapons.length, u.rotation], [300, 100, 0, 0])
   assert.match(send(r, 'S1WQ'), /100 stored/)
-  assert.equal(parse(r, 'S1WCP99').commit, undefined)
+  assert.match(parse(r, 'S1WCP99').note!, /99 additional energy, and 201 will remain/)
+  assert.match(parse(r, '!S1WC30').note!, /30 additional energy, and 270 will remain/)
   assert.equal(parse(r, 'S1WFEP99').commit, undefined)
   send(run, 'S1WD')
   assert.equal(run.ships[0].e, 400)
@@ -141,4 +144,102 @@ test('a removed dependency never becomes maximum Fire', () => {
   assert.equal(r.beams.length, 0)
   assert.equal(r.ships[0].charge, 0)
   assert.equal(r.ships[0].weapons.length, 0)
+})
+
+test('Fire Target filters blocked shots and Fire Hex accepts a map selection', () => {
+  const layout = fresh()
+  const [east, northeast] = rays[layout.ships[0].i]
+  layout.ships.push({ id: 'S2', i: east[1].i, e: 100 }, { id: 'S3', i: northeast[0].i, e: 100 })
+  layout.rocks.push(east[0].i)
+  const run = new Run(layout)
+  const menu = choices(run, 'S1WF', parse(run, 'S1WF')).options
+  assert.deepEqual(menu.map((o) => o.label), ['Target', 'Hex'])
+  assert.deepEqual(parse(run, menu[0].value).commandOptions?.options, ['S3', 'O1'])
+  assert.equal(parse(run, menu[1].value).overlay, true)
+  assert.equal(parse(run, 'S1WFTS2P10').commit, undefined)
+  assert.ok(parse(run, 'S1WFTO1P10').commit)
+  for (const mode of ['t', 'ta', 'tar', 'targ', 'targe', 'target']) {
+    assert.ok(parse(run, 'S1WF' + mode + 'S3P10').commit, mode)
+    assert.ok(directPreview(run, 'S1', 'Weapons Fire ' + mode + ' S3 Power 10').commit, mode)
+  }
+  const n = east[1].i + 1
+  for (const mode of ['h', 'he', 'hex']) {
+    assert.equal(parse(run, 'S1WF' + mode + n + 'P10').aim?.target, 'H' + n)
+    assert.ok(directPreview(run, 'S1', 'Weapons Fire ' + mode + ' H' + n + ' Power 10').commit)
+  }
+  send(run, 'S1 Weapons Fire Hex ' + n + ' Power 10')
+  assert.equal(run.fleet[0].weapons[0].target, 'H' + n)
+})
+
+test('Charge accepts amounts directly, with optional to or legacy Power', () => {
+  const run = new Run(fresh())
+  for (const amount of ['m', 'ma', 'max', 'maxi', 'maxim', 'maximu', 'maximum', '30', '30%']) {
+    const legacy = parse(run, 'S1 Weapons Charge Power ' + amount)
+    assert.ok(legacy.commit)
+    for (const input of ['wc' + amount, 'Weapons Charge to ' + amount, 'W Cha ' + amount]) {
+      const preview = directPreview(run, 'S1', input)
+      assert.ok(preview.commit, input)
+      assert.equal(preview.recognized, legacy.recognized)
+      assert.equal(preview.note, legacy.note)
+    }
+  }
+  for (const input of ['S1WC', 'S1WC0', 'S1WC-30', 'S1WC101%', 'S1WC30P10'])
+    assert.equal(parse(run, input).commit, undefined, input)
+  for (const choice of choices(run, 'S1WC', parse(run, 'S1WC')).options)
+    assert.ok(parse(run, choice.value).commit, choice.value)
+})
+
+test('weapon details state energy use and remaining energy in a sentence', () => {
+  const layout = fresh()
+  layout.ships[0].e = 1553
+  const run = new Run(layout)
+  for (const command of ['S1WC232', 'S1WFEP232', 'S1WCP232'])
+    assert.equal(parse(run, command).note, 'S1 will use 232 energy, and 1321 will remain.')
+})
+
+test('Discharge offers All, a percentage and an amount in direct and addressed commands', () => {
+  const run = new Run(fresh())
+  send(run, 'S1WC100')
+  run.advance(100 * run.laser.charge)
+  const menu = choices(run, 'S1WD', parse(run, 'S1WD')).options
+  assert.deepEqual(menu.map((o) => o.label), ['All', '50%', '30'])
+  for (const option of menu) assert.ok(parse(run, option.value).commit, option.value)
+  for (let i = 1; i <= 'Discharge'.length; i++) {
+    const verb = 'discharge'.slice(0, i)
+    for (const arg of ['a', 'al', 'all', '30', '50%']) {
+      const expected = parse(run, 'S1 Weapons Discharge ' + arg)
+      assert.ok(expected.commit)
+      assert.equal(directPreview(run, 'S1', 'w' + verb + arg).note, expected.note, verb + arg)
+    }
+  }
+  send(run, 'S1WD50%,S1WD30')
+  assert.equal(run.fleet[0].charge, 20)
+})
+
+test('Fire offers Power before amounts and preserves stored-charge submission', () => {
+  const layout = fresh()
+  layout.rocks.push(rays[layout.ships[0].i][0][0].i)
+  const run = new Run(layout)
+  for (const input of ['S1WFTO1', 'S1WFH42', 'S1WFE', 'S1FFO1']) {
+    const draft = parse(run, input)
+    assert.equal(draft.commit, undefined)
+    const menu = choices(run, input, draft).options
+    assert.deepEqual(menu.map((o) => o.label), ['Power'])
+    const power = menu[0].value
+    const amounts = choices(run, power, parse(run, power)).options
+    assert.deepEqual(amounts.map((o) => o.label), ['Maximum', '50%', '30'])
+    for (const option of amounts) assert.ok(parse(run, option.value).commit, option.value)
+    for (const prefix of ['p', 'po', 'pow', 'powe', 'power']) {
+      const command = input.slice(2) + prefix
+      assert.equal(directPreview(run, 'S1', command).commit, undefined)
+      const shot = directPreview(run, 'S1', command + '30')
+      assert.ok(shot.commit, command)
+      assert.equal(shot.note, parse(run, power + '30').note)
+    }
+  }
+  send(run, 'S1WC10')
+  const stored = parse(run, 'S1WFTO1')
+  assert.ok(stored.commit)
+  assert.deepEqual(stored.commandOptions?.options, ['Power'])
+  assert.match(stored.text, /Press Enter/)
 })

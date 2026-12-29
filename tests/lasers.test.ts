@@ -269,3 +269,44 @@ test('old saves acquire facing and empty weapons, invalid deadlines fail closed'
   invalid.ships[0].weapons[0].chargeAt = 0
   assert.throws(() => decodeRun(JSON.stringify(invalid), r.layout))
 })
+
+test('successive charges add to the store and percentages use free energy at activation', () => {
+  const r = scenario()
+  send(r, 'S1WC100,S1WC30,S1WC50%')
+  r.advance(110 * r.laser.charge)
+  const copy = reload(r)
+  const u = copy.ships[0]
+  assert.equal(u.weapons[0].amount, 130)
+  copy.advance(155 * copy.laser.charge)
+  assert.deepEqual([u.charge, u.e], [265, 135])
+  send(copy, 'S1WCMax')
+  copy.advance((135 - copy.laser.reserve) * copy.laser.charge)
+  assert.deepEqual([u.charge, u.e], [400 - copy.laser.reserve, copy.laser.reserve])
+})
+
+test('partial discharge cancels the active order and preserves the remaining charge and queue', () => {
+  const r = scenario()
+  send(r, 'S1WC100,S1WC10')
+  r.advance(61 * r.laser.charge)
+  send(r, 'S1WD50%')
+  const copy = reload(r)
+  const u = copy.ships[0]
+  assert.deepEqual([u.charge, u.e, u.weaponHeld, u.weapons.length], [31, 369, true, 1])
+  send(copy, 'S1 Weapons Discharge 30')
+  assert.deepEqual([u.charge, u.e], [1, 399])
+  for (const arg of ['0', '50%', '101%', '2', '-1', 'A3'])
+    assert.equal(parse(copy, 'S1WD' + arg).commit, undefined, arg)
+  send(copy, 'S1WDA')
+  assert.deepEqual([u.charge, u.e], [0, 400])
+})
+
+test('version 7 queued charges keep their original absolute totals', () => {
+  const r = scenario()
+  send(r, 'S1WC30,S1WC50')
+  const data = JSON.parse(encodeRun(r))
+  data.rules = 7
+  const copy = reload(decodeRun(JSON.stringify(data), r.layout))
+  copy.advance(50 * copy.laser.charge)
+  assert.equal(copy.ships[0].charge, 50)
+  assert.equal(copy.ships[0].weapons.length, 0)
+})

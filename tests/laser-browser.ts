@@ -38,6 +38,29 @@ export async function laserBrowser(page: Page) {
   const board = await import('../src/board')
   const box = (await page.locator('canvas').boundingBox())!
   const z = Math.min((box.width - 10) / board.width, (box.height - 10) / board.height)
+  const redAt = async (x: number, y: number, radius: number) =>
+    page.locator('canvas').evaluate((canvas: HTMLCanvasElement, { x, y, radius }) => {
+      const ratio = canvas.width / canvas.clientWidth
+      const pixels = canvas.getContext('2d')!.getImageData(
+        (x - radius) * ratio, (y - radius) * ratio, 2 * radius * ratio, 2 * radius * ratio,
+      ).data
+      return pixels.some((red, i) => i % 4 === 0 && red > 210 && pixels[i + 1] < 95 && pixels[i + 2] < 110)
+    }, {
+      x: box.width / 2 + (x - board.width / 2) * z,
+      y: box.height / 2 + (y - board.height / 2) * z,
+      radius: radius * z,
+    })
+  const source = run.fleet[0].p
+  for (const [command, index] of [['S1WFTO1', 85], ['S1WFH42P', 41]] as const) {
+    const target = board.cells[index]
+    await input.fill(command)
+    assert.ok(await redAt(target.x + 0.88, target.y, 0.14), command + ' crosshair')
+    assert.ok(await redAt((source.x + target.x) / 2, (source.y + target.y) / 2, 0.32), command + ' line')
+    await page.locator('canvas').screenshot({ path: '/tmp/space-aim-' + index + '.png' })
+    await input.press('Escape')
+    assert.equal(await redAt(target.x + 0.88, target.y, 0.14), false)
+  }
+  await input.fill('S1NT')
   const cell = board.cells[89]
   await page.mouse.click(
     box.x + box.width / 2 + (cell.x - board.width / 2) * z,
@@ -45,12 +68,21 @@ export async function laserBrowser(page: Page) {
   )
   assert.equal((await input.inputValue()).trim(), 'S1NT Ship2')
   await input.press('Escape')
-  await send('S1WCP30')
+  for (const [command, amount] of [['wc', ''], ['wcmax', ' Maximum'], ['wc30%', ' 30%'], ['wc30', ' 30']]) {
+    await input.fill('S1' + command)
+    assert.ok((await page.innerText('#hint')).includes('Weapons Charge to' + amount), await page.innerText('#hint'))
+  }
+  assert.match(await page.innerText('#hint'), /S1 will use 30 energy, and \d+ will remain\./)
+  await send('S1WC30')
   await step(260)
   await page.reload()
   assert.equal((await state()).ships[0].charge, 30)
   await send('S1WQ')
   assert.match(await page.innerText('#chat'), /30 stored/)
+  await input.fill('S1WD')
+  assert.deepEqual(await page.locator('#hint .missing').allTextContents(), ['All', '50%', '30'])
+  await send('S1WD50%')
+  assert.equal((await state()).ships[0].charge, 15)
   await send('S1WD')
   assert.equal((await state()).ships[0].e, 400)
   await input.fill('S1W')
@@ -59,7 +91,7 @@ export async function laserBrowser(page: Page) {
   await input.press('Space')
   assert.equal(await input.inputValue(), 'S1 Weapons Fire ')
   await input.pressSequentially('C1P30')
-  assert.match(await page.innerText('#hint'), /First hit: S2/)
+  assert.match(await page.innerText('#hint'), /The shot will hit S2 first/)
   await input.press('Enter')
   await step(330)
   assert.equal((await state()).beams, 1)

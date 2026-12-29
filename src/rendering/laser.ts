@@ -1,3 +1,4 @@
+import type { Cell } from '../board'
 import { beamDuration } from '../simulation/lasers'
 import type { Pilot, Run } from '../simulation/sandbox'
 import { ctx as c, dot, line } from './arena'
@@ -57,4 +58,41 @@ export function drawBeams(run: Run) {
     }
     c.restore()
   }
+}
+
+const targetingRed = '#ff394b'
+
+export function drawTargetLine(from: Cell, to: Cell) {
+  const distance = Math.hypot(to.x - from.x, to.y - from.y)
+  if (distance < 0.8) return
+  const end = {
+    ...to,
+    x: to.x + (from.x - to.x) * 0.8 / distance,
+    y: to.y + (from.y - to.y) * 0.8 / distance,
+  }
+  c.save()
+  c.setLineDash([0.24, 0.12])
+  line(from, end, '#160a19', 0.12)
+  line(from, end, targetingRed, 0.075)
+  c.restore()
+}
+
+export function drawCrosshair(target: Cell) {
+  c.save()
+  c.translate(target.x, target.y)
+  c.lineCap = 'round'
+  c.beginPath()
+  c.arc(0, 0, 0.88, 0, 2 * Math.PI)
+  for (let i = 0; i < 4; i++) {
+    c.moveTo(0.69, 0)
+    c.lineTo(1.09, 0)
+    c.rotate(Math.PI / 2)
+  }
+  c.strokeStyle = '#160a19'
+  c.lineWidth = 0.16
+  c.stroke()
+  c.strokeStyle = targetingRed
+  c.lineWidth = 0.09
+  c.stroke()
+  c.restore()
 }

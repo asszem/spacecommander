@@ -1,6 +1,7 @@
 import { isPrefix, prefixLength, queueArgument } from './prefix'
 import { headings, type Run } from '../simulation/sandbox'
 import type { Preview } from './sandbox'
+import { axes, lane } from '../simulation/lasers'
 import { availableActions } from './spacing'
 
 export const levels: Record<string, Record<string, string>> = {
@@ -159,12 +160,15 @@ export function hierarchy(
   const action = system ? read(system, tail) : root
   if (!action) return invalid()
   const { name, rest } = action
+  if (['Charge', 'Discharge'].includes(name) && /-\s*\d/.test(rest)) return invalid('Use a positive amount.')
   let args = strip(rest)
+  // In DischAll the A also matches the next letter of Discharge.
+  if (name === 'Discharge' && /^dischal{1,2}$/i.test(tail.trim())) args = 'All'
   if (name === 'Follow and Fire' && /^f(?:o(?:l(?:l(?:o(?:w)?)?)?)?)?$/i.test(body)) return menu('root', 'F')
   if (name === 'Name' && /^(?:[ew]|orth(?:east|west)?)?\d/i.test(rest) && !/^name/i.test(tail))
     return invalid('Use ' + id + 'NTN' + args + ' for north or ' + id + 'MN ' + args + ' for a numeric name.')
   if (
-    ['Stop', 'Resume', 'Status', 'Help', 'Disband', 'Leave group', 'Recalculate route', 'Discharge'].includes(
+    ['Stop', 'Resume', 'Status', 'Help', 'Disband', 'Leave group', 'Recalculate route'].includes(
       name,
     ) &&
     args
@@ -178,6 +182,53 @@ export function hierarchy(
     return invalid()
   if (name === 'Travel' && /^(?:wait|stop|resume|cancel|navigate|help|status|follow|patrol|a\d)/i.test(args))
     return invalid()
+  let fireMode = ''
+  if (name === 'Fire') {
+    const fire = prefix + ' Weapons Fire'
+    if (!args)
+      return {
+        ...base,
+        path: fire,
+        text: 'Choose Target for a clear shot or Hex to aim at a map position.',
+        commandOptions: { address: fire, options: ['Target', 'Hex'] },
+      }
+    if (/^t/i.test(args)) {
+      fireMode = 'Target'
+      args = strip(args.slice(prefixLength(args, fireMode))).replace(/^sh(?:ip?)?\s*/i, 'S').toUpperCase()
+      const path = fire + ' Target'
+      const visible = ships.map((ship) => new Set(axes.map((_, d) => lane(run, ship, d).id)))
+      const targets = [...run.fleet.map((u) => u.id), ...run.contacts, ...run.objects].filter(
+        (id) => !members.includes(id) && visible.length && visible.every((hits) => hits.has(id)),
+      )
+      const target = args.match(/^[SCO]\d+/)?.[0]
+      if (!target || !targets.includes(target))
+        return {
+          ...base,
+          path,
+          follow: true,
+          text: !targets.length
+            ? 'No targets are in line of sight.'
+            : args && !targets.some((id) => id.startsWith(args))
+              ? 'Choose a target in line of sight.'
+              : 'Choose a target.',
+          commandOptions: { address: path, options: targets.filter((id) => id.startsWith(args)) },
+        }
+    } else if (/^h/i.test(args)) {
+      fireMode = 'Hex'
+      const number = strip(args.slice(prefixLength(args, fireMode))).replace(/^h(?=\d)/i, '')
+      const path = fire + ' Hex'
+      if (!/^\d/.test(number))
+        return {
+          ...base,
+          path,
+          overlay: true,
+          text: 'Select a hex on the map or enter its number.',
+          missing: 'Hex number',
+          commandOptions: { address: path, options: [] },
+        }
+      args = 'H' + number
+    }
+  }
   const targeting = name === 'Travel' && /^t/i.test(args)
   if (targeting) {
     args = strip(args.slice(prefixLength(args, 'Target'))).replace(/^sh(?:ip?)?\s*/i, 'S').trimEnd().toUpperCase()
@@ -247,7 +298,7 @@ export function hierarchy(
   const result = dispatch(command)
   if (name === 'Travel' && !result.issuedOrders && !result.memberPreviews && result.commit && !result.batch)
     return invalid()
-  const path = [prefix, system, name, directional ? 'Direction' : targeting ? 'Target' : ''].filter(Boolean).join(' ')
+  const path = [prefix, system, name, directional ? 'Direction' : targeting ? 'Target' : fireMode].filter(Boolean).join(' ')
   result.path = path
   if (name === 'Status' && body.toLowerCase() !== 'status')
     result.commandOptions = { address: prefix, options: ['Status'] }
@@ -263,7 +314,7 @@ export function hierarchy(
     if (name === 'Combine') options.address = options.address.replace(/ combine$/i, ' Management Combine')
     else
       options.address = options.address.replace(
-        /^(\S+(?:\s+[SG]\d+)*)\s+(?:queue weapon|queue|move|patrol|follow and fire|follow|fire|charge|combine)\b/i,
+        /^(\S+(?:\s+[SG]\d+)*)\s+(?:queue weapon|queue|move|patrol|follow and fire|follow|fire|charge|discharge|combine)\b/i,
         path,
       )
   }

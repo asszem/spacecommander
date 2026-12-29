@@ -11,6 +11,7 @@ export type Shot = {
   group?: string
   priority?: number
   tracking?: boolean
+  legacyTotal?: boolean
   amount?: number
   approved?: boolean
   chargeAt?: number
@@ -26,6 +27,12 @@ export function powerFor(free: number, power: string, reserve: number) {
   if (power === 'M') return free - reserve
   if (!/^[1-9]\d*%?$/.test(power)) return 0
   return power.endsWith('%') ? Math.floor((free * Number(power.slice(0, -1))) / 100) : Number(power)
+}
+
+// Lock the total once at activation. Older saves requested an absolute total.
+export function chargeTotal(available: number, stored: number, power: string, reserve: number, legacyTotal = false) {
+  if (legacyTotal) return powerFor(available, power, reserve)
+  return stored + Math.max(0, powerFor(available - stored, power, reserve))
 }
 
 export function weaponStatus(u: Pilot) {
@@ -106,7 +113,7 @@ export function requestWeapon(run: Run, u: Pilot, shot: Shot, lethal: boolean, a
   run.alertRevision++
 }
 
-export function removeShot(run: Run, u: Pilot, shot: Shot) {
+export function removeShot(run: Run, u: Pilot, shot: Shot, refund = true) {
   const index = u.weapons.indexOf(shot)
   if (index < 0) return
   if (!index) {
@@ -114,8 +121,10 @@ export function removeShot(run: Run, u: Pilot, shot: Shot) {
       u.action.start = run.now
       u.action.at = run.now + run.laser.tick
     }
-    u.e += u.charge
-    u.charge = 0
+    if (refund) {
+      u.e += u.charge
+      u.charge = 0
+    }
     for (const card of run.crews.get(u.owner)!.weaponAlerts) {
       if (card.weapon?.id === shot.id && card.weapon.amounts[u.id]) retire(run, card, 'Order changed')
     }
@@ -176,9 +185,9 @@ export function enqueueShot(run: Run, u: Pilot, shot: Shot) {
   }
   if (!index) {
     const first = u.weapons[0]
-    const { id, key, target, power, tracking } = first
+    const { id, key, target, power, tracking, legacyTotal } = first
     removeShot(run, u, first)
-    u.weapons.unshift({ id, key, target, power, tracking })
+    u.weapons.unshift({ id, key, target, power, tracking, legacyTotal })
     u.weaponHeld = false
   }
   u.weapons.splice(index, 0, shot)

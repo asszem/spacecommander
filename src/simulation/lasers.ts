@@ -2,7 +2,7 @@ import { movementProgress } from './movement'
 import { cells, rays, type Cell } from '../board'
 
 import type { Run, Pilot } from './sandbox'
-import { powerFor, requestWeapon, removeShot, retire, type Shot } from './weaponOrders'
+import { chargeTotal, powerFor, requestWeapon, removeShot, retire, type Shot } from './weaponOrders'
 
 export const beamDuration = 500
 export const axes = ['E', 'NE', 'NW', 'W', 'SW', 'SE']
@@ -95,13 +95,16 @@ function prepare(run: Run, u: Pilot) {
     orient(run, u, angle)
     const available = u.e + u.charge
     const amount =
-      shot.amount ?? (shot.power === 'stored' ? u.charge : powerFor(available, shot.power, rules.reserve))
+      shot.amount ??
+      (!shot.target
+        ? chargeTotal(available, u.charge, shot.power, rules.reserve, shot.legacyTotal)
+        : shot.power === 'stored' ? u.charge : powerFor(available, shot.power, rules.reserve))
     if (!shot.target && shot.chargeAt && amount >= available) {
       removeShot(run, u, shot)
       tell(run, u, 'I cancelled charging and returned the energy to keep us alive.')
       continue
     }
-    if (amount < u.charge || (!shot.target && amount === available)) {
+    if (amount < u.charge || (!shot.target && (amount >= available || amount === u.charge))) {
       u.weapons.shift()
       tell(run, u, 'I skipped the unsafe weapon order and kept the stored charge.')
       continue

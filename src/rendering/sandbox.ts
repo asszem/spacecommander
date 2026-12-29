@@ -1,17 +1,23 @@
 import { drawPortrait, type Portrait } from './kavics'
 import { aim,lane } from '../simulation/lasers'
-import { drawBeams,drawCharge } from './laser'
+import {  drawBeams, drawCharge, drawCrosshair, drawTargetLine  } from './laser'
 import { movementProgress } from './movement'
 import { drawOrderLabels, drawOrderRoutes, patrolArrow } from './orderMap'
 import type { MappedOrder } from '../commands/orderMap'
 import { cells, random, type Cell } from '../board'
 import { backdrop, base, color as shipColor, ctx as c, dot, line, playerColor, silhouettes } from './arena'
-import { trace, type Run } from '../simulation/sandbox'
+import { trace, type Pilot, type Run } from '../simulation/sandbox'
 import type { Preview } from '../commands/sandbox'
 const hull = new Path2D(silhouettes[0])
 export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrder[] = [], pig?: Portrait) {
   base([], [])
   const progress = movementProgress(run)
+  function position(u: Pilot) {
+    const to = u.action?.to
+    const f = progress.get(u)
+    if (!to || !f) return u.p
+    return { ...u.p, x: u.p.x + (to.x - u.p.x) * f, y: u.p.y + (to.y - u.p.y) * f }
+  }
   if (hover) dot(hover.x, hover.y, 0.78, '#78d8ff25')
   const inspected = new Set(mapped.map((order) => order.ship))
   for (const u of run.fleet) {
@@ -50,8 +56,19 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
     c.globalAlpha = 1
   }
   drawOrderRoutes(mapped)
+  // Mark the selected position even when a firing ray would hit an obstruction first.
+  const aimSpec = preview.aim
+  const destination = aimSpec?.key
+    ? run.entity(aimSpec.target, run.active, aimSpec.key)
+    : aimSpec?.target.startsWith('H') ? cells[Number(aimSpec.target.slice(1)) - 1] : undefined
+  const tracked = aimSpec?.key && destination && run.ships.find((ship) => ship.p === destination)
+  const marker = tracked ? position(tracked) : destination
   for(const u of run.fleet){
     if(preview.u!==u&&!preview.groupMembers?.includes(u.id)&&!inspected.has(u.id))continue
+    if (marker && (preview.u === u || preview.groupMembers?.includes(u.id))) {
+      drawTargetLine(position(u), marker)
+      continue
+    }
     const shot=preview.aim??u.weapons[0]
     if(!shot)continue
     const {d}=aim(run,u,shot)
@@ -124,13 +141,7 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
     c.restore()
   }
   for (const u of run.ships) {
-    let { x, y } = u.p
-    const m = u.action
-    const f = progress.get(u)
-    if (m?.to && f) {
-      x += (m.to.x - x) * f
-      y += (m.to.y - y) * f
-    }
+    const { x, y } = position(u)
     c.save()
     c.translate(x, y)
     if (preview.overlay) {
@@ -192,6 +203,7 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
 
   drawBeams(run)
   drawOrderLabels(mapped)
+  if (marker) drawCrosshair(marker)
   for (const point of preview.waypoints ?? []) {
     dot(point.x, point.y, 0.39, '#ffe09b33')
     c.strokeStyle = '#ffe09b'

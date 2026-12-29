@@ -267,7 +267,7 @@ try {
   assert.notEqual((await ship()).i, start)
   assert.equal(await page.locator('article.outgoing').count(), 2)
   await click('restart')
-  const place = async (offset: number, id: string) => {
+  const place = async (offset: number, id?: string) => {
     const { cells, width, height } = await import('../src/board')
     const r = (await page.locator('canvas').boundingBox())!
     const z = Math.min((r.width - 10) / width, (r.height - 10) / height)
@@ -275,10 +275,20 @@ try {
     await page.mouse.click(
       r.x + r.width / 2 + (p.x - width / 2) * z,
       r.y + r.height / 2 + (p.y - height / 2) * z,
-      { button: 'right' },
+      { button: id ? 'right' : 'left' },
     )
-    await click(id)
+    if (id) await click(id)
   }
+  await input.fill('S1WF')
+  assert.deepEqual(await options.allTextContents(), ['Target', 'Hex'])
+  await input.fill('S1WFH')
+  assert.equal((await state()).overlay, 176)
+  await place(1)
+  assert.ok((await input.inputValue()).trim().endsWith('H' + (start + 2)), await input.inputValue())
+  assert.deepEqual(await options.allTextContents(), ['Power'])
+  await input.press('Tab')
+  assert.match(await input.inputValue(), / Power $/)
+  assert.deepEqual(await options.allTextContents(), ['Maximum', '50%', '30'])
   for (const draft of ['S1NT', 'H', 'HS1', 'h']) {
     await input.press('Escape')
     await input.pressSequentially(draft)

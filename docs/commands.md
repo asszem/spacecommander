@@ -52,6 +52,7 @@ Enter a live address alone for Status. Select a system to see its actions. Enter
 | Navigation | N | Travel T, Follow F, Patrol P, Stop S, Resume R, Queue Q, Recalculate route Rc (group) |
 | Weapons | W | Fire F, Charge C, Discharge D, Queue Q |
 | Management | M | Groups have Add A, Remove R, Combine C, Disband D and Name N. Ships have Name N and Leave group L. |
+| Weapons Fire | WF | Target T, Hex H |
 | Follow and Fire | FF | Target and Power |
 | Help | H | Commands for this selection |
 | Comm | C | Open a direct channel to one ship or existing group |
@@ -59,11 +60,11 @@ Enter a live address alone for Status. Select a system to see its actions. Enter
 
 ### Direct ship and group communication
 
-Enter `S1C` or `Ship 1 Comm` to open S1’s channel. The tinted chat shows your exchanges with S1 and its individual alerts. Other messages remain in crew history. Type orders without the ship ID, for example `NTNE3`, `WCP10` or `S`. Each order in a batch goes to S1. Other ships can still be targets. Fleet, group and player commands are unavailable. `H` shows ship help. Enter any prefix of `Close` to return (`C`, `Cl`, `Clo`, `Clos` or `Close`). Changing players, resetting or losing the ship also ends the channel.
+Enter `S1C` or `Ship 1 Comm` to open S1’s channel. The tinted chat shows your exchanges with S1 and its individual alerts. Other messages remain in crew history. Type orders without the ship ID, for example `NTNE3`, `WC10` or `S`. Each order in a batch goes to S1. Other ships can still be targets. Fleet, group and player commands are unavailable. `H` shows ship help. Enter any prefix of `Close` to return (`C`, `Cl`, `Clo`, `Clos` or `Close`). Changing players, resetting or losing the ship also ends the channel.
 
 Enter `G1C` or `Group 1 Comm` to speak to the G1 commander. The channel shows only exchanges with that group and its alerts. Use `S` for group status, `NTNE3` for group travel or `MAS2` to add S2. You can rename the group without leaving the channel. Disbanding it returns you to crew chat. The same Close shortcuts work in both channels.
 
-At the root, use `GL` to list groups, `XO` for fleet status, `XOH` for the guide or `XO Help Navigation` for a topic. Use `A1` for an alert. `H` toggles hex numbers and `HS1NT42` shows them temporarily. Alt+H and Alt+X toggle the same display. Space in an empty input pauses or resumes. `E` resumes. Separate orders with commas and put Execute last, as in `S1NTE3,S1WCP100,E`. An invalid part blocks submission.
+At the root, use `GL` to list groups, `XO` for fleet status, `XOH` for the guide or `XO Help Navigation` for a topic. Use `A1` for an alert. `H` toggles hex numbers and `HS1NT42` shows them temporarily. Alt+H and Alt+X toggle the same display. Space in an empty input pauses or resumes. `E` resumes. Separate orders with commas and put Execute last, as in `S1NTE3,S1WC100,E`. An invalid part blocks submission.
 
 ### Navigation
 
@@ -77,9 +78,15 @@ At the root, use `GL` to list groups, `XO` for fleet status, `XOH` for the guide
 
 ### Lasers and the weapon queue
 
-Charge stores energy without aiming or firing. `S1WCP100` requests a total of 100. `G1WCP50%` requests half the available total per emitter. `S1WCPM` leaves the configured reserve. Percentages and Maximum are evaluated at activation. Only missing points transfer. Stored energy cannot absorb damage. Stationary recovery resumes after charging.
+Charge stores energy without aiming or firing. In a direct channel, use `WCMax`, `WC30` or `WC30%`. The preview reads `Weapons Charge to`. Both `to` and the older `Power` or `P` are optional. `S1WC100` adds 100 to the existing store. `G1WC50%` adds half of each ship’s free energy, rounded down. `S1WCMax` leaves the configured reserve. Percentages and Maximum are evaluated at activation. Queued charges add to the store in order. Stored energy cannot absorb damage. Stationary recovery resumes after charging.
 
-`S1WFC3` spends stored charge once. A preceding queued Charge also qualifies. `S1WFC3P130` adds 30 to a store of 100 before firing. Totals below the store are rejected. Fire can target S3, C3, O2, a hex or one of E, NE, NW, W, SW and SE. The first object on the ray takes the hit. Charge must leave one free point. Explicit Fire with P100% requires separate approval. `S1WD` returns charge immediately and holds remaining weapon orders.
+`S1WFT` lists the first ship, contact or object on each firing ray. For multiple shooters the target must be visible to all of them. Use `S1WFTarC3P30` or `S1 Weapons Fire Target C3 Power 30`. `S1WFH` shows the numbered map. Click a hex or enter its number, as in `S1WFHe42P30` or `S1 Weapons Fire Hex 42 Power 30`. Hex aims at a fixed position and uses normal firing angles and obstruction rules.
+
+After choosing a target, hex or direction, select **Power** with `P` or Tab to see **Maximum**, **50%** and **30**. You can enter another percentage or whole amount. For example, `S1WFTS3P50%` and `S1 Weapons Fire Target S3 Power 50%` are equivalent. With stored charge, Enter orders a shot using that charge. Follow and Fire always requires Power.
+
+Direct Fire arguments remain available for queued shots and directions. `S1WFC3` spends stored charge once. A preceding queued Charge also qualifies. `S1WFC3P130` adds 30 to a store of 100 before firing. Totals below the store are rejected. Fire can target S3, C3, O2, a hex or one of E, NE, NW, W, SW and SE. The first object on the ray takes the hit. Charge must leave one free point. Explicit Fire with P100% requires separate approval.
+
+`S1WD` offers All, 50% and 30. Press Enter on `S1WD` or use `S1WDA` for All. `S1WD50%` returns half the stored energy, rounded down. `S1WD30` returns exactly 30. Percentages from 1% to 100% and positive whole amounts must return at least one point and cannot exceed the store. Discharge takes effect immediately, cancels the active weapon order and holds remaining weapon orders. Each ship keeps its unused charge.
 
 `S1FFC3P30` independently follows C3 and orders one shot. Power is required. Follow continues after launch.
 

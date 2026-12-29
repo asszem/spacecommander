@@ -201,6 +201,7 @@ export function showHint(
       preview.text.includes('unavailable')
     )
       part('note', preview.text)
+    else if (preview.path?.endsWith('Weapons Fire')) part('note', preview.text)
     else if (next.options.some((option) => option.label === 'Hex'))
       part('note', 'Enter H42 or 42 to travel directly to hex 42.')
     else if (preview.canTarget || preview.waypoints) part('note', preview.note)
@@ -219,7 +220,7 @@ export function showHint(
       return
     }
     const detail = preview.recognized?.replace(
-      /^!?[sg]\d+\s+(?:move|patrol|follow and fire|follow|fire|charge|queue weapon|queue)\b\s*/i,
+      /^!?[sg]\d+\s+(?:move|patrol|follow and fire|follow|fire|charge|discharge|queue weapon|queue)\b\s*/i,
       '',
     )
     part(

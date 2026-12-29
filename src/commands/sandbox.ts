@@ -103,6 +103,7 @@ function parseOrders(run: Run, input: string): Preview {
   )
   // Stage membership edits so later commands see them without mutating a draft.
   const groups = new Map(run.groups)
+  const immediateCharge = new Map<Pilot, number>()
   const pendingCharge = new Map<Pilot, number>()
   const group = (value: string) => groupCommand(run, groups, value, (order) => single(run, order))
   const names = shipNames(run)
@@ -137,7 +138,7 @@ function parseOrders(run: Run, input: string): Preview {
     command = command.replace(/^\s*((?:g(?:roup)?\s*\d+\s*)+)![ \t]*(?=\S)/i, '!$1 ')
     const urgentGroup = /^\s*!\s*g/i.test(command)
     const address = groupAddress(urgentGroup ? command.replace(/^\s*!\s*/, '') : command, groups)
-    const weapon = weaponCommand(run, (urgentGroup ? '!' : '') + address.command, groups, pendingCharge)
+    const weapon = weaponCommand(run, (urgentGroup ? '!' : '') + address.command, groups, pendingCharge, immediateCharge)
     if (weapon) return weapon
     const spaced = separateTokens(address.command).trim()
     if (/^!?\s*c\d|^g\d+\s+(?:add|a|remove)\s+.*\bc\d/i.test(spaced) && !namedAddition(spaced))

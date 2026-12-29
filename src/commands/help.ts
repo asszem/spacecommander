@@ -9,7 +9,7 @@ export type Guide = { heading: string; rows: string[] }[]
 const examples: Record<string, string[]> = {
   status: ['[S]tatus · Check position, energy and orders. The ID alone also requests status.'],
   help: ['[H]elp · Show commands for this selection.'],
-  charge: ['[C]harge P100 · Store 100 energy without firing.'],
+  charge: ['[C]harge to 30 · Add 30 energy to the stored charge. Use 30% of free energy or Maximum to leave the reserve.'],
   move: [
     '[T]ravel [D]irection [NE] 3 · Travel northeast. Distance defaults to one hex.',
     '[T]ravel [H]ex 12 · Enter H12 or 12 for a destination.',
@@ -18,10 +18,11 @@ const examples: Record<string, string[]> = {
   patrol: ['[P]atrol H12 H34 · Repeat a route. With one waypoint, return to the start.'],
   follow: ['[F]ollow S2 · Stay beside a ship or asteroid.'],
   fire: [
-    '[F]ire C1 [P] 30 · Fire once. Omit Power to use stored charge. PM leaves 10 energy. P50% uses half. Lethal shots need confirmation.',
+    '[F]ire [T]arget · Choose a ship, contact or object in line of sight.',
+    '[F]ire [H]ex 42 [P]ower 30 · After selecting a target or hex, choose Power for Maximum, a percentage or an exact amount. Press Enter without Power to use stored charge. Lethal shots need confirmation.',
   ],
   'follow and fire': ['[FF] Follow and Fire C1 P30 · Pursue and shoot once. Keep following.'],
-  discharge: ['[D]ischarge · Return charge immediately and hold remaining shots.'],
+  discharge: ['[D]ischarge [A]ll · Return all stored energy, a percentage (50%) or an amount (30). Cancel the active weapon order and hold the rest.'],
   'queue weapon': [
     '[W]eapons [Q]ueue · Inspect shots. WQ2 executes, WQ2D deletes and WQN advances or resumes.',
   ],
