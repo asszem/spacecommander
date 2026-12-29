@@ -28,6 +28,7 @@ const examples: Record<string, string[]> = {
     '[a]dd S1 [n]ame Red Wing · Optionally name the group as you add ships.',
   ],
   name: ['[n]ame Red Wing · Set a name of 1–20 characters.'],
+  combine: ['[c]ombine <other groups> · Keep this group and its name. Choose [r]etain orders (default) or [c]lear orders.'],
   disband: ['[d]isband · Remove the group and keep ship orders.'],
   'recalculate route': ['[rc] · Recalculate routes without clearing orders. Use r to resume when all members are held.'],
 }
@@ -98,6 +99,7 @@ export function commandGuide(paused: boolean, topic = ''): Guide {
   add('Group', 'Groups', [
     '[G] [l]ist · List groups and their members.',
     ...orders('G1', actionOrder(true), 'S3'),
+    'G1G2G3c or G1cG2G3 · Combine G2 and G3 into G1. Append ! to cancel all orders.',
     'Gwing · Use four or more letters of a unique name. Tab suggests IDs after three.',
     'G1![m]ove NE 3 · Clear every member’s queue before moving.',
   ])

@@ -3,7 +3,7 @@ import { helpTopics, rootCommands } from '../commands/help'
 import { cells } from '../board'
 import { headings, hex, type Run } from '../simulation/sandbox'
 import { short, type Preview } from '../commands/sandbox'
-import { availableActions, groupVerb, namePrefix, shipNamePrefix, shipSelection } from '../commands/spacing'
+import { availableActions, groupSelection, groupVerb, namePrefix, shipNamePrefix, shipSelection } from '../commands/spacing'
 
 export const directions = short.map((d) => d.toUpperCase())
 
@@ -14,7 +14,8 @@ export function parameters(run: Run, input: string, preview: Preview) {
     .trim()
     .replace(/\bship(?=\d)/gi, 'S')
   if (shipNamePrefix.test(clean)) return
-  const selection = shipSelection(clean)
+  const combined = groupSelection(clean)
+  const selection = combined ?? shipSelection(clean)
   const normalized = selection ? selection.ids[0] + ' ' + selection.body.trim() : clean
   const [id, ...args] = normalized
     .trim()
@@ -69,7 +70,19 @@ export function parameters(run: Run, input: string, preview: Preview) {
   const group = /^G\d+$/.test(id)
   const memberIds = group ? preview.groupMembers : (selection?.ids ?? [id])
   const ships = run.ships.filter((u) => memberIds?.includes(u.id))
-  if (group) {
+  if (combined) {
+    if (!memberIds) return
+    const address = combined.ids.join(' ')
+    const actions = ['move']
+    if (new Set(combined.ids).size === combined.ids.length) actions.push('combine')
+    if (!verb) return hint(address, ...actions)
+    if (!/^(M|MOVE)$/.test(verb)) {
+      if (!values.length) return hint(address, ...actions.filter((v) =>
+        v.length > verb.length && v.startsWith(verb.toLowerCase()),
+      ))
+      return
+    }
+  } else if (group) {
     if (/^(A|ADD)$/.test(verb)) {
       if (/^(ALL|A)$/.test(values[0])) return values.length === 1 ? hint(id + ' add all', 'Name') : undefined
       const available = live.filter((s) => !values.includes(s))
@@ -83,15 +96,19 @@ export function parameters(run: Run, input: string, preview: Preview) {
       return
     }
     if (!memberIds) return hint(id, 'Add')
+    if ((verb === 'C' || verb === 'COMBINE') && !values.length)
+      return hint(id + ' combine', ...groups.filter((other) => other !== id))
     if (namePrefix.test(clean)) return
   }
   if (!group && !ships.length) return
   const targets = [...live.filter((s) => !memberIds?.includes(s)), ...(run.layout.objectIds ?? [])]
-  const options = availableActions(ships, group).filter((action) => action !== 'follow' || targets.length)
-  const address = selection?.multiple
+  const options = availableActions(ships, group).filter((action) =>
+    action === 'combine' ? groups.length > 1 : action !== 'follow' || targets.length,
+  )
+  const address = selection && selection.ids.length > 1
     ? selection.ids.join(' ')
     : input.trim().replace(/^!\s*/, '').split(/\s+/)[0].replace(/!$/, '')
-  if (selection && !selection.multiple && verb === 'A' && !values.length && ships[0].report)
+  if (selection && !combined && selection.ids.length === 1 && verb === 'A' && !values.length && ships[0].report)
     return hint('A', ships[0].report.ref)
   if (selection && /^(G|GROUP)$/.test(verb)) return hint(address, 'Group number', ...groups)
   if (selection && /^G\d+$/.test(verb) && !values.length) return hint(address + ' ' + verb, 'Add')
@@ -142,7 +159,7 @@ export function parameters(run: Run, input: string, preview: Preview) {
   }
   if (group && verb === 'R' && !values.length && preview.commit)
     return hint(address, groupVerb(verb, ships))
-  if (!values.length && (!preview.commit || verb.length > 1)) {
+  if (!combined && !values.length && (!preview.commit || verb.length > 1)) {
     const matches = options.filter((v) => v.length > verb.length && v.startsWith(verb.toLowerCase()))
     if (matches.length) return hint(address, ...matches)
   }

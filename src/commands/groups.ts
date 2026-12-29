@@ -10,12 +10,65 @@ function liveMembers(run: Run, members: string[]) {
   return members.filter((id) => run.ships.some((ship) => ship.id === id))
 }
 
-function shipList(ids: string[]) {
+function idList(ids: string[]) {
   return ids.length < 2 ? ids.join('') : ids.slice(0, -1).join(', ') + ' and ' + ids.at(-1)
 }
 
 function commander(id: string, name?: string) {
   return name ? `${id} '${name}' commander` : `${id} commander`
+}
+
+// Accept the action after the first group or after the entire selection.
+export function combineGroups(run: Run, groups: Run['groups'], input: string, urgent: boolean): Preview | undefined {
+  const match = /^(G\d+)\s+(?:(G\d+(?:\s+G\d+)*)\s+C(?:OMBINE)?|C(?:OMBINE)?\s*(G\d+(?:\s+G\d+)*))\s*([^!]*)?(!?)$/.exec(input.toUpperCase())
+  if (!match) return
+  const into = match[1]
+  const sources = (match[2] ?? match[3]).split(/\s+/)
+  if (urgent && match[5]) return { text: 'Use a single ! to clear orders when combining.' }
+  const ids = [into, ...sources]
+  if (new Set(ids).size !== ids.length) return { text: 'Choose distinct groups to combine.' }
+  const missing = ids.find((id) => !groups.has(id))
+  if (missing) return { text: missing + ' does not exist.' }
+
+  const first = groups.get(into)!
+  const from = idList(sources)
+  const option = (match[4] ?? '').trim().replace(/\s+/g, ' ')
+  const retain = /^(R|RETAIN(?: ORDERS)?)$/.test(option)
+  const clear = /^(C|CLEAR(?: ORDERS)?)$/.test(option)
+  const cancel = urgent || !!match[5] || clear
+  if (retain && cancel) return { text: 'Remove ! to retain orders.' }
+  const combineChoices = cancel || retain ? undefined : {
+    address: ids.join(' ') + ' combine',
+    options: ['Retain orders', 'Clear orders'].filter((label) => label.toUpperCase().startsWith(option)),
+  }
+  if (option && !retain && !clear)
+    return { text: 'Choose Retain orders or Clear orders.', combineChoices }
+  const members = [...new Set(ids.flatMap((id) => groups.get(id)!.members))]
+  const combined = { name: first.name, members }
+  const live = liveMembers(run, members)
+  groups.set(into, combined)
+  for (const id of sources) groups.delete(id)
+  const recognized = 'Combine ' + from + ' into ' + into + (cancel ? ' and clear orders' : ' and retain orders')
+  return {
+    sender: commander(into, first.name),
+    groupMembers: live,
+    combineChoices,
+    recognized,
+    text: recognized + ' · ' + (live.length ? idList(live) : 'No live ships'),
+    commit: () => {
+      run.groups.set(into, combined)
+      for (const id of sources) run.groups.delete(id)
+      if (cancel) {
+        for (const ship of run.ships)
+          if (live.includes(ship.id)) run.issue(ship, [], 'replaceAll')
+      }
+      const reply = `Captain, I've combined ${from} into ${into}. `
+      if (!live.length) return reply + 'We have no ships left.'
+      return reply + (cancel
+        ? `I've cancelled all orders for ${idList(live)}. Any step underway will finish first.`
+        : `${idList(live)} will keep their orders.`)
+    },
+  }
 }
 
 export function groupCommand(
@@ -28,7 +81,7 @@ export function groupCommand(
     const lines = Array.from(groups, ([id, { name, members }]) => {
       const label = name ? `${id} '${name}'` : id
       const ships = liveMembers(run, members)
-      return label + (ships.length ? ' includes ' + shipList(ships) + '.' : ' has no ships left.')
+      return label + (ships.length ? ' includes ' + idList(ships) + '.' : ' has no ships left.')
     })
     return {
       sender: firstOfficer,
@@ -79,10 +132,10 @@ export function groupCommand(
       const members = [...new Set([...(group?.members ?? []), ...requested])]
       const added = members.slice(group?.members.length ?? 0)
       const reply = !group
-        ? `Captain, I've formed ${id} with ${shipList(members)}.`
+        ? `Captain, I've formed ${id} with ${idList(members)}.`
         : added.length
-          ? `I've added ${shipList(added)} to ${id}, Captain. We now have ${shipList(liveMembers(run, members))}.`
-          : `${shipList(requested)} already ${requested.length === 1 ? 'belongs' : 'belong'} to ${id}, Captain.`
+          ? `I've added ${idList(added)} to ${id}, Captain. We now have ${idList(liveMembers(run, members))}.`
+          : `${idList(requested)} already ${requested.length === 1 ? 'belongs' : 'belong'} to ${id}, Captain.`
       return update(members, named?.name ?? group?.name ?? '', named ? reply + ` We'll go by '${named.name}'.` : reply)
     }
     if (!group) return { text: 'Create ' + id + ' with ' + id + ' add S1 or ' + id + ' add all.' }
@@ -117,7 +170,7 @@ export function groupCommand(
         commit: () => {
           const pilots = run.recalculateRoutes(members)
           return pilots.length
-            ? `Captain, I've ordered ${shipList(pilots)} to recalculate their routes. They'll keep their destinations and queued orders.`
+            ? `Captain, I've ordered ${idList(pilots)} to recalculate their routes. They'll keep their destinations and queued orders.`
             : `Captain, no ships in ${id} have an active route I can recalculate.`
         },
       }
@@ -147,12 +200,12 @@ export function groupCommand(
         (urgent ? ' · Clears all group and individual orders for these ships.' : ''),
       commit: () => {
         const replies = commitMembers(run, orders).map((reply) => reply.replace(/^S\d+ · /, ''))
-        const cleared = urgent ? "I've cleared all group and individual orders for " + shipList(members) + '. ' : ''
+        const cleared = urgent ? "I've cleared all group and individual orders for " + idList(members) + '. ' : ''
         if (shared)
           return cleared + `Captain, the first ship to reach ${hex(goal)} will take that hex. The others will take free neighboring hexes.`
         if (!orders[0].sender && replies.every((reply) => reply === replies[0]))
           return (
-            cleared + `I've passed your order to ${shipList(members)}. ` + replies[0].replace(/^Yes, Captain\. /, '')
+            cleared + `I've passed your order to ${idList(members)}. ` + replies[0].replace(/^Yes, Captain\. /, '')
           )
         return cleared + replies.map((reply, i) => members[i] + ' Bridge\n' + reply).join('\n')
       },

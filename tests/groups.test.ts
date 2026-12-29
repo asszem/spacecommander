@@ -351,3 +351,55 @@ test('ship name choices preserve commands and never guess ambiguous matches', ()
   assert.deepEqual(parse(run, 'Sfal').shipChoices, [{ label: "S1 'Blue Falcon'", value: 'S1 ' }])
   for (const command of ['S1 N', 'S1n3', 'S1 NE', 'S1 northwest']) assert.ok(parse(run, command).issuedOrders, command)
 })
+
+test('both combine shortcuts preserve the first name, unique members and orders', () => {
+  for (const command of ['g1g2c', 'g1cg2', 'G1 combine G2', 'G1G2cr', 'G1cG2 retain orders']) {
+    const run = fleet()
+    parse(run, 'G1as1s2nBlue, G2as2s3nRed, G1 E, G2 W').commit!()
+    const draft = parse(run, command)
+    assert.equal(run.groups.size, 2)
+    assert.deepEqual(run.groups.get('G1')?.members, ['S1', 'S2'])
+    assert.match(draft.commit!(), /combined G2 into G1/)
+    assert.deepEqual([...run.groups], [['G1', { name: 'Blue', members: ['S1', 'S2', 'S3'] }]])
+    assert.deepEqual(run.ships.map((u) => u.queue.length), [1, 2, 1])
+  }
+})
+
+test('urgent combines cancel orders on both sides and preserve later orders and outsiders', () => {
+  for (const command of ['g1g2c!', 'g1cg2!', '!G1cG2', 'G1!G2c', 'G1G2!c', 'G1G2cc', 'G1 combine G2 clear orders']) {
+    const run = fleet()
+    parse(run, 'G1as1, G2as2, G3aa, G3 E, S1 W, S2 NE').commit!()
+    const draft = parse(run, command + ', G1 NW')
+    assert.deepEqual(run.ships.map((u) => u.queue.length), [2, 2, 1])
+    draft.commit!()
+    assert.deepEqual(run.ships.map((u) => u.queue.map((order) => order.d)), [[2], [2], [0]])
+    assert.deepEqual([...run.groups.keys()], ['G1', 'G3'])
+  }
+})
+
+test('invalid combines are atomic and joint moves remain separate', () => {
+  const run = fleet()
+  parse(run, 'G1as1, G2as2').commit!()
+  for (const command of ['G1G1c!', 'G1cG9!', 'G1G2c!, G2 E', '!G1cG2!', 'G1G2m', 'G1mG2', 'G1G2c retain orders!', 'G1G2c east'])
+    assert.equal(parse(run, command).commit, undefined, command)
+  parse(run, 'G1G2mn3').commit!()
+  assert.equal(run.groups.size, 2)
+  assert.deepEqual(run.ships.map((u) => u.queue.length), [1, 1, 0])
+})
+
+test('any number of groups can move together or combine into the first selected group', () => {
+  for (const command of ['G3G1G2G4c', 'G3cG1G2G4', 'G3 G1 G2 G4 combine', 'G3 combine G1 G2 G4!']) {
+    const run = fleet()
+    parse(run, 'G1as1s2, G2as2s3, G3as3nFleet, G4aa, G5as1').commit!()
+    parse(run, 'G3G1G2G4mn3').commit!()
+    assert.deepEqual(run.ships.map((u) => u.queue.length), [1, 1, 1])
+    for (const invalid of ['G3G1G2G9c!', 'G3cG1G2G1!'])
+      assert.equal(parse(run, invalid).commit, undefined)
+    const draft = parse(run, command)
+    assert.equal(run.groups.size, 5)
+    draft.commit!()
+    assert.deepEqual([...run.groups.keys()], ['G3', 'G5'])
+    assert.deepEqual(run.groups.get('G3'), { name: 'Fleet', members: ['S3', 'S1', 'S2'] })
+    assert.deepEqual(run.ships.map((u) => u.queue.length), command.endsWith('!') ? [0, 0, 0] : [1, 1, 1])
+  }
+})

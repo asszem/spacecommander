@@ -3,9 +3,9 @@ import { replyLabel, replyCommand, replyTitle, tokenizeReply } from './replies'
 import { intervalLabel } from '../simulation/obstruction'
 import { shipNames, shipAddress, renameShip } from './shipAddress'
 import { groupAddress } from './groupAddress'
-import { commitMembers, groupAdd, groupCommand, linkGroupOrders } from './groups'
+import { commitMembers, groupAdd, groupCommand, linkGroupOrders, combineGroups } from './groups'
 import { alertTitle, inquiry } from './status'
-import { expandCommand, hexPrefix, namedAddition, namePrefix, separateTokens, shipSelection, shortcuts } from './spacing'
+import { expandCommand, groupSelection, hexPrefix, namedAddition, namePrefix, separateTokens, shipSelection, shortcuts } from './spacing'
 import { location, projected } from './location'
 import {
   persistent,
@@ -24,6 +24,7 @@ aliases.set('right', 0).set('left', 3).set('up', 6).set('down', 7)
 export type Preview = {
   hexPrefix?: boolean
   resolvedCommand?: string
+  combineChoices?: { address: string; options: string[] }
   queueIndex?: number
   queueChoices?: { label: string; value: string }[]
   shipChoices?: { label: string; value: string }[]
@@ -77,16 +78,20 @@ export function parse(run: Run, input: string): Preview {
     const urgentGroup = /^\s*!\s*g/i.test(command)
     const address = groupAddress(urgentGroup ? command.replace(/^\s*!\s*/, '') : command, groups)
     let spaced = separateTokens(address.command).trim()
+    const combine = combineGroups(run, groups, spaced, urgentGroup)
+    if (combine) return combine
     // Resolve overlapping groups once so a shared ship receives only one move.
-    const combined = /^(g\d+(?:\s+g\d+)+)\s+((?:m|move)\b.*)$/i.exec(spaced)
+    const combined = groupSelection(spaced)
     if (combined) {
       const members = new Set<string>()
-      for (const id of combined[1].toUpperCase().split(/\s+/)) {
+      for (const id of combined.ids) {
         const live = groups.get(id)?.members.filter((member) => run.ships.some((u) => u.id === member))
         if (!live?.length) return { text: id + ' has no live ships.' }
         for (const member of live) members.add(member)
       }
-      spaced = [...members, combined[2]].join(' ') + (urgentGroup ? '!' : '')
+      if (!/^(?:m|move)\b/i.test(combined.body))
+        return { text: 'Choose a joint move or combine the selected groups.', groupMembers: [...members] }
+      spaced = [...members, combined.body].join(' ') + (urgentGroup || spaced.endsWith('!') ? '!' : '')
     }
     if (urgentGroup && !combined) {
       // Only orders may carry a leading !, never group management commands.
@@ -130,6 +135,7 @@ export function parse(run: Run, input: string): Preview {
     }
     if (!multiple) {
       const draft = single(run, combined ? spaced : command)
+      if (combined) draft.groupMembers = ids
       // Keep directional targeting and Tab completion until the address is submitted.
       if (!urgent && !body && draft.u) return { ...draft, ...inquiry(run, draft.u.id.toLowerCase() + ' status') }
       return draft

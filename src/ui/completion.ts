@@ -28,6 +28,10 @@ function insert(run: Run, accepted: string, label: string) {
 }
 
 export function choices(run: Run, input: string, preview: Preview): { accepted: string; options: Choice[] } {
+  if (preview.combineChoices) {
+    const { address, options } = preview.combineChoices
+    return { accepted: address, options: options.map((label) => ({ label, value: insert(run, address, label) })) }
+  }
   if (preview.queueChoices && preview.u) {
     const position = preview.queueIndex === undefined ? '' : ' ' + (preview.queueIndex + 1)
     return { accepted: preview.u.id + ' queue' + position, options: preview.queueChoices }

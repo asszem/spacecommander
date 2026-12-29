@@ -66,6 +66,7 @@ Start with a ship or group ID. Suggestions omit unavailable actions.
 | <kbd>a</kbd>dd → `<ship> (more ships) (name …)` | Create or extend a group and optionally name it. | `G1as1s2nWing` |
 | <kbd>a</kbd>dd → <kbd>a</kbd>ll `(name …)` | Include all live ships. | `G1aa` |
 | <kbd>n</kbd>ame → `<text>` | Set a name of 1–20 characters. | `G1nWing` |
+| <kbd>c</kbd>ombine → `<other groups>` | Combine all selected groups into the first. | `G1G2c`, `G1cG2`, `G1 combine G2` |
 | <kbd>d</kbd>isband | Remove the group and preserve ship orders. | `G1d` |
 | <kbd>rc</kbd> Recalculate route | Plan routes again while keeping destinations and queues. | `G1rc` |
 
@@ -153,13 +154,17 @@ On a shared destination, the first ship takes the center and others take free ne
 | --- | --- |
 | `S1S2e3` | Ship1 and Ship2 Move east 3 hexes |
 | `S1S2p3` | Ship1 and Ship2 Patrol H3 |
-| `G1G2mn3` | Group1 and Group2 Move north 3 hexes |
+| `G1G2c` or `G1cG2` | Keep G1 and its name, add G2 members once, remove G2 and preserve orders |
+| `G1G2c!` or `G1cG2!` | Also cancel all individual and group orders for the combined ships after any step underway. Other ships keep their orders. |
+| `G1G2mn3` | Group1 and Group2 Move north 3 hexes without combining |
 | `XO` | First Officer Status for all ships (also `XOs`) |
 | `XOh` | First Officer Help |
 | `XOhg` | First Officer Help Group |
 | `E` | Execute or resume the simulation |
 | `H` | Toggle persistent hex numbers |
 | `HS1` | Show hex numbers temporarily while inspecting Ship1 Status |
+
+Select any number of groups. With two or more distinct groups, Tab offers both `move` and `combine`. For example, `G1G2G3c` and `G1cG2G3` combine G2 and G3 into G1. After Combine, Tab offers **Retain orders** (`R`, the default) and **Clear orders** (`C`). Use `G1G2cr` to keep orders or `G1G2cc` to clear them. The `!` shortcut also clears orders. `M` always means Move and shows directions and destinations. Tab keeps all selected group IDs.
 
 Overlapping groups issue a combined move to each ship once. Separate orders with commas, as in `S1 E 2, S2 W`. Use `S1 E 2, NE 1` for successive legs of one route.
 

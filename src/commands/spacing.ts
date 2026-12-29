@@ -18,7 +18,7 @@ export function actionOrder(group: boolean) {
     'status', 'help', 'move', 'patrol', 'follow',
     ...(group ? [] : ['queue']),
     'stop', 'resume',
-    ...(group ? ['add', 'name', 'disband', 'recalculate route'] : ['name']),
+    ...(group ? ['add', 'name', 'disband', 'recalculate route', 'combine'] : ['name']),
   ]
 }
 
@@ -102,7 +102,10 @@ export function separateTokens(input: string): string {
 }
 
 export function expandCommand(input: string) {
+  // Put priority first so Tab can append parameters without stranding ! mid-command.
   const spaced = separateTokens(input)
+    .replace(/^\s*(g\d+(?:\s+g\d+)+)\s*!\s*/i, '!$1 ')
+    .replace(/^\s*(g\d+(?:\s+g\d+)+\s+(?:m(?:ove)?|c(?:ombine)?)[^!]*)!\s*$/i, '!$1')
   if (shipNamePrefix.test(spaced) || namePrefix.test(spaced) || namedAddition(spaced)) return spaced
   // A heading makes the number a distance, even when it precedes the heading.
   const patrol = /\b(p|patrol)\b/i.test(spaced)
@@ -144,6 +147,13 @@ export function shortcuts(input: string, alertChoices?: string[]) {
   if (reply[2] === 'rem') return reply[1] + ' remain'
   if (reply[2] === 's') return reply[1] + ' stop'
   return input
+}
+
+// Read the entire group address before interpreting the action or its arguments.
+export function groupSelection(spaced: string) {
+  const match = /^(g\d+(?:\s+g\d+)+)(?:\s+(.*))?$/i.exec(spaced.replace(/^!\s*|!$/g, '').trim())
+  if (!match) return
+  return { ids: match[1].toUpperCase().split(/\s+/), body: match[2] ?? '' }
 }
 
 // Only leading ship IDs are recipients. IDs after a verb are targets.
