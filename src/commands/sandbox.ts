@@ -1,4 +1,4 @@
-import { replyLabel, replyCommand } from './replies'
+import { replyLabel, replyCommand, replyTitle, tokenizeReply } from './replies'
 import { groupAddress } from './groupAddress'
 import { groupAdd, groupCommand } from './groups'
 import { alertTitle, inquiry } from './status'
@@ -178,7 +178,7 @@ function single(run: Run, input: string): Preview {
   return result
 }
 function interpret(run: Run, input: string): Preview {
-  const raw = shortcuts(replyCommand(input.trim().toLowerCase()))
+  const raw = tokenizeReply(shortcuts(input.trim().toLowerCase()))
   if (/help|status|^xo$/.test(raw)) return inquiry(run, raw)
   if (raw === 'e' || raw === 'execute')
     return {
@@ -217,7 +217,7 @@ function interpret(run: Run, input: string): Preview {
     [
       ref?.ref,
       u?.id,
-      verb === 'm' ? 'move' : verb,
+      verb === 'm' ? 'move' : reply() ? replyTitle(verb) : verb,
       d === undefined ? '' : headings[d],
       n ? n + ' ' + (n === 1 ? 'hex' : 'hexes') : '',
       urgent ? 'Immediately!' : '',
@@ -240,7 +240,8 @@ function interpret(run: Run, input: string): Preview {
       return error('Use a direction and distance after each comma.')
     extra.push({ d: aliases.get(match[1])!, left: +match[2] })
   }
-  for (const token of first.trim().split(/\s+/).filter(Boolean)) {
+  for (const word of first.trim().split(/\s+/).filter(Boolean)) {
+    const token = replyCommand(word)
     const previous = last
     last = token
     if (/^s(?:hip)?\d+$/.test(token)) {
@@ -373,18 +374,17 @@ function interpret(run: Run, input: string): Preview {
     if (!legacyStop && !r.choices.some((c) => c.toLowerCase() === verb))
       return error('Choose ' + r.choices.map(replyLabel).join(' / '))
     const path = verb === 'navigate' ? run.detour(ship) : undefined
-    if (verb === 'navigate' && !path?.length)
-      return error('No open route to the original destination. Wait or cancel the order.')
+    const searching = verb === 'navigate' && !path
     return {
       u,
       report: r,
       recognized: recognized(),
-      note: verb === 'recharge' ? r.text : undefined,
+      note: searching ? 'Search for an open route' : verb === 'recharge' ? r.text : undefined,
       completion,
       text:
         ship.id +
         ' · ' +
-        verb +
+        replyLabel(verb) +
         (path
           ? ' ' +
             path.length +
@@ -400,7 +400,7 @@ function interpret(run: Run, input: string): Preview {
           : ''),
       route: path,
       danger: ship.e,
-      commit: () => run.answer(r, verb, path),
+      commit: () => run.answer(r, verb),
     }
   }
   const title =

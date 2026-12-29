@@ -51,7 +51,7 @@ export function chatCard(
         const button = document.createElement('button')
         button.textContent = replyLabel(reply)
         button.onclick = () => {
-          if (item.ship.report === item) answer(item.ref + ' ' + reply)
+          if (item.ship.report === item) answer(item.ref + ' ' + replyLabel(reply))
         }
         card.append(button)
       }

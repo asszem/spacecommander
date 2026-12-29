@@ -59,7 +59,7 @@ export function parameters(run: Run, input: string, preview: Preview) {
     const report = run.reports.find((r) => r.ref === id)
     if (report && !preview.commit) {
       const attached = verb === report.ship.id
-      const prefix = (attached ? values[0] : verb) ?? ''
+      const prefix = args.slice(attached ? 1 : 0).join(' ').replaceAll('_', ' ')
       return hint(
         attached ? id + ' ' + verb : id,
         ...report.choices.filter((c) => c.toUpperCase().startsWith(prefix) || replyLabel(c).toUpperCase().startsWith(prefix)),
@@ -134,6 +134,11 @@ export function parameters(run: Run, input: string, preview: Preview) {
     const prefix = values[0]
     const matches = [...headings.slice(0, 8), ...targets].filter((v) => v.toUpperCase().startsWith(prefix))
     if (matches.length) return hint(address + ' move', ...matches)
+  }
+  if (!preview.commit && !group && ships.length === 1 && ships[0].report) {
+    const prefix = args.join(' ').replaceAll('_', ' ')
+    const replies = ships[0].report.choices.filter((choice) => replyLabel(choice).toUpperCase().startsWith(prefix))
+    if (replies.length) return hint(address, ...replies)
   }
   if (!preview.commit && !values.length) {
     const matches = options.filter((v) => v.startsWith(verb.toLowerCase()))

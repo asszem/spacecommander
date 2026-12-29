@@ -10,12 +10,12 @@ export function accountWait(ships: Pilot[], delta: number, msPerTick: number) {
   }
 }
 
-export function retryObstacle(ship: Pilot, now: number) {
+export function retryObstacle(ship: Pilot, now: number, searching = false) {
   const prior = ship.action?.kind === 'retry' ? ship.action : undefined
   const start = prior?.start ?? now
   if (now - start >= match.obstacleWaitTicks * tick) return false
   ship.heading = undefined
-  ship.action = { kind: 'retry', start, at: now + tick, elapsedMs: prior?.elapsedMs ?? 0 }
+  ship.action = { kind: 'retry', searching, start, at: now + tick, elapsedMs: prior?.elapsedMs ?? 0 }
   return true
 }
 

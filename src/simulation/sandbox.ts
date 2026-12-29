@@ -40,6 +40,7 @@ export type Pilot = Ship & {
   action?: {
     kind: 'move' | 'brake' | 'rest' | 'yield' | 'retry'
     elapsedMs?: number
+    searching?: boolean
     start: number
     at: number
     move?: Arrival
@@ -266,7 +267,28 @@ export class Run {
     }
     this.events.push(u.report)
   }
-  answer(r: Report, reply: string, path?: Cell[]) {
+  private findWay(u: Pilot) {
+    const o = u.queue[0]
+    const path = this.detour(u)
+    if (!path) {
+      if (!retryObstacle(u, this.now, true)) this.block(u, 'We searched for another route, but the way is still blocked.')
+      return false
+    }
+    u.action = undefined
+    if (o.patrol && o.path) {
+      // Keep the untouched suffix and its waypoint flags by index.
+      let skip = 1
+      while (skip < o.path.length && !o.marks![skip - 1] && !this.search(u, u.p, o.path[skip - 1])?.length)
+        skip++
+      const count = path.length - o.path.length + skip
+      o.marks!.splice(0, skip, ...Array<boolean>(count - 1).fill(false), o.marks![skip - 1])
+      if (o.approach) o.approach += count - skip
+      o.path = path
+      o.left = path.length
+    } else if (!o.patrol && !o.follow && !o.goal) u.queue[0] = { d: 8, left: path.length, path, groupSender: o.groupSender }
+    return true
+  }
+  answer(r: Report, reply: string) {
     const u = r.ship,
       o = r.order
     if (u.report !== r || u.queue[0] !== o) return 'That alert has expired, Captain.'
@@ -283,18 +305,12 @@ export class Run {
     }
     if (reply === 'stop' || reply === 'cancel') return this.issue(u, [], 'replace', reply === 'stop')
     if (reply === 'navigate') {
-      if (!path?.length) return 'We cannot find an open route. Should we wait or stop?'
-      if (o.patrol && o.path) {
-        // Keep the untouched suffix and its waypoint flags by index.
-        let skip = 1
-        while (skip < o.path.length && !o.marks![skip - 1] && !this.search(u, u.p, o.path[skip - 1])?.length)
-          skip++
-        const count = path.length - o.path.length + skip
-        o.marks!.splice(0, skip, ...Array<boolean>(count - 1).fill(false), o.marks![skip - 1])
-        if (o.approach) o.approach += count - skip
-        o.path = path
-        o.left = path.length
-      } else if (!o.patrol && !o.follow && !o.goal) u.queue[0] = { d: 8, left: path.length, path, groupSender: o.groupSender }
+      this.resolve(u, 'Find way')
+      const found = this.findWay(u)
+      this.schedule()
+      return u.id + ' · ' + (found
+        ? 'Yes, Captain. We found an open route and will continue the order.'
+        : 'Yes, Captain. We will look for an open route and report back if the way stays blocked.')
     } else if (reply === 'remain') u.held = true
     else if (reply === 'recharge') u.recover = true
     else u.rest = true
@@ -307,9 +323,7 @@ export class Run {
         ? 'We will hold position. Use ' + u.id + ' resume or stop.'
         : reply === 'recharge'
           ? 'We will recharge to ' + match.recoveryReserve + ' energy and resume.'
-          : reply === 'wait'
-            ? 'We will wait and try again.'
-            : 'We will take the detour.')
+          : 'We will wait and try again.')
     )
   }
   issue(u: Pilot, orders: Order[], mode: 'append' | 'replace' | 'replaceAll', hold = false) {
@@ -390,13 +404,16 @@ export class Run {
   }
   private prepare(u: Pilot, edited = false): void {
     if (u.report || u.action?.kind === 'brake' || u.interrupt) return
+    if (u.action?.kind === 'retry') {
+      if (u.action.at > this.now) return
+      if (u.action.searching && !this.findWay(u)) return
+    }
     const o = u.queue[0]
     const rest = () => {
       if (u.action?.kind !== 'rest') u.action = { kind: 'rest', start: this.now, at: this.now + rules.tick }
     }
     if (!o || u.held || u.rest || u.recover) return rest()
     const a = u.action
-    if (a?.kind === 'retry' && a.at > this.now) return
     if (a?.kind === 'yield' && !o.path && !o.formation?.claimed) return
     // A faster member can finish while this ship is already on its final approach.
     const claimed = o.formation?.claimed && o.path?.at(-1) === o.goal

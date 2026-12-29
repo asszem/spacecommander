@@ -1,15 +1,12 @@
 # For Human Usage - AI agents do not touch this file
 
-feat: when order execution is blocked, wait a few ticks before reporting an alert and if the obstacle disappeared, resume execution
-feat: when an order is blocked for a longer time, send reminder alert
-
 feat: add queue numbers so they can be referensed s2q3e = ship 3 queue 3 execute or s2qn = ship2 queue next s2q3d = ship2 queue3 delete
 feat: select multiple groups execute commands for each group member. If ship is part of multiple groups, execute it once.
 feat: let ships to be named and refrenced like groups 
 
-fix: when group move command target is selected, display marker on map of planned route 
 fix: status not completing, like s2s should autocomplete to s2status. simply calling a ship also display the status
-fix: distance value should be accepted witout space, like g3mn3 = group 3 move north 3 but g3m3
+fix: distance value should be accepted witout space (for all move commands for ship, group, multiselect ships or groups), like g3mn3 = group 3 move north 3 but g3m3 group3 move H3 
+fix: add group name command after multiple select group creation, s1s2g2anAndrás = ship1 ship2 group2 add name András
 
 
 # commands to implement

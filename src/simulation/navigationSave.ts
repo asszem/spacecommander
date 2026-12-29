@@ -91,6 +91,7 @@ export function decodeRun(raw: string, layout: Layout) {
     } else {
       check(action && time(action.at) && action.at > run.now && time(action.start))
       check(['move', 'rest', 'brake', 'yield', 'retry'].includes(action.kind))
+      if (action.searching !== undefined) check(action.kind === 'retry' && typeof action.searching === 'boolean')
       if (action.kind === 'retry')
         check(ship.queue.length && action.start <= run.now && Number.isFinite(action.elapsedMs) && action.elapsedMs! >= 0)
       if (action.kind === 'move') {

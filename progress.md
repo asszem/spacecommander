@@ -59,3 +59,4 @@ M1 · 006 Phase A
 - Added configurable obstacle retries (three ticks), automatic recovery, active real-time wait durations and saved retry state. Verified 78 tests, build, lint and Chromium navigation checks.
 - Group move and patrol drafts now draw per-member routes and shared targets. Verified 79 tests, build, lint, keyboard plotting and Chromium canvas screenshot.
 - Updated recharge and obstruction reply labels, retained typed shortcuts, and verified cancellation advances the queue. Passed 80 tests, build, lint and Chromium checks.
+- Find way now acknowledges an impassable route, retries detour searches and alerts again if blocked. Verified 81 tests, build, lint and Chromium including the repeated alert.
