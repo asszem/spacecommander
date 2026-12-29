@@ -13,14 +13,22 @@ function uniquePrefix(prefix: string, words: readonly string[]) {
   return matches.length === 1 ? matches[0] : undefined
 }
 
-export const actions = ['move', 'patrol', 'follow', 'status', 'help']
+export function actionOrder(group: boolean) {
+  return [
+    'status', 'help', 'move', 'patrol', 'follow',
+    ...(group ? [] : ['queue']),
+    'stop', 'resume',
+    ...(group ? ['add', 'name', 'disband', 'recalculate route'] : []),
+  ]
+}
 
-// Keep direct submission and Tab completion on the same set of available verbs.
 export function availableActions(ships: Pilot[], group: boolean) {
-  const options = [...(group ? ['add', 'name', 'disband', 'recalculate route'] : []), ...actions]
-  if (ships.length && ships.every((u) => u.queue.length)) options.push('stop')
-  if (ships.length && ships.every((u) => u.held)) options.push('resume')
-  return options
+  return actionOrder(group).filter((action) => {
+    if (action === 'queue') return ships.length === 1
+    if (action === 'stop') return ships.length && ships.every((u) => u.queue.length)
+    if (action === 'resume') return ships.length && ships.every((u) => u.held)
+    return true
+  })
 }
 
 export function groupVerb(body: string, ships: Pilot[]) {

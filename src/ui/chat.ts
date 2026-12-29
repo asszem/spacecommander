@@ -1,16 +1,15 @@
 import { replyLabel } from '../commands/replies'
 import { alertTitle } from '../commands/status'
-import { commandGuide } from '../commands/help'
+import type { Guide } from '../commands/help'
 import type { Report } from '../simulation/sandbox'
 import { showGuide } from './commandGuide'
 import { chatCommand, chatMessage, chatText } from './chatText'
 
 export type ChatItem =
-  string | Report | { command: string } | { sender: string; ack: string; helpTopic?: string }
+  string | Report | { command: string } | { sender: string; ack: string; guide?: Guide }
 
 export function chatCard(
   item: ChatItem,
-  paused: boolean,
   selectAlert: (ref: string) => void,
   answer: (command: string) => void,
 ) {
@@ -22,7 +21,7 @@ export function chatCard(
     chatMessage(card, item)
   } else if ('sender' in item) {
     chatText(title, item.sender)
-    if (item.helpTopic !== undefined) showGuide(card, commandGuide(paused, item.helpTopic))
+    if (item.guide) showGuide(card, item.guide)
     else chatMessage(card, item.ack)
   } else if ('command' in item) {
     card.className = 'outgoing'

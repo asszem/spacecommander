@@ -1,102 +1,118 @@
 import { replyLabel } from './replies'
+import { actionOrder, availableActions } from './spacing'
 import type { Pilot, Run } from '../simulation/sandbox'
 
-// Brackets mark exactly the prefix accepted as a shortcut in this context.
-const guide = [
-  [
-    'Ship', 'Ship orders',
-    [
-      'S1,S2 [m]ove NE 3 · Order both ships once.',
-      'S1 [m]ove NE 3 · Travel northeast three hexes.',
-      'S1 [m]ove H12 · Target a hex, ship or asteroid.',
-      'S1 [p]atrol H12 H34 · Repeat a route.',
-      'S1 [f]ollow S2 · Stay beside a ship or asteroid.',
-      'S1 [s]tatus · Position, energy and orders.',
-      'S1 [h]elp · Available commands and replies.',
-      'S1qn · Replace the current order with the next one.',
-      'S1q3 / S1q3e · Start Q3 now and keep the other waiting orders.',
-      'S1q3d · Delete Q3. Ship status lists the current numbers.',
-      'S1 [sto]p · Hold the queue.',
-      'S1 [r]esume · Continue a held queue.',
-    ],
+export type Guide = { heading: string; rows: string[] }[]
+
+// Brackets delimit the literal shortcut within a readable example.
+const examples: Record<string, string[]> = {
+  status: ['[s]tatus · Check position, energy and orders. The ID alone also requests status.'],
+  help: ['[h]elp · Show commands for this selection.'],
+  move: [
+    '[m]ove [NE] 3 · Travel northeast. Distance defaults to one hex.',
+    '[m]ove H12 · Target a hex, ship or asteroid by ID.',
   ],
-  [
-    'Group', 'Groups',
-    [
-      'S1S2G1[a] · Add the selected ships to G1.',
-      'G1 [a]dd S1 S2 · Create or extend a group.',
-      'G1 [a]dd S2 S3 [n]ame Red Wing · Name the group as you create it.',
-      'G1 [a]dd [a]ll · Include every live ship.',
-      'G1 [n]ame Red Wing · Up to 20 characters.',
-      'Gwing [s]tatus · Use four or more letters of a group name. Tab completes the ID after three.',
-      'G1 · Show status for every member. Use G1 in place of S1 for orders.',
-      'G1 [m]ove NE 3 · Order every member together.',
-      'G1!mNE3 · Clear every member’s group and individual orders, then move northeast three hexes.',
-      'G1 [m]ove H12 · The first ship takes H12. The others stop on free neighboring hexes.',
-      'G1 [rc] · Recalculate active routes around obstacles and other ships.',
-      'G1 [d]isband · Remove the group.',
-      'G [l]ist · Ask the XO for all groups and their ships.',
-    ],
+  patrol: ['[p]atrol H12 H34 · Repeat a route. With one waypoint, return to the start.'],
+  follow: ['[f]ollow S2 · Stay beside a ship or asteroid.'],
+  queue: [
+    '[q]ueue · Inspect orders by position.',
+    '[q]ueue [n]ext · Start the next order or resume a held queue.',
+    '[q]ueue 3 [e]xecute · Start Q3 now. The number alone also starts it.',
+    '[q]ueue 3 [d]elete · Remove Q3. Deleting Q1 cancels the active order.',
   ],
-  [
-    'XO', 'Bridge',
-    [
-      'XO [h]elp · Show this guide.',
-      'XO [h]elp group · Show only group commands.',
-      'XO [s]tatus · Report on all ships.',
-      '[E]xecute · Resume. Space pauses or resumes.',
-    ],
+  stop: ['[sto]p · Stop and hold the remaining queue.'],
+  resume: ['[r]esume · Continue a held queue.'],
+  add: [
+    '[a]dd S1 S2 · Create or extend the group.',
+    '[a]dd [a]ll · Include every live ship.',
+    '[a]dd S1 [n]ame Red Wing · Optionally name the group as you add ships.',
   ],
-  [
-    'Alert', 'Alert replies',
-    [
-      'A1 [w]ait / [f]ind way / [c]ancel · Wait, detour or cancel the order. A1n also finds a way.',
-      'S1A1 · Open A1 if it belongs to S1. Tab cycles through replies.',
-      'A1w · Wait for clearance and resume automatically.',
-      'A1w5sec · Report every 5 seconds while blocked. Use s, sec, m or min.',
-      'A1 [r]echarge / [s]tay at position / [c]ancel · Low energy.',
-      'A1 [f]ollow / [m]ove / [s]top · Target moved.',
-    ],
-  ],
-  [
-    'Typing', 'Typing orders',
-    [
-      'G1AS1S2 · Spaces and hyphens are optional between tokens.',
-      'S1 M S · Move south. S1 S requests status.',
-      '! · Replace the active order and clear the queue. Comma submits orders together.',
-      'H S1 status · Show hex numbers until Enter or Escape.',
-      'H Enter / Alt+H / Alt+X · Toggle permanent hex numbers.',
-      'Tab · Complete a command. ↑ ↓ · Browse history outside plotting.',
-    ],
-  ],
+  name: ['[n]ame Red Wing · Set a name of 1–20 characters.'],
+  disband: ['[d]isband · Remove the group and keep ship orders.'],
+  'recalculate route': ['[rc] · Recalculate routes without clearing orders. Use r to resume when all members are held.'],
+}
+
+const roots = [
+  ['Ship', '[S]hip <number> (action) · Select a ship with S1.'],
+  ['Group', '[G]roup <number> (action) · Select a group with G1 or list groups with GL.'],
+  ['XO', '[XO] (action) · Ask the First Officer for fleet status or help.'],
+  ['H', '[H] (command) · Toggle hex numbers or show them during a command.'],
+  ['Alert', '[A]lert <number> (reply) · Inspect an active alert or answer it.'],
+  ['Execute', '[E]xecute · Resume the simulation.'],
 ] as const
 
-const topics = [
-  ...guide.map(([topic]) => topic),
-  'Move', 'Patrol', 'Follow', 'Status', 'Help', 'Stop', 'Resume', 'Add', 'Name', 'Disband', 'Execute',
-]
+export function rootCommands(paused: boolean, alerts: boolean, hexPrefix = false) {
+  return roots.filter(([label]) => {
+    if (label === 'Execute') return paused
+    if (label === 'Alert') return alerts
+    if (label === 'H') return !hexPrefix
+    return true
+  })
+}
+
+const sections = ['Ship', 'Group', 'XO', 'Alert', 'Typing']
+const topics = [...sections, 'Status', 'Help', 'Move', 'Patrol', 'Follow', 'Queue', 'Stop', 'Resume', 'Add', 'Name', 'Disband', 'Execute']
 
 export function helpTopics(paused: boolean) {
   return topics.filter((topic) => paused || topic !== 'Execute')
 }
 
-export type Guide = { heading: string; rows: string[] }[]
+export function topicKey(label: string, paused: boolean) {
+  const others = helpTopics(paused).filter((topic) => topic !== label)
+  for (let i = 1; i <= label.length; i++) {
+    if (!others.some((topic) => topic.startsWith(label.slice(0, i)))) return label.slice(0, i)
+  }
+  return ''
+}
+
+function orders(id: string, actions: string[], target = 'S2') {
+  return actions.flatMap((action) => examples[action].map((row) =>
+    id + ' ' + (action === 'follow' ? row.replace('S2', target) : row),
+  ))
+}
 
 export function commandGuide(paused: boolean, topic = ''): Guide {
-  const sections: Guide = []
-  for (const [section, heading, examples] of guide) {
-    const rows = examples.filter((row) => {
-      if (!paused && row.startsWith('[E]xecute')) return false
-      if (!topic || topic === section) return true
-      // Only match shortcut-marked commands in the example, never the description.
-      const example = row.split(' · ')[0]
-      return [...example.matchAll(/\[([a-z]+)\]([a-z]*)/gi)].some(
+  const guide: Guide = []
+  function add(section: string, heading: string, rows: string[]) {
+    if (topic && topic !== section) {
+      if (sections.includes(topic) || (topic === 'Execute' && section !== 'XO')) return
+      rows = rows.filter((row) => [...row.split(' · ')[0].matchAll(/\[([a-z]+)\]([a-z]*)/gi)].some(
         ([, key, rest]) => (key + rest).toLowerCase() === topic.toLowerCase(),
-      )
-    })
-    if (rows.length) sections.push({ heading, rows })
+      ))
+    }
+    if (rows.length) guide.push({ heading, rows })
   }
-  return sections
+  if (!topic) add('', 'Start here', rootCommands(paused, true).map(([, example]) => example))
+  add('Ship', 'Ship orders', [
+    ...orders('S1', actionOrder(false)),
+    'S1S2 [m]ove NE 3 · Order both ships once.',
+    'S1 A1 · Inspect an alert for this ship.',
+  ])
+  add('Group', 'Groups', [
+    '[G] [l]ist · List groups and their members.',
+    ...orders('G1', actionOrder(true), 'S3'),
+    'Gwing · Use four or more letters of a unique name. Tab suggests IDs after three.',
+    'G1![m]ove NE 3 · Clear every member’s queue before moving.',
+  ])
+  add('XO', 'Bridge', [
+    'XO [h]elp · Show this guide.',
+    'XO [h]elp [g]roup · Filter help by topic. Tab lists topics.',
+    'XO [s]tatus · Report on all ships.',
+    ...(paused && topic ? ['[E]xecute · Resume the simulation.'] : []),
+  ])
+  add('Alert', 'Alert replies', [
+    'A1 [w]ait / [f]ind way / [c]ancel · Wait for clearance, detour or cancel a blocked order.',
+    'A1 [w]ait 5[s] · Optionally report every 5 seconds. Use m for minutes.',
+    'A1 [r]echarge / [s]tay at position / [c]ancel · Respond to low energy.',
+    'A1 [f]ollow / [m]ove / [s]top · Respond to a moved target. Only available replies appear.',
+  ])
+  add('Typing', 'Typing orders', [
+    'S1 [m]ove [S] 3 · Move south. S1s requests status and S1ms3 targets Ship3.',
+    '[!] · Replace orders and clear the queue. Separate commands with commas.',
+    '[H] S1 · Show hex numbers until Enter or Escape.',
+    'Tab / Shift+Tab · Cycle choices. Space accepts one. Enter submits the command.',
+  ])
+  return guide
 }
 
 export function guideText(sections: Guide) {
@@ -105,21 +121,16 @@ export function guideText(sections: Guide) {
   ).join('\n\n')
 }
 
-export function help(run: Run, ship: Pilot) {
-  const id = ship.id
-  const target = run.ships.find((u) => u.id !== id)?.id ?? run.layout.objectIds?.[0]
-  const lines = [
-    'Captain, here are the orders we can take.',
-    id + ' move NE 3 · Burn three hexes northeast.',
-    id + ' m H12 · Navigate to a hex. Use a ship or asteroid ID for its current location.',
-    id + ' patrol H12 H34 · Repeat between waypoints. One waypoint returns to the start.',
-    target ? id + ' follow ' + target + ' · Stay beside a ship or asteroid.' : '',
-    id + ' or ' + id + ' status · Position, energy and orders.',
-    id + ' help · Available ship commands.',
-    'Use m, p or f for short. Add ! to replace the active order and clear the queue.',
-    ship.queue.length ? id + ' stop · End the order and hold the queue.' : '',
-    ship.held ? id + ' resume · Continue a held queue.' : '',
-  ]
-  if (ship.report) lines.push(ship.report.ref + ' · Reply with ' + ship.report.choices.map(replyLabel).join(', ') + '.')
-  return lines.filter(Boolean).join('\n')
+export function selectionHelp(run: Run, id: string, ships: Pilot[]): Guide {
+  const group = id.startsWith('G')
+  const target = run.ships.find((u) => !ships.includes(u))?.id ?? run.layout.objectIds?.[0]
+  const actions = availableActions(ships, group).filter((action) => action !== 'follow' || target)
+  const rows = orders(id, actions, target)
+  if (group) return [{ heading: 'Groups', rows }]
+  const ship = ships[0]
+  if (ship.report) {
+    const replies = ship.report.choices.map(replyLabel).map((label) => '[' + label[0] + ']' + label.slice(1))
+    rows.push(ship.report.ref + ' ' + replies.join(', ') + ' · Choose a reply to the active alert.')
+  }
+  return [{ heading: 'Ship orders', rows }]
 }

@@ -269,9 +269,7 @@ article.outgoing {
 .suggestion {
   color: #bac3cf;
 }
-.missing {
-  border-bottom: 1px dotted #bac3cf;
-}
+
 .suggestion {
   font: 12px monospace;
   background: #1e3047;
@@ -295,11 +293,16 @@ article.outgoing {
   color: white;
   font-size: 14px;
 }
-.guide kbd {
-  color: #ffe09b;
-  font-weight: bold;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+.guide kbd,
+#hint kbd {
+  background: #000;
+  color: #fff;
+  padding: 1px 3px;
+  font: inherit;
+  font-weight: 700;
+}
+#hint .recognized kbd {
+  outline: 1px solid currentColor;
 }
 
 #chat span {

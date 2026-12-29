@@ -60,3 +60,5 @@ M1 · 006 Phase A
 - Group move and patrol drafts now draw per-member routes and shared targets. Verified 79 tests, build, lint, keyboard plotting and Chromium canvas screenshot.
 - Updated recharge and obstruction reply labels, retained typed shortcuts, and verified cancellation advances the queue. Passed 80 tests, build, lint and Chromium checks.
 - Find way now acknowledges an impassable route, retries detour searches and alerts again if blocked. Verified 81 tests, build, lint and Chromium including the repeated alert.
+
+- Unified command suggestions, ship/group help and XO guide ordering. Boxed shortcuts and documented required and optional paths in docs/commands.md. Build, lint, 105 tests and Chromium navigation passed.

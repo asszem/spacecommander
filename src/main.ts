@@ -42,7 +42,7 @@ function renderChat(latest = false) {
   const bottom = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 10
   chat.replaceChildren()
   for (const item of history) {
-    const card = chatCard(item, run.paused, (ref) => {
+    const card = chatCard(item, (ref) => {
       input.value = ref + ' '
       input.dispatchEvent(new Event('input'))
       input.focus()
@@ -190,7 +190,7 @@ function submit(value: string, clicked = false) {
   }
   for (const order of cmd.batch ?? [cmd]) {
     const ack = order.commit!()
-    if (order.sender) history.push({ sender: order.sender, ack, helpTopic: order.helpTopic })
+    if (order.sender) history.push({ sender: order.sender, ack, guide: order.guide })
     else
       history.push(order.u ? { sender: order.u.id + ' Bridge', ack: ack.replace(/^S\d+ (?:· )?/, '') } : ack)
   }

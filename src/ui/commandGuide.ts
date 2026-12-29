@@ -3,7 +3,7 @@ import type { Guide } from '../commands/help'
 
 export function showGuide(card: HTMLElement, guide: Guide) {
   card.classList.add('guide')
-  card.append(guide.length ? 'Type the underlined letters as shortcuts.' : 'Available while paused.')
+  card.append(guide.length ? 'Type the boxed letters together for a shortcut. Angle brackets mark required values. Parentheses mark optional steps.' : 'Available while paused.')
   for (const { heading, rows } of guide) {
     const title = document.createElement('h3')
     title.textContent = heading

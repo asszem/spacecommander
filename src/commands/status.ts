@@ -1,4 +1,4 @@
-import { commandGuide, guideText, help, helpTopics } from './help'
+import { commandGuide, guideText, selectionHelp, helpTopics } from './help'
 import { intervalLabel } from '../simulation/obstruction'
 import { match } from '../config'
 import { describe, hex, type Pilot, type Report, type Run } from '../simulation/sandbox'
@@ -80,7 +80,7 @@ export function inquiry(run: Run, input: string): Preview {
     return {
       text: firstOfficer + ' · ' + (topic || 'Command guide'),
       sender: firstOfficer,
-      helpTopic: topic,
+      guide: sections,
       recognized: topic ? 'XO help ' + topic : 'XO help',
       commit: () => guideText(sections),
     }
@@ -102,11 +102,13 @@ export function inquiry(run: Run, input: string): Preview {
   }
   const u = run.ships.find((ship) => ship.id === target)
   if (!u) return { text: 'Request ' + (guide ? 'help' : 'status') + ' from a live ship or XO.' }
+  const sections = guide ? selectionHelp(run, u.id, [u]) : undefined
   return {
     u,
+    guide: sections,
     statusIds: guide ? undefined : [u.id],
     text: u.id + (guide ? ' · Ship commands' : ' · Ship status'),
     sender: u.id + ' Bridge',
-    commit: () => (guide ? help(run, u) : summary(u, run)),
+    commit: () => (sections ? guideText(sections) : summary(u, run)),
   }
 }

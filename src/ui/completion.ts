@@ -3,16 +3,15 @@ import { headings, type Run } from '../simulation/sandbox'
 import type { Preview } from '../commands/sandbox'
 import { directions, parameters } from './parameters'
 
-export type Choice = { label: string; value: string }
+export type Choice = { label: string; value: string; topic?: boolean; reply?: boolean }
 
 // Nonliteral hints start an editable parameter instead of inserting its description.
 function insert(run: Run, accepted: string, label: string) {
   const base = accepted ? accepted + ' ' : ''
   if (accepted === 'XO help') return base + (label === 'XO' ? label : label.toLowerCase()) + ' '
+  if (!accepted && label === 'Alert') return 'A'
   if (!accepted) return ['Ship', 'Group'].includes(label) ? label : label + ' '
   if (/^(Ship|S|A|H|O)$/i.test(accepted)) return label + ' '
-  if (/^G\d+$/i.test(accepted) && ['Ship', 'All'].includes(label))
-    return base + 'add ' + (label === 'Ship' ? 'S' : 'all ')
   if (label === 'Ship') return base + 'S'
   if (label === 'Group') return base + 'G'
   if (label === 'Group number') {
@@ -28,7 +27,7 @@ function insert(run: Run, accepted: string, label: string) {
   return base + (/^[SGOHA]\d+$|^XO$/.test(label) ? label : label.toLowerCase()) + ' '
 }
 
-export function choices(run: Run, input: string, preview: Preview) {
+export function choices(run: Run, input: string, preview: Preview): { accepted: string; options: Choice[] } {
   if (preview.queueChoices && preview.u) {
     const position = preview.queueIndex === undefined ? '' : ' ' + (preview.queueIndex + 1)
     return { accepted: preview.u.id + ' queue' + position, options: preview.queueChoices }
@@ -42,6 +41,8 @@ export function choices(run: Run, input: string, preview: Preview) {
       const phrase = hint.accepted === 'XO help' ? label : replyLabel(label)
       const value = phrase === label ? insert(run, hint.accepted, label) : hint.accepted + ' ' + phrase + ' '
       return {
+        topic: hint.accepted === 'XO help',
+        reply: /^A\d+/i.test(hint.accepted),
         label: phrase === label ? label : replyTitle(label),
         value: urgent + (suffix ? value.trimEnd() + suffix + ' ' : value),
       }

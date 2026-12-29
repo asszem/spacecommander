@@ -1,3 +1,4 @@
+import { guideText, selectionHelp } from './help'
 import { firstOfficer } from './status'
 import { groupVerb, namedAddition, namePrefix } from './spacing'
 import { hex, type Run } from '../simulation/sandbox'
@@ -106,7 +107,8 @@ export function groupCommand(
       const text = 'Captain, I have no ships left in ' + id + '.'
       return /^(s|status)$/i.test(body) ? { sender, text, commit: () => text } : { text: sender + ' has no live ships.' }
     }
-    const verb = groupVerb(body, run.ships.filter((u) => members.includes(u.id)))
+    const pilots = run.ships.filter((u) => members.includes(u.id))
+    const verb = groupVerb(body, pilots)
     if (/^(?:recalc|recalc?ulate)(?:\s*route)?$/i.test(verb)) {
       return {
         sender,
@@ -119,6 +121,10 @@ export function groupCommand(
             : `Captain, no ships in ${id} have an active route I can recalculate.`
         },
       }
+    }
+    if (/^(h|help)$/i.test(verb)) {
+      const guide = selectionHelp(run, id, pilots)
+      return { sender, guide, text: sender + ' · Group commands', commit: () => guideText(guide) }
     }
     const orders = members.map((ship) => shipCommand(ship + ' ' + verb))
     const { overlay, match, follow } = orders[0]

@@ -1,19 +1,19 @@
 # For Human Usage - AI agents do not touch this file
 
+
+feat: q management for groups
 feat: display move direction in patrol with arrows in path marker
+
+fix!: deadlock still not resolved 
 fix: recalculate route should keep the original waypoints and align the ships that they can follow that path. Do not include in route the temporary navigation detours.
 
-fix: consistent suggestions
-not good: s1 all directions there. the suggestions should work like command and subcommand and subcommand
-so move directions suggested only when move is 
 
 feat: add ! after ship or group to cancel all orders. 
 feat: select multiple groups execute commands for each group member. If ship is part of multiple groups, execute it once.
 feat: let ships to be named and refrenced like groups 
+feat: group merge command
 
-
-# commands to implement
-group - id1id2id3 - merge|move|follow|attack
+# commands to be implemented
 clear - clear all the queue for a ship or group. s2c = Ship2 clear all. s2c2 - Ship 2 Clear Queue 2
 formation - for groups or selected ships to assume a formation
 look? - move cursor over map to select ships and display their info
@@ -38,11 +38,12 @@ protect - target - when target is being attacked by another ship, attack that sh
 - add shields (prompt milestone)
 - add repair (prompt milestone)
 - add scan (prompt milestone)
-- add interplayer communication (cease fire, threaten, alliance, declare war, no firing)
+- add interplayer communication (cease fire, threaten, alliance, declare war, no firing, transfer ship)
 - add alerts and fleet wide commands (prompt milestone)
 - add formations (prompt milestone)
 - reserve domain and deploy to mediacenter (prompt milestone)
 - user account to save progress (prompt milestone)
+- add mobile interface
 
 
 # concepts

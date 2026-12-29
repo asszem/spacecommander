@@ -1,3 +1,4 @@
+import { topicKey } from '../commands/help'
 import { choices, type Choice } from './completion'
 import { namedAddition, namePrefix, shipSelection, shortcuts } from '../commands/spacing'
 import { headings, type Run } from '../simulation/sandbox'
@@ -55,6 +56,29 @@ function commandLabel(input: string): string {
   )
 }
 
+function markShortcut(span: HTMLElement, display: string, choice: Choice, paused: boolean) {
+  const { label, topic, reply } = choice
+  if (/^(?:\d|Group number|Distance|s\d+q\d+|[SGOHA]\d+)/i.test(label)) return
+  const word = label.toLowerCase()
+  let key = label[0]
+  if (topic) key = topicKey(label, paused)
+  else if (word === 'stop' && !reply) key = label.slice(0, 3)
+  else if (word === 'recalculate route') key = 'rc'
+  else if (word === 'xo' || short.includes(word)) key = label
+  else if (word.startsWith('next h')) key = 'H'
+  if (!key) return
+  const index = display.toLowerCase().indexOf(key.toLowerCase())
+  const box = document.createElement('kbd')
+  if (index < 0) {
+    // Non-prefix aliases such as rc and NE need a separate key label.
+    box.textContent = key
+    span.prepend(box, ' ')
+  } else {
+    box.textContent = display.slice(index, index + key.length)
+    span.replaceChildren(display.slice(0, index), box, display.slice(index + key.length))
+  }
+}
+
 export function showHint(
   target: HTMLElement,
   run: Run,
@@ -70,11 +94,12 @@ export function showHint(
       return name ? `${label} '${name}'` : label
     })
   }
-  function part(kind: string, text?: string) {
+  function part(kind: string, text?: string, choice?: Choice) {
     if (!text) return
     const span = document.createElement('span')
     span.className = kind
     span.textContent = text
+    if (choice) markShortcut(span, text, choice, run.paused)
     target.append(span)
     if (kind !== 'note' || !preview.statusIds) return
     const members = preview.statusIds
@@ -92,17 +117,19 @@ export function showHint(
   const next = cycle.length && !selectingOrder ? { accepted: '', options: cycle } : choices(run, input, preview)
   if (next.options.length) {
     part('recognized', next.accepted ? recognizedLabel(next.accepted) : '')
-    const start =
-      cycle.length && next.options.length > 16 ? Math.max(0, Math.min(index - 3, next.options.length - 8)) : 0
-    next.options.slice(start, start + (next.options.length > 16 ? 8 : 16)).forEach(({ label }, i) => {
+    const count = next.options.length
+    const limit = count > 16 && !next.options[0].topic ? 8 : count
+    const start = cycle.length ? Math.max(0, Math.min(index - 3, count - limit)) : 0
+    next.options.slice(start, start + limit).forEach((choice, i) => {
+      const { label } = choice
       if (cycle.length && !selectingOrder && i + start === index) {
         const direction = short.indexOf(label.toLowerCase())
         const groupChoice = /^G\d+ '/.test(label)
         const display = groupChoice ? label.replace(/^G/, 'Group') : /^G\d+$/.test(label)
           ? recognizedLabel(label)
           : direction >= 0 ? headings[direction] : longForm(label)
-        part('recognized', display)
-      } else part('missing', label)
+        part('recognized', display, choice)
+      } else part('missing', label, choice)
       if (label.toLowerCase() === 'wait') part('suggestion', waitHint)
     })
     if (cycle.length) part('suggestion', 'Tab / ⇧ Tab · Space to accept')
@@ -124,7 +151,7 @@ export function showHint(
     preview.canTarget
       ? preview.overlay
         ? 'Direction or H destination'
-        : 'Move · Patrol · Follow · Status · Help'
+        : 'Status · Help · Move · Patrol · Follow'
       : preview.missing,
   )
   if (preview.report?.choices.includes('Wait') && /\b(?:w|wait)\s*$/i.test(input))

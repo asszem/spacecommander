@@ -16,6 +16,7 @@ export function queueCommand(run: Run, input: string): Preview | undefined {
       const label = id.toLowerCase() + 'q' + (i + 1)
       return order ? [{ label, value: label + ' ' }] : []
     })
+    if (entries()[next]) queueChoices.push({ label: 'next', value: id.toLowerCase() + 'qn ' })
     return { u, queueChoices, text: queueChoices.length ? 'Choose an order.' : id + ' has no orders.' }
   }
   const remove = /^d/i.test(match[4])

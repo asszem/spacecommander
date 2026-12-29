@@ -1,9 +1,9 @@
 import { matchingReplies, replyLabel } from '../commands/replies'
-import { helpTopics } from '../commands/help'
+import { helpTopics, rootCommands } from '../commands/help'
 import { cells } from '../board'
 import { headings, hex, type Run } from '../simulation/sandbox'
 import { short, type Preview } from '../commands/sandbox'
-import { actions, availableActions, groupVerb, namePrefix, shipSelection } from '../commands/spacing'
+import { availableActions, groupVerb, namePrefix, shipSelection } from '../commands/spacing'
 
 export const directions = short.map((d) => d.toUpperCase())
 
@@ -26,7 +26,7 @@ export function parameters(run: Run, input: string, preview: Preview) {
   })
   const live = run.ships.map((u) => u.id)
   const groups = [...run.groups.keys()]
-  const root = ['Ship', 'Group', 'XO', ...(run.paused ? ['Execute'] : [])]
+  const root = rootCommands(run.paused, !!run.reports.length, preview.hexPrefix).map(([label]) => label)
   if (!id) return hint('', ...root)
   if (/^(HELP|STATUS)$/.test(id) && verb === 'S') return hint(id, ...live)
   if (id === 'S' || id === 'SHIP') return hint('Ship', ...live)
@@ -34,7 +34,7 @@ export function parameters(run: Run, input: string, preview: Preview) {
   if (id === 'O') return hint(id, ...(run.layout.objectIds ?? []))
   if (id === 'H') return hint(id, ...cells.filter((p) => !run.layout.rocks.includes(p.i)).map(hex))
   if (!verb && !/^(XO|GROUP|G|HELP|STATUS)$/.test(id) && /^[A-Z]+$/.test(id)) {
-    const matches = [...root, ...actions].filter((option) => option.toUpperCase().startsWith(id))
+    const matches = root.filter((option) => option.toUpperCase().startsWith(id))
     if (matches.length) return hint('', ...matches)
   }
   if (/^(G|GROUP)$/.test(id)) {
@@ -81,11 +81,12 @@ export function parameters(run: Run, input: string, preview: Preview) {
         )
       return
     }
-    if (!memberIds) return hint(id, 'Add', 'Ship', 'All')
+    if (!memberIds) return hint(id, 'Add')
     if (namePrefix.test(clean)) return
   }
   if (!group && !ships.length) return
-  const options = availableActions(ships, group)
+  const targets = [...live.filter((s) => !memberIds?.includes(s)), ...(run.layout.objectIds ?? [])]
+  const options = availableActions(ships, group).filter((action) => action !== 'follow' || targets.length)
   const address = selection?.multiple
     ? selection.ids.join(' ')
     : input.trim().replace(/^!\s*/, '').split(/\s+/)[0].replace(/!$/, '')
@@ -101,12 +102,9 @@ export function parameters(run: Run, input: string, preview: Preview) {
       address,
       ...new Set([
         ...options,
-        ...directions,
-        ...(selection ? ['Group'] : []),
-        ...(!group ? (ships[0].report?.choices.map((c) => c.toLowerCase()) ?? []) : []),
+        ...(!group && ships.length === 1 && ships[0].report ? [ships[0].report.ref] : []),
       ]),
     )
-  const targets = [...live.filter((s) => !memberIds?.includes(s)), ...(run.layout.objectIds ?? [])]
   if (/^(M|MOVE)$/.test(verb) && !values.length)
     return hint(address + ' move', ...directions, 'H destination', ...targets)
   if (/^(P|PATROL)$/.test(verb) && (!values.length || preview.commit))

@@ -16,31 +16,71 @@ The **Command Panel** is the area below the Crew channel where you enter and rev
 | **Command Input** | The editable field where you type orders. |
 | **Alert Badge** | A yellow label in Command Details showing an active alert ID. For a group, each badge also identifies the reporting ship. |
 
-## Alert replies
+## Command hierarchy
 
-The alert determines the meaning of each shortcut. Select a ship or group to see active alert IDs in Command Details. Type `A1` to inspect the alert or `S5A1` to verify that it belongs to S5. Both forms accept the same replies. For example, `S5A1f` finds a way around an obstacle when A1 is S5’s blockage alert. Expired and mismatched alerts cannot be answered.
+Read each path from left to right. `<value>` is required and `(step)` is optional. In the game, white letters on black keys show exactly what to type. For example, <kbd>s</kbd> requests status, while <kbd>sto</kbd> stops a ship. IDs and numbers are values. Type them in full or select them with Tab.
 
-| Alert | Shortest form | Expanded meaning |
+Suggestions show the next level in the order below. You can still enter compact orders, omit Move before a direction, or use accepted alternative word orders. For example, `help S1` and `S1h` open the same ship guide.
+
+### Root and selection
+
+| Path | Effect | Shortcut |
 | --- | --- | --- |
-| Route blocked | `A1w` | Wait for clearance indefinitely |
-| Route blocked | `A1w5s` | Wait and report every 5 seconds |
-| Route blocked | `A1w2m` | Wait and report every 2 minutes |
-| Route blocked | `A1f` | Find way around the obstacle |
-| Route blocked | `A1c` | Cancel order |
-| Low energy | `A1r` | Recharge and resume |
-| Low energy | `A1s` | Stay at position |
-| Low energy | `A1c` | Cancel order |
-| Target moved | `A1f` | Follow the target |
-| Target moved | `A1m` | Move to the target’s new position |
-| Target moved or lost | `A1s` | Stop |
+| <kbd>S</kbd>hip `<number> (action)` | Select a live ship. Its default action is Status. | `S1` |
+| <kbd>G</kbd>roup `<number> (action)` | Select a group. A new number requires Add. | `G1`, `G1as1` |
+| <kbd>G</kbd>roup → <kbd>l</kbd>ist | List groups and members. | `GL` |
+| <kbd>XO</kbd> `(action)` | Ask the First Officer for fleet status. | `XO` |
+| <kbd>H</kbd> `(command)` | Toggle hex numbers, or show them temporarily while entering a command. | `H`, `HS1` |
+| <kbd>A</kbd>lert `<number> (reply)` | Inspect an active alert or answer it. Appears when alerts are active. | `A1`, `A1f` |
+| <kbd>E</kbd>xecute | Resume the simulation. Appears while paused. | `E` |
 
-**Wait** keeps the original order and resumes automatically as soon as the route clears. An optional positive whole number with `s`, `sec`, `m` or `min` sets the reporting interval. For example, `A1w5sec` and `A1 wait 5 sec` are equivalent. Reports repeat only while blocked, require no reply and pause with the simulation. Without an interval, the ship waits silently until clearance.
+### Ship and group actions
 
-Ship status and map labels use current queue positions, starting with Q1 for the active or held order. Positions change as orders finish or are removed. A step already underway finishes before a replacement starts. During that step Q1 is locked once a replacement is pending. Spaced forms such as `S2 queue 3 execute`, `S2 queue 3 delete` and `S2 queue next` also work.
+Start with a ship or group ID. Suggestions omit unavailable actions.
 
-**Find way** also accepts `A1n` or `A1 navigate`. **Stay at position** holds the queue for a later Resume. The older `A1rem` and `A1 remain at position` still work. **Cancel order** releases the next queued order.
+| Action and next level | Effect | Shortcut |
+| --- | --- | --- |
+| <kbd>s</kbd>tatus | Inspect position, energy and orders. | `S1s`, `G1s` |
+| <kbd>h</kbd>elp | Show commands for the selected ship or group. | `S1h`, `G1h` |
+| <kbd>m</kbd>ove → `<direction> (distance)` | Travel one or more hexes. Choose E, NE, NW, W, SW, SE, N or S. | `S1mne3` |
+| <kbd>m</kbd>ove → `<target>` | Travel to a hex, ship or asteroid location. | `G1m3`, `S1ms2`, `S1mo1` |
+| <kbd>p</kbd>atrol → `<hex> (next hex …)` | Repeat a route. One waypoint uses the start as the return point. | `S1p3h4` |
+| <kbd>f</kbd>ollow → `<ship or asteroid>` | Stay beside the target. | `S1fs2`, `G1fo1` |
+| <kbd>q</kbd>ueue → `(position or next)` | Inspect one ship’s orders. See queue actions below. | `S1q` |
+| <kbd>sto</kbd>p | End the active order and hold the remaining queue. | `G1sto` |
+| <kbd>r</kbd>esume | Continue held orders. For groups, all members must be held. | `S1r`, `G1r` |
+
+### Queue actions after S1q
+
+| Next level | Effect | Shortcut |
+| --- | --- | --- |
+| `<position>` → ( <kbd>e</kbd>xecute ) | Start the selected order. Execute is implicit when available. | `S1q3`, `S1q3e` |
+| `<position>` → <kbd>d</kbd>elete | Remove the selected order. | `S1q3d` |
+| <kbd>n</kbd>ext | Start the next order or resume a held queue. | `S1qn` |
+
+### Group management after G1
+
+| Next level | Effect | Shortcut |
+| --- | --- | --- |
+| <kbd>a</kbd>dd → `<ship> (more ships) (name …)` | Create or extend a group and optionally name it. | `G1as1s2nWing` |
+| <kbd>a</kbd>dd → <kbd>a</kbd>ll `(name …)` | Include all live ships. | `G1aa` |
+| <kbd>n</kbd>ame → `<text>` | Set a name of 1–20 characters. | `G1nWing` |
+| <kbd>d</kbd>isband | Remove the group and preserve ship orders. | `G1d` |
+| <kbd>rc</kbd> Recalculate route | Plan routes again while keeping destinations and queues. | `G1rc` |
+
+### First Officer and alert replies
+
+| Path | Effect | Shortcut |
+| --- | --- | --- |
+| XO → <kbd>h</kbd>elp → `(topic)` | Open the guide. Tab shows sections and actions with their shortest unique prefixes. | `XOh`, `XOhg`, `XOhq` |
+| XO → <kbd>s</kbd>tatus | Report on all ships. | `XOs` |
+| A1 → <kbd>w</kbd>ait `(interval)` / <kbd>f</kbd>ind way / <kbd>c</kbd>ancel | Wait for clearance, detour or cancel a blocked order. | `A1w5s`, `A1f`, `A1c` |
+| A1 → <kbd>r</kbd>echarge / <kbd>s</kbd>tay / <kbd>c</kbd>ancel | Recharge and resume, hold position or cancel. | `A1r`, `A1s`, `A1c` |
+| A1 → <kbd>f</kbd>ollow / <kbd>m</kbd>ove / <kbd>s</kbd>top | Track a moved target, visit its new location or stop. | `A1f`, `A1m`, `A1s` |
 
 ## Ship commands
+
+Ship status and map labels use current queue positions, starting with Q1 for the active or held order. Positions change as orders finish or are removed. A step already underway finishes before a replacement starts. During that step Q1 is locked once a replacement is pending. Spaced forms such as `S2 queue 3 execute`, `S2 queue 3 delete` and `S2 queue next` also work.
 
 | Shortest form | Expanded meaning |
 | --- | --- |
@@ -113,6 +153,28 @@ On a shared destination, the first ship takes the center and others take free ne
 | `HS1` | Show hex numbers temporarily while inspecting Ship1 Status |
 
 Overlapping groups issue a combined move to each ship once. Separate orders with commas, as in `S1 E 2, S2 W`. Use `S1 E 2, NE 1` for successive legs of one route.
+
+## Alert replies
+
+The alert determines the meaning of each shortcut. Select a ship or group to see active alert IDs in Command Details. Type `A1` to inspect the alert or `S5A1` to verify that it belongs to S5. Both forms accept the same replies. For example, `S5A1f` finds a way around an obstacle when A1 is S5’s blockage alert. Expired and mismatched alerts cannot be answered.
+
+| Alert | Shortest form | Expanded meaning |
+| --- | --- | --- |
+| Route blocked | `A1w` | Wait for clearance indefinitely |
+| Route blocked | `A1w5s` | Wait and report every 5 seconds |
+| Route blocked | `A1w2m` | Wait and report every 2 minutes |
+| Route blocked | `A1f` | Find way around the obstacle |
+| Route blocked | `A1c` | Cancel order |
+| Low energy | `A1r` | Recharge and resume |
+| Low energy | `A1s` | Stay at position |
+| Low energy | `A1c` | Cancel order |
+| Target moved | `A1f` | Follow the target |
+| Target moved | `A1m` | Move to the target’s new position |
+| Target moved or lost | `A1s` | Stop |
+
+**Wait** keeps the original order and resumes automatically as soon as the route clears. An optional positive whole number with `s`, `sec`, `m` or `min` sets the reporting interval. For example, `A1w5sec` and `A1 wait 5 sec` are equivalent. Reports repeat only while blocked, require no reply and pause with the simulation. Without an interval, the ship waits silently until clearance.
+
+**Find way** also accepts `A1n` or `A1 navigate`. **Stay at position** holds the queue for a later Resume. The older `A1rem` and `A1 remain at position` still work. **Cancel order** releases the next queued order.
 
 ## Ambiguities and limits
 
