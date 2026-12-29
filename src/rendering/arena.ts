@@ -1,6 +1,31 @@
 import { cells, height, width, random, pick, distance, type Cell, type Unit } from '../board'
 import { ids, view } from '../config'
-export const color = (id: string) => view.colors[id[0] === 'S' ? 0 : ids.indexOf(id[0])]
+import type { Run } from '../simulation/sandbox'
+
+// Map and chat share the current membership, including while a ship runs a personal order.
+export const playerColor = view.colors[0]
+const shipColors = new Map<string, string>()
+export function updateShipColors(groups: Run['groups']) {
+  shipColors.clear()
+  const shades = view.groupColors.map((shade) => shade.toLowerCase())
+  const used = new Set([playerColor.toLowerCase()])
+  // Give lower group numbers first choice, independent of creation order.
+  const number = (id: string) => Number(id.slice(1))
+  for (const [id, group] of [...groups].sort(([a], [b]) => number(a) - number(b))) {
+    if (!group.members.length) continue
+    const preferred = shades[(number(id) + shades.length - 1) % shades.length]
+    let shade = preferred && !used.has(preferred) ? preferred : shades.find((value) => !used.has(value))
+    // Keep extra groups in the blue range, away from the solo cyan.
+    for (let i = 0; !shade; i++) {
+      const blue = `#${(80 + (i * 37) % 96).toString(16)}${(132 + (i * 31) % 49).toString(16)}ff`
+      if (!used.has(blue)) shade = blue
+    }
+    used.add(shade)
+    for (const member of group.members) shipColors.set(member, shade)
+  }
+}
+export const color = (id: string) =>
+  id[0] === 'S' ? shipColors.get(id) ?? playerColor : view.colors[ids.indexOf(id[0])]
 export const canvas = document.querySelector('canvas')!
 export const ctx = canvas.getContext('2d')!
 let scale = 1,

@@ -2,7 +2,7 @@ import { movementProgress } from './movement'
 import { drawOrderLabels, drawOrderRoutes, patrolArrow } from './orderMap'
 import type { MappedOrder } from '../commands/orderMap'
 import { cells, random, type Cell } from '../board'
-import { base, color as shipColor, ctx as c, dot, line, silhouettes } from './arena'
+import { base, color as shipColor, ctx as c, dot, line, playerColor, silhouettes } from './arena'
 import { trace, type Run } from '../simulation/sandbox'
 import type { Preview } from '../commands/sandbox'
 const hull = new Path2D(silhouettes[0])
@@ -29,7 +29,7 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
             ? '#dd96ff'
             : draft
               ? '#ffe09b'
-              : shipColor(u.id)
+              : playerColor
       c.globalAlpha = blocked ? 0.45 : 1
       line(last, p, color, 0.055)
       if (patrolStart !== undefined && i >= patrolStart) patrolArrow(last, p, color)
@@ -128,14 +128,14 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
       c.stroke()
     }
     dot(0, 0, 0.81, '#08182dea')
-    c.strokeStyle = sender ? '#ffe378' : u.report ? '#ff9672' : preview.u === u || preview.follow ? '#ffe09b' : shipColor(u.id)
+    c.strokeStyle = sender ? '#ffe378' : u.report ? '#ff9672' : preview.u === u || preview.follow ? '#ffe09b' : playerColor
     c.lineWidth = 0.05
     c.stroke()
     const next = trace(u, u.queue.slice(0, 1)).route[0]
     c.save()
     if (next) c.rotate(Math.atan2(next.y - u.p.y, next.x - u.p.x) + Math.PI / 2)
     c.scale(0.008, 0.008)
-    c.fillStyle = member ? '#ffe09b' : shipColor(u.id)
+    c.fillStyle = shipColor(u.id)
     c.fill(hull)
     c.restore()
     c.textAlign = 'center'
@@ -144,7 +144,7 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
     c.fillStyle = 'white'
     c.fillText(u.id, 0, -0.58, 1.22)
     c.font = 'bold .4px system-ui'
-    c.fillStyle = u.e <= 5 ? '#ff9672' : shipColor(u.id)
+    c.fillStyle = u.e <= 5 ? '#ff9672' : playerColor
     c.fillText(String(u.e), 0, 0.56, 1.2)
     c.restore()
   }

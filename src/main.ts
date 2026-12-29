@@ -14,7 +14,7 @@ import { load, loadProgress, save, saveProgress, hexNumbers } from './ui/layout'
 import { match, defaults } from './config'
 import { Run, describe, fresh, pilot, type Layout, type Report } from './simulation/sandbox'
 import { parse, splitOrders, type Preview } from './commands/sandbox'
-import { at, canvas } from './rendering/arena'
+import { at, canvas, updateShipColors } from './rendering/arena'
 import { draw } from './rendering/sandbox'
 import { cells, type Cell } from './board'
 const target = new Target()
@@ -93,6 +93,7 @@ function interpret() {
   paint()
 }
 function refresh() {
+  updateShipColors(run.groups)
   const latest = run.events.length > 0
   history.push(...run.events.splice(0))
   el('phase').textContent = run.paused ? 'Paused' : 'Running'

@@ -5,6 +5,7 @@
   "historyTicks": 5,
   "title": "Space Commander",
   "colors": ["#55e8fd", "#ff8669", "#c098ff", "#fbd563", "#80f698", "#ff83cf"],
+  "groupColors": ["#4782ff", "#dcefff", "#00afff", "#aa9aff", "#659ab6", "#87caff", "#7e79ed"],
   "names": ["Vega", "Ember", "Lyra", "Sol", "Moss", "Rose"],
   "watch": 1.25,
   "command": 0.5,

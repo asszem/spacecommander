@@ -485,11 +485,25 @@ try {
   assert.deepEqual((await state()).groups, savedFleet.groups)
   assert.deepEqual((await state()).ships, savedFleet.ships)
   assert.equal((await state()).phase, 'paused')
+  const hullColors = async () => {
+    const board = await import('../src/board')
+    const positions = (await state()).ships.map(({ i }: { i: number }) => board.cells[i])
+    return page.locator('canvas').evaluate((canvas: HTMLCanvasElement, points: { x: number; y: number }[]) => {
+      const ctx = canvas.getContext('2d')!
+      return points.map((point) => {
+        const { x, y } = ctx.getTransform().transformPoint(point)
+        return Array.from(ctx.getImageData(x, y, 1, 1).data.slice(0, 3))
+      })
+    }, positions)
+  }
+  const firstBlue = [71, 130, 255]
+  assert.deepEqual(await hullColors(), [firstBlue, firstBlue])
   const unselected = await mapImage()
   await input.fill('g1')
   assert.notEqual(await mapImage(), unselected)
   await page.locator('canvas').screenshot({ path: '/tmp/space-group-highlight.png' })
   const highlighted = await mapImage()
+  assert.deepEqual(await hullColors(), [firstBlue, firstBlue])
   assert.equal(await recognized.textContent(), "Group1 'Blue Fleet'")
   await input.fill('gBlue')
   assert.equal(await mapImage(), highlighted)
@@ -508,7 +522,11 @@ try {
   await send('g3h')
   assert.match(await page.innerText('#chat article:last-child'), /G3 Follow S2/)
   await send('g3d')
-  await send('S2L, G1aS1, g4as2nBlue Star')
+  await send('S2L, G1aS1, G7as2')
+  const [g1, g7] = await hullColors()
+  assert.deepEqual(g1, firstBlue)
+  assert.notDeepEqual(g1, g7)
+  await send('G7d, g4as2nBlue Star')
   await input.fill('gBlue d')
   assert.deepEqual(await options.allTextContents(), ["G1 'Blue Fleet'", "G4 'Blue Star'"])
   assert.deepEqual(await options.locator('kbd').allTextContents(), ['1', '4'])
@@ -556,7 +574,11 @@ try {
   assert.equal(await input.inputValue(), 'S1 S2 Status ')
   await send('s1s2s2g2a')
   assert.deepEqual((await state()).groups.G2.members, ['S1', 'S2'])
-  assert.equal(await mapImage(), unselected)
+  assert.notEqual(await mapImage(), unselected)
+  await send('G2 status')
+  const groupInk = await page.locator('#chat article:last-child .chat-ship').evaluateAll((nodes) =>
+    nodes.map((node) => getComputedStyle(node).color))
+  assert.ok(groupInk.length >= 2 && groupInk.every((ink) => ink === 'rgb(220, 239, 255)'))
   await input.fill('g2m')
   const noTarget = await mapImage()
   await input.fill('g2mh89')
@@ -642,6 +664,22 @@ try {
   assert.deepEqual(await options.allTextContents(), ['Name'])
   await input.press('Enter')
   assert.deepEqual((await state()).groups.G23.members, ['S1', 'S2', 'S3'])
+  await click('new')
+  await place(2, 'ship')
+  for (const offset of [-3, -2, -1, 1, 3, 4]) await place(offset, 'ship')
+  await send('G1AS2, G2AS3, G3AS4, G4AS5, G5AS6, G6AS7, G7AS8')
+  const [solo, ...shades] = await hullColors()
+  assert.deepEqual(solo, [85, 232, 253])
+  assert.equal(new Set(shades.map(String)).size, 7)
+  await page.locator('canvas').screenshot({ path: '/tmp/space-group-shades.png' })
+  // Compare all color channels so pale blues can also stand apart from cyan.
+  const inks = [solo, ...shades]
+  for (const [i, ink] of inks.entries()) {
+    for (const other of inks.slice(i + 1)) {
+      const gap = Math.hypot(...ink.map((channel, j) => channel - other[j]))
+      assert.ok(gap >= 55, 'Hull colors too similar: ' + ink + ' and ' + other)
+    }
+  }
   await click('new')
   await place(2, 'ship')
   await send('S2 W,')

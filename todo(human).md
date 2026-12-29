@@ -1,17 +1,14 @@
 # For Human Usage - AI agents do not touch this file
-
-
-feat: q management for groups
-feat: display move direction in patrol with arrows in path marker
-
-fix!: deadlock still not resolved 
-fix: recalculate route should keep the original waypoints and align the ships that they can follow that path. Do not include in route the temporary navigation detours.
-
-
-feat: add ! after ship or group to cancel all orders. 
-feat: select multiple groups execute commands for each group member. If ship is part of multiple groups, execute it once.
-feat: let ships to be named and refrenced like groups 
-feat: group merge command
+feat!: players
+any number of players with any number of ship
+A player can issue orders only to the object he owns (ships, groups, later other objects)
+player names have different colors
+Ids of ships, groups, objects belonging to the player should always be displayd in the players color as well as the players name.
+The crew channel should display the player name. only messages for that player is visible
+Add a players button to the top menu, it should pause the game, and display available players. user can add, edit and remove players and their names and colors. when player is removed, remove all their ship. when new player is added, right click should have an option to add ship to that player.
+The crew channel player name should be a clickable list to change players
+Currently all players are human controlled
+Players state should also be preserved
 
 # commands to be implemented
 clear - clear all the queue for a ship or group. s2c = Ship2 clear all. s2c2 - Ship 2 Clear Queue 2
@@ -28,6 +25,7 @@ repair - id - component
 comm channel between enemy ships - Later
 shield - target - up|down|energy? 'minden energiát az elülső elhárító pajzsokra'
 protect - target - when target is being attacked by another ship, attack that ship
+capture - target - use crew, xp, fight, prerequisites: enemy ship engine is disabled, locked next to it
 
 # roadmap
 - feature complete move commands
@@ -44,6 +42,12 @@ protect - target - when target is being attacked by another ship, attack that sh
 - reserve domain and deploy to mediacenter (prompt milestone)
 - user account to save progress (prompt milestone)
 - add mobile interface
+- use indexedDB instead of localstorage if needed
+- Presaved scenarios
+- Win conditions, victory dance
+- Capture minigame
+- Customizable hex grid size
+- Different ship types and sizes
 
 
 # concepts

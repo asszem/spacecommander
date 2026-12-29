@@ -621,3 +621,13 @@ test('deleting Q1 resumes the next held order without skipping it', () => {
   next(run)
   assert.equal(ship.queue[0].left, 3)
 })
+
+test('unknown commands show a concise message without token suggestions', () => {
+  const run = new Run(fresh())
+  for (const input of ['xyz', 'S1 xyz']) {
+    const draft = parse(run, input)
+    assert.equal(draft.text, 'Command is not recognized.')
+    assert.equal(draft.note, draft.text)
+    assert.equal(draft.commit, undefined)
+  }
+})

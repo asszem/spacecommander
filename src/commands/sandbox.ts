@@ -375,25 +375,7 @@ function interpret(run: Run, input: string): Preview {
       !verb
     )
       verb = token
-    else
-      return error(
-        'Check “' +
-          token +
-          '” · ' +
-          [
-            ...aliases.keys(),
-            'move',
-            'wait',
-            'stop',
-            'navigate',
-            'resume',
-            ...run.ships.map((v) => v.id.toLowerCase()),
-          ]
-            .filter((k) => k.startsWith(token))
-            .slice(0, 6)
-            .join(' ') +
-          ' · Try S1 NE 2',
-      )
+    else return error('Command is not recognized.')
   }
   if (extra.length && (!u || d === undefined || !n))
     return error('Start with a ship, direction and distance.')
