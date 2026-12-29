@@ -135,6 +135,7 @@ i {
   box-shadow: 0 0 10px #59edbe80;
 }
 #chat {
+  background: color-mix(in srgb, #080e19 85%, var(--crew-color));
   overflow: auto;
   flex: 1;
   padding: 16px;

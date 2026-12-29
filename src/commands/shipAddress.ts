@@ -4,7 +4,7 @@ import type { Run } from '../simulation/sandbox'
 import type { Preview } from './sandbox'
 
 export function shipNames(run: Run) {
-  return new Map(run.ships.map((u) => [u.id, u.name ?? '']))
+  return new Map(run.fleet.map((u) => [u.id, u.name ?? '']))
 }
 
 function shipSuffix(body: string) {
@@ -43,7 +43,7 @@ export function renameShip(run: Run, names: Map<string, string>, input: string):
   const match = shipNamePrefix.exec(input)
   if (!match) return
   const id = 'S' + match[1].match(/\d+/)![0]
-  const u = run.ships.find((ship) => ship.id === id)
+  const u = run.fleet.find((ship) => ship.id === id)
   if (!u) return { text: id + ' is unavailable.' }
   const name = input.slice(match[0].length).trim()
   if (!name || [...name].length > 20) return { u, text: 'Enter a ship name of 1–20 characters.' }

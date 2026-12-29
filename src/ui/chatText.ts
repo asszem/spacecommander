@@ -1,23 +1,24 @@
 import { splitOrders } from '../commands/sandbox'
 import { namedAddition, namePrefix, shipNamePrefix, separateTokens } from '../commands/spacing'
+import { tint } from './tint'
 import { color } from '../rendering/arena'
 
 // Match quoted names before their contents, including punctuation and IDs.
 // IDs can be adjacent in compact orders such as G1AS1S2.
 const tokens =
-  /(?<![\p{L}\d])'[^'\n]*(?:'[\p{L}\d][^'\n]*)*'|(?:ship|[sagohq])\d+|\b(?:XO|Alt\+[HX]|Tab|Enter|Escape|help|status|execute|delete|move|patrol|follow|wait|stop|navigate|recalculate|resume|recharge|cancel|paused|braking|queued|idle|underway|recharging|lost|disbanded|formed)\b|\d+(?:\.\d+)?(?: energy| hex(?:es)?)?|\n|(?<=[.!?]) (?=[A-Z])/giu
+  /(?<![\p{L}\d])'[^'\n]*(?:'[\p{L}\d][^'\n]*)*'|(?:ship|[scagohq])\d+|\b(?:XO|Alt\+[HX]|Tab|Enter|Escape|help|status|execute|delete|move|patrol|follow|wait|stop|navigate|recalculate|resume|recharge|cancel|paused|braking|queued|idle|underway|recharging|lost|disbanded|formed)\b|\d+(?:\.\d+)?(?: energy| hex(?:es)?)?|\n|(?<=[.!?]) (?=[A-Z])/giu
 
 function highlight(parent: HTMLElement, value: string, kind: string) {
   const span = document.createElement('span')
   span.className = 'chat-' + kind
   span.textContent = value
-  if (kind === 'ship') span.style.color = color(value.toUpperCase().replace(/^SHIP/, 'S'))
+  if (['ship', 'name', 'group'].includes(kind)) tint(span, color(value.toUpperCase().replace(/^SHIP/, 'S')))
   parent.append(span)
 }
 
 function tokenKind(value: string) {
   if (value.startsWith("'")) return 'name'
-  if (/^s(?:hip)?\d/i.test(value)) return 'ship'
+  if (/^(?:s(?:hip)?|c)\d/i.test(value)) return 'ship'
   if (/^g\d/i.test(value)) return 'group'
   if (/^a\d/i.test(value)) return 'alert-id'
   if (/^[ho]\d/i.test(value)) return 'id'

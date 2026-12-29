@@ -1,4 +1,4 @@
-import { combineOperations, enqueueGroup, membership } from '../simulation/groupOperations'
+import { combineOperations, enqueueGroup } from '../simulation/groupOperations'
 import { groupQueue, groupSummary } from './groupQueue'
 import { guideText, selectionHelp } from './help'
 import { firstOfficer } from './status'
@@ -9,7 +9,7 @@ import type { Preview } from './sandbox'
 export const groupAdd = /^\s*g\d+\s*(?:add|a)(?=\s|s\d|$)/i
 
 function liveMembers(run: Run, members: string[]) {
-  return members.filter((id) => run.ships.some((ship) => ship.id === id))
+  return members.filter((id) => run.fleet.some((ship) => ship.id === id))
 }
 
 function idList(ids: string[]) {
@@ -123,15 +123,11 @@ export function groupCommand(
         .trim()
         .toUpperCase()
         .replace(/SHIP(?=\d)/g, 'S')
-      const live = run.ships.map((u) => u.id)
+      const live = run.fleet.map((u) => u.id)
       const ids = /^(ALL|A)$/.test(list) ? live : list.split(/[\s,]+/)
       if (!ids.length || ids.some((s) => !/^S\d+$/.test(s))) return { text: id + ' add S1 S2 or all' }
       const missing = ids.find((s) => !live.includes(s))
       if (missing) return { text: missing + ' is unavailable.' }
-      for (const ship of ids) {
-        const owner = membership(groups, ship)
-        if (owner && owner !== id) return { text: ship + ' belongs to ' + owner + '. Use ' + ship + 'L to leave first.' }
-      }
       const requested = [...new Set(ids)]
       const members = [...new Set([...(group?.members ?? []), ...requested])]
       const added = members.slice(group?.members.length ?? 0)
@@ -173,7 +169,7 @@ export function groupCommand(
       const text = 'Captain, I have no ships left in ' + id + '.'
       return /^(s|status)$/i.test(body) ? { sender, text, commit: () => text } : { text: sender + ' has no live ships.' }
     }
-    const pilots = run.ships.filter((u) => members.includes(u.id))
+    const pilots = run.fleet.filter((u) => members.includes(u.id))
     const verb = /^(r|re)$/i.test(body)
       ? run.operations.get(id)?.held ? 'resume' : 'recalculate route'
       : groupVerb(body, pilots)
@@ -185,7 +181,7 @@ export function groupCommand(
         recognized: id + ' recalculate route',
         text: sender + ' · Recalculate active routes',
         commit: () => {
-          const pilots = run.recalculateRoutes(run.ships.filter((u) => u.duty === id).map((u) => u.id))
+          const pilots = run.recalculateRoutes(run.fleet.filter((u) => u.duty === id).map((u) => u.id))
           return pilots.length
             ? `Captain, I've ordered ${idList(pilots)} to recalculate their routes. They'll keep their destinations and queued orders.`
             : `Captain, no ships in ${id} have an active route I can recalculate.`
@@ -219,8 +215,10 @@ export function groupCommand(
           enqueueGroup(run, id, orders[0].issuedOrders!, urgent)
           const action = first.d === 8 ? describe(first) : 'move ' + describe(first)
           const cleared = urgent ? "I've cleared all group and individual orders for " + idList(members) + '. ' : ''
+          const waiting = pilots.some(u => u.duty && u.duty !== 'now' && u.duty !== id)
+            ? ' We will wait for shared ships to finish their other group orders.' : ''
           const destination = shared ? ` The first ship to reach ${hex(goal)} will take that hex. The others will take free neighboring hexes.` : ''
-          return cleared + `I've ordered ${id} to ${action[0].toLowerCase() + action.slice(1)}.` + destination
+          return cleared + `I've ordered ${id} to ${action[0].toLowerCase() + action.slice(1)}.` + destination + waiting
         }
         if (orders[0].statusIds) return groupSummary(run, id) + '\n' +
           orders.map((order, i) => members[i] + ' Bridge\n' + order.commit!()).join('\n')

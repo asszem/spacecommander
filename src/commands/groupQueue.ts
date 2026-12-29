@@ -27,7 +27,7 @@ export function groupQueue(run: Run, id: string, body: string): Preview | undefi
       text: (hold ? 'Hold ' : 'Resume ') + id,
       commit: () => {
         state.held = hold
-        for (const u of run.ships) {
+        for (const u of run.fleet) {
           if (u.duty !== id) continue
           u.held = hold
           if (hold && u.action?.move && run.now <= u.action.start) u.action = undefined

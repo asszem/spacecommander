@@ -2,7 +2,7 @@ import { movementProgress } from './movement'
 import { drawOrderLabels, drawOrderRoutes, patrolArrow } from './orderMap'
 import type { MappedOrder } from '../commands/orderMap'
 import { cells, random, type Cell } from '../board'
-import { base, color as shipColor, ctx as c, dot, line, playerColor, silhouettes } from './arena'
+import { backdrop, base, color as shipColor, ctx as c, dot, line, playerColor, silhouettes } from './arena'
 import { trace, type Run } from '../simulation/sandbox'
 import type { Preview } from '../commands/sandbox'
 const hull = new Path2D(silhouettes[0])
@@ -11,7 +11,7 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
   const progress = movementProgress(run)
   if (hover) dot(hover.x, hover.y, 0.78, '#78d8ff25')
   const inspected = new Set(mapped.map((order) => order.ship))
-  for (const u of run.ships) {
+  for (const u of run.fleet) {
     const member = preview.groupMembers?.includes(u.id)
     if (inspected.has(u.id) || (preview.u !== u && preview.alertSender !== u && !member)) continue
     const order = member ? (preview.memberPreviews ?? preview.batch)?.findLast((item) => item.u === u) : undefined
@@ -119,8 +119,11 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
       c.translate(0, 0.27)
       c.scale(0.66, 0.66)
     }
+    const own = u.owner === run.active
+    const id = run.label(u)
+    const ink = shipColor(id)
     const sender = (preview.alertSender ?? preview.report?.ship) === u
-    const member = sender || inspected.has(u.id) || preview.groupMembers?.includes(u.id)
+    const member = own && (sender || inspected.has(u.id) || preview.groupMembers?.includes(u.id))
     if (member) {
       dot(0, 0, 0.95, sender ? '#ffe37899' : '#ffe09b36')
       c.strokeStyle = '#ffe09b'
@@ -128,24 +131,31 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
       c.stroke()
     }
     dot(0, 0, 0.81, '#08182dea')
-    c.strokeStyle = sender ? '#ffe378' : u.report ? '#ff9672' : preview.u === u || preview.follow ? '#ffe09b' : playerColor
+    c.strokeStyle = sender ? '#ffe378' : own && u.report ? '#ff9672' : preview.u === u || preview.follow ? '#ffe09b' : ink
     c.lineWidth = 0.05
     c.stroke()
-    const next = trace(u, u.queue.slice(0, 1)).route[0]
+    const next = own ? trace(u, u.queue.slice(0, 1)).route[0] : m?.move && m.to
     c.save()
     if (next) c.rotate(Math.atan2(next.y - u.p.y, next.x - u.p.x) + Math.PI / 2)
     c.scale(0.008, 0.008)
-    c.fillStyle = shipColor(u.id)
+    c.strokeStyle = backdrop(ink)
+    c.lineWidth = 5
+    c.stroke(hull)
+    c.fillStyle = ink
     c.fill(hull)
     c.restore()
     c.textAlign = 'center'
     c.textBaseline = 'middle'
     c.font = 'bold .46px system-ui'
-    c.fillStyle = 'white'
-    c.fillText(u.id, 0, -0.58, 1.22)
+    c.strokeStyle = backdrop(ink)
+    c.lineWidth = 0.11
+    c.lineJoin = 'round'
+    c.strokeText(id, 0, -0.58, 1.22)
+    c.fillStyle = ink
+    c.fillText(id, 0, -0.58, 1.22)
     c.font = 'bold .4px system-ui'
-    c.fillStyle = u.e <= 5 ? '#ff9672' : playerColor
-    c.fillText(String(u.e), 0, 0.56, 1.2)
+    c.fillStyle = u.e <= 5 ? '#ff9672' : '#edf6ff'
+    if (own) c.fillText(String(u.e), 0, 0.56, 1.2)
     c.restore()
   }
 

@@ -2,7 +2,24 @@
 
 Type a command in the Command Input and press **Enter**. Commands and shortcuts start with a capital letter. Input is case-insensitive. **Tab** cycles through suggestions, **Shift+Tab** cycles backward, and **Space** accepts the highlighted suggestion. Press **Enter** directly after a shortcut or an unambiguous command prefix. Required arguments still apply. Explicit shortcuts take priority.
 
-The tables pair short inputs with their expanded meaning. Substitute live ship IDs (`S1`), group IDs (`G1`), hex IDs (`H3`), asteroid IDs (`O1`) and active alert IDs (`A1`). Spaces and hyphens can separate command tokens. Keep names and multi-digit numbers intact.
+The tables pair short inputs with their expanded meaning. Substitute live ship IDs (`S1`), contacts (`C1`), group IDs (`G1`), hex IDs (`H3`), asteroid IDs (`O1`) and active alert IDs (`A1`). Spaces and hyphens can separate command tokens. Keep names and multi-digit numbers intact.
+
+## Players and contacts
+
+With multiple players, use the Crew channel selector or type `Player` followed by a name. The root shortcut is **P**. Both `pAnna` and `P Anna` switch to Anna. Tab and Shift+Tab cycle matching names. Matching ignores case, accepts a unique prefix and gives the full name priority. An ambiguous or missing name leaves you in the same crew.
+
+| Standalone command | Effect |
+| --- | --- |
+| `Player Anna` | Switch to Anna. The clock keeps its current state. |
+| `Player Anna Maria rename` | Rename the active player to Anna Maria. This never switches players. |
+
+Names can include spaces and accents. Choose a unique name and color. Omit commas, exclamation marks and the final word `rename` in names. Send Player commands separately from orders and Execute. With one player, use **Players** to edit the name or add someone.
+
+Each crew has its own S, G and A numbers, named ships and groups, history and alert replies. `XO`, `G list` and `G1 add all` only see your fleet. Switching clears the draft and route overlays. Other crews keep flying. The selector shows unread alert counts. Reading a channel leaves unanswered alerts open.
+
+Type **Contact** or **C** to list other players by name. A unique prefix such as `cand` immediately shows András’s contact IDs. Enter expands it to `Contact András`. If several names match, choose one with Tab and Space. For example, `Contact András` might suggest `C1` and `C3`. This lookup issues no orders.
+
+Foreign ships appear as stable contacts in their owner's color. A ship you see as C1 could be its owner's S1. Only Move and Follow offer contacts as targets. `S1 m C1` records the contact’s current hex. `G1 f C1` tracks it as it moves. Use `S1FC12` for compact entry. You cannot command a contact, inspect its private status or add it to a group. A lost contact’s number stays reserved until New sandbox.
 
 ## Command Panel terminology
 
@@ -43,9 +60,9 @@ Start with a ship or group ID. Suggestions omit unavailable actions.
 | <kbd>S</kbd>tatus | Inspect position, energy and orders. | `S1S`, `G1S` |
 | <kbd>H</kbd>elp | Show commands for the selected ship or group. | `S1H`, `G1H` |
 | <kbd>M</kbd>ove → `<direction> (distance)` | Travel one or more hexes. Choose E, NE, NW, W, SW, SE, N or S. | `S1MNE3` |
-| <kbd>M</kbd>ove → `<target>` | Travel to a hex, ship or asteroid location. | `G1M3`, `S1MS2`, `S1MO1` |
+| <kbd>M</kbd>ove → `<target>` | Travel to a hex, ship, contact or asteroid location. | `G1M3`, `S1MS2`, `S1MO1` |
 | <kbd>P</kbd>atrol → `<hex> (next hex …)` | Repeat a route. One waypoint uses the start as the return point. | `S1P3H4` |
-| <kbd>F</kbd>ollow → `<ship or asteroid>` | Stay beside the target. | `S1FS2`, `G1FO1` |
+| <kbd>F</kbd>ollow → `<ship, contact or asteroid>` | Stay beside the target. | `S1FS2`, `G1FO1` |
 | <kbd>N</kbd>ame → `<text>` | Name one ship using 1–20 characters. | `S1 Name Red Falcon`, `S1NFalcon` |
 | <kbd>Q</kbd>ueue → `(position or next)` | Inspect the individual or group queue. | `S1Q`, `G1Q` |
 | <kbd>Sto</kbd>p | Stop a ship or pause the group queue, including its current order. | `G1Sto` |
@@ -76,12 +93,12 @@ Use `G1Q` for the group queue, `G1Q2D` to delete Q2, `G1Q3E` to switch to Q3, an
 
 ### Group management after G1
 
-A ship belongs to at most one group. To transfer S1 to G2, use `S1L, G2AS1`. A new member joins the current group operation. Removing a member or disbanding a group releases the affected ships to their individual queues. When loading a version 2 save, existing ship orders remain individual orders and each ship keeps its first listed membership.
+A ship can belong to multiple groups within its fleet. A new group operation waits for shared ships already on group duty. Joint moves address each ship once. Use `G1 remove S1` to leave just G1 or `S1L` to leave all groups. A new member joins the current group operation. Removing a member or disbanding a group releases the affected ships to their individual queues. When loading a version 2 save, existing ship orders remain individual orders and each ship keeps its first listed membership.
 
 | Next level | Effect | Shortcut |
 | --- | --- | --- |
 | <kbd>A</kbd>dd → `<ship> (more ships) (name …)` | Create or extend a group and optionally name it. | `G1AS1S2NWing` |
-| <kbd>A</kbd>dd → <kbd>A</kbd>ll `(name …)` | Include all live ships. | `G1AA` |
+| <kbd>A</kbd>dd → <kbd>A</kbd>ll `(name …)` | Include all live ships in your fleet. | `G1AA` |
 | <kbd>N</kbd>ame → `<text>` | Set a name of 1–20 characters. | `G1NWing` |
 | <kbd>C</kbd>ombine → `<other groups>` | Combine all selected groups into the first. | `G1G2C`, `G1CG2`, `G1 Combine G2` |
 | <kbd>R</kbd>emove → `<ship> (more ships)` | Release one or more members. | `G1RS1`, `G1RS1S2` |
@@ -93,7 +110,7 @@ A ship belongs to at most one group. To transfer S1 to G2, use `S1L, G2AS1`. A n
 | Path | Effect | Shortcut |
 | --- | --- | --- |
 | XO → <kbd>H</kbd>elp → `(topic)` | Open the guide. Tab shows sections and actions with their shortest unique prefixes. | `XOH`, `XOHG`, `XOHQ` |
-| XO → <kbd>S</kbd>tatus | Report on all ships. | `XOS` |
+| XO → <kbd>S</kbd>tatus | Report on your fleet. | `XOS` |
 | A1 → <kbd>W</kbd>ait `(interval)` / <kbd>F</kbd>ind way / <kbd>C</kbd>ancel | Wait for clearance, detour or cancel a blocked order. | `A1W5s`, `A1F`, `A1C` |
 | A1 → <kbd>R</kbd>echarge / <kbd>S</kbd>tay / <kbd>C</kbd>ancel | Recharge and resume, hold position or cancel. | `A1R`, `A1S`, `A1C` |
 | A1 → <kbd>F</kbd>ollow / <kbd>M</kbd>ove / <kbd>S</kbd>top | Track a moved target, visit its new location or stop. | `A1F`, `A1M`, `A1S` |
@@ -178,7 +195,7 @@ On a shared destination, the first ship takes the center and others take free ne
 | `G1G2C` or `G1CG2` | Keep G1 and its name, add G2 members once, remove G2 and preserve orders |
 | `G1G2C!` or `G1CG2!` | Also cancel all individual and group orders for the combined ships after any step underway. Other ships keep their orders. |
 | `G1G2MN3` | Group1 and Group2 Move north 3 hexes without combining |
-| `XO` | First Officer Status for all ships (also `XOS`) |
+| `XO` | First Officer Status for your fleet (also `XOS`) |
 | `XOH` | First Officer Help |
 | `XOHG` | First Officer Help Group |
 | `E` | Execute or resume the simulation |

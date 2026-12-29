@@ -1,3 +1,4 @@
+import { validateRoster } from '../simulation/players'
 import { decodeRun, encodeRun } from '../simulation/navigationSave'
 import type { Run } from '../simulation/sandbox'
 import { cells } from '../board'
@@ -13,8 +14,8 @@ export function load(warn: (s: string) => void) {
     const indices = [...v.rocks, ...v.ships.map((s) => s.i)]
     if (
       !Array.isArray(v.rocks) ||
-      !v.ships.length ||
-      !v.ships.every((s, j) => s.id === 'S' + (j + 1) && Number.isSafeInteger(s.e) && s.e > 0) ||
+      (!v.roster && !v.ships.length) ||
+      !v.ships.every(s => Number.isSafeInteger(s.e) && s.e > 0) ||
       indices.some((i) => !Number.isInteger(i) || !cells[i]) ||
       new Set(indices).size !== indices.length ||
       typeof v.seed !== 'string' ||
@@ -28,6 +29,7 @@ export function load(warn: (s: string) => void) {
       v.ms > 60000
     )
       throw Error()
+    validateRoster(v)
     delete v.seconds
     if (current === null) save(v, warn)
     return v

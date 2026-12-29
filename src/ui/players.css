@@ -1,0 +1,117 @@
+#players-dialog {
+  color: inherit;
+  background: #0d192a;
+  border: 1px solid #5094b4;
+  border-radius: 14px;
+  padding: 20px;
+  width: min(590px, 94vw);
+}
+#players-dialog::backdrop {
+  background: #040916ba;
+}
+#players-dialog h2 {
+  padding: 0 0 14px;
+  justify-content: space-between;
+}
+#roster {
+  max-height: 40vh;
+  overflow: auto;
+}
+#roster > div {
+  padding: 12px 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--line);
+}
+#roster b {
+  overflow-wrap: anywhere;
+  justify-self: start;
+}
+#roster span {
+  color: var(--dim);
+  font-size: 13px;
+}
+#players-dialog form {
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+#players-dialog h3 {
+  flex-basis: 100%;
+  margin: 18px 0 0;
+  font-size: 15px;
+}
+#players-dialog label:first-of-type {
+  flex: 1;
+  min-width: 135px;
+}
+#players-dialog input {
+  padding: 5px;
+  height: 42px;
+  display: block;
+  color: white;
+}
+#player-color {
+  width: 60px;
+  cursor: pointer;
+}
+#players-dialog [type=submit] {
+  background: var(--cyan);
+  color: #091322;
+}
+#players-dialog [role=alert] {
+  color: #ffb79c;
+  flex-basis: 100%;
+}
+aside h2 {
+  gap: 7px;
+  padding: 12px;
+  white-space: nowrap;
+}
+#crew {
+  min-width: 0;
+  margin-left: auto;
+  max-width: 53%;
+  text-overflow: ellipsis;
+  font-size: 15px;
+}
+#placement-owner {
+  margin: 0 0 5px;
+  max-width: 240px;
+  width: 100%;
+}
+#hint span.owned kbd {
+  background: inherit;
+  color: inherit;
+  outline: 1px solid currentColor;
+}
+.owned {
+  border-radius: 3px;
+}
+.command-field {
+  position: relative;
+  min-width: 0;
+  flex: 1;
+}
+#command-ink {
+  position: absolute;
+  inset: 1px 13px;
+  overflow: hidden;
+  pointer-events: none;
+  white-space: pre;
+  font: 16px monospace;
+  line-height: normal;
+  padding-top: 12px;
+  visibility: hidden;
+}
+@media (forced-colors: none) {
+  .show-ink:not(.composing) #command {
+    color: transparent;
+    caret-color: white;
+  }
+  .show-ink:not(.composing) #command-ink {
+    visibility: visible;
+  }
+}

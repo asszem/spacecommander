@@ -1,3 +1,4 @@
+import { identity } from '../simulation/players'
 import { movingShips } from '../simulation/arrivals'
 import type { Pilot, Run } from '../simulation/sandbox'
 
@@ -10,7 +11,7 @@ export function movementProgress(run: Run) {
   const progress = new Map<Pilot, number>()
   for (const u of run.ships) {
     const a = u.action
-    if (!a?.move || !moving.has(u.id)) continue
+    if (!a?.move || !moving.has(identity(u))) continue
     let f = Math.max(0, (run.now - a.start) / (a.at - a.start))
     if (u.heading === undefined) f = a.move.cruise ? f * f : f * f * (3 - 2 * f)
     else if (!a.move.cruise) f = 1 - (1 - f) ** 2

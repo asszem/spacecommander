@@ -1,0 +1,173 @@
+import { view } from '../config'
+import type { Operation } from './groupOperations'
+import type { BridgeMessage } from './obstruction'
+import type { Layout, Pilot, Report } from './sandbox'
+
+export type Player = { id: number; name: string; color: string; contacts: string[] }
+export type Roster = { active: number; next: number; players: Player[] }
+export type Message =
+  | string
+  | Report
+  | { command: string; switchId?: number }
+  | (BridgeMessage & { guide?: { heading: string; rows: string[] }[]; playerName?: string })
+export class Crew {
+  groups = new Map<string, { name: string; members: string[]; alwaysRecharge?: boolean }>()
+  operations = new Map<string, Operation>()
+  released = new Map<string, number>()
+  events: (Report | string | BridgeMessage)[] = []
+  history: Message[] = []
+  unread = new Set<Report>()
+}
+
+export function identity(ship: { id: string; owner?: number }) {
+  // Preserve pre-007 arrival keys and seeded results for the original fleet.
+  return (ship.owner ?? 1) === 1 ? ship.id : ship.id + '@' + ship.owner
+}
+
+export const foldName = (name: string) => name.trim().normalize('NFC').toLowerCase()
+
+export function playerError(players: Player[], name: string, color: string, id?: number) {
+  if (typeof name !== 'string' || !name.trim()) return 'Enter a player name.'
+  if (/[,!\r\n]|(?:^|\s)rename$/i.test(name.trim())) return 'Avoid commas, ! and a final word of rename.'
+  if (players.some((p) => p.id !== id && foldName(p.name) === foldName(name)))
+    return 'That player name is already in use.'
+  if (typeof color !== 'string' || !/^#[a-f0-9]{6}$/i.test(color)) return 'Choose a color.'
+  if (players.some((p) => p.id !== id && p.color.toLowerCase() === color.toLowerCase()))
+    return 'Another player already uses that color.'
+}
+
+export function suggestColor(players: Player[]) {
+  const used = new Set(players.map((p) => p.color.toLowerCase()))
+  for (const color of view.colors) if (!used.has(color.toLowerCase())) return color
+  for (let n = 1; ; n++) {
+    const color = '#' + ((n * 0x9e3779) % 0x1000000).toString(16).padStart(6, '0')
+    if (!used.has(color)) return color
+  }
+}
+
+export function initialRoster(): Roster {
+  return { active: 1, next: 2, players: [{ id: 1, name: 'Captain', color: view.colors[0], contacts: [] }] }
+}
+
+export function identityOwner(key: string) {
+  return Number(key.split('@')[1] ?? 1)
+}
+
+export function validateRoster(layout: Layout) {
+  const roster = layout.roster ?? initialRoster()
+  const { players, next, active } = roster
+  const invalid = () => {
+    throw Error('Invalid player roster or ship registry.')
+  }
+  if (!Number.isSafeInteger(next) || !Array.isArray(players)) invalid()
+  const owners = new Set(players.map((p) => p.id))
+  if (
+    !owners.has(active) ||
+    owners.size !== players.length ||
+    layout.ships.some((s) => !owners.has(s.owner ?? 1))
+  )
+    invalid()
+  for (const p of players) {
+    if (
+      !Number.isSafeInteger(p.id) ||
+      p.id < 1 ||
+      p.id >= next ||
+      p.name !== p.name.trim() ||
+      playerError(players, p.name, p.color, p.id) ||
+      !Array.isArray(p.contacts) ||
+      new Set(p.contacts).size !== p.contacts.length
+    )
+      invalid()
+    let number = 0
+    const expected: string[] = []
+    for (const ship of layout.ships) {
+      if ((ship.owner ?? 1) !== p.id) expected.push(identity(ship))
+      else if (ship.id !== 'S' + ++number) invalid()
+    }
+    // A removed fleet leaves reserved contact numbers. Never accept a key that
+    // could refer to a future player or change the order of surviving contacts.
+    let index = 0
+    for (const uid of p.contacts) {
+      const owner = identityOwner(uid)
+      if (!/^S[1-9]\d*(?:@[1-9]\d*)?$/.test(uid) || owner >= next) invalid()
+      if (owners.has(owner) && expected[index++] !== uid) invalid()
+    }
+    if (index !== expected.length) invalid()
+  }
+  return roster
+}
+
+export class Players {
+  readonly crews = new Map<number, Crew>()
+  readonly roster: Roster
+  ships: Pilot[] = []
+  constructor(public layout: Layout) {
+    this.roster = layout.roster ??= initialRoster()
+    for (const p of this.players) this.crews.set(p.id, new Crew())
+  }
+  get players() {
+    return this.roster.players
+  }
+  get active() {
+    return this.roster.active
+  }
+  get player() {
+    return this.players.find((p) => p.id === this.active)!
+  }
+  get crew() {
+    return this.crews.get(this.active)!
+  }
+  get groups() {
+    return this.crew.groups
+  }
+  get operations() {
+    return this.crew.operations
+  }
+  get released() {
+    return this.crew.released
+  }
+  get events() {
+    return this.crew.events
+  }
+  get fleet() {
+    return this.ships.filter((u) => u.owner === this.active)
+  }
+  get contacts() {
+    return this.ships.filter((u) => u.owner !== this.active).map((u) => this.label(u))
+  }
+  get reports() {
+    return this.alerts(this.active)
+  }
+  alerts(owner: number) {
+    return [...new Set(this.ships.flatMap((u) => (u.owner === owner && u.report ? [u.report] : [])))]
+  }
+  label(ship: Pilot, observer = this.active) {
+    if (ship.owner === observer) return ship.id
+    return 'C' + (this.players.find((p) => p.id === observer)!.contacts.indexOf(identity(ship)) + 1)
+  }
+  targetKey(id: string, owner = this.active) {
+    if (/^C[1-9]\d*$/.test(id))
+      return this.players.find((p) => p.id === owner)!.contacts[Number(id.slice(1)) - 1]
+    if (/^S\d+$/.test(id)) return identity({ id, owner })
+    if (/^O\d+$/.test(id)) return id
+  }
+  switchTo(id: number) {
+    if (!this.crews.has(id)) throw Error('Unknown player.')
+    this.roster.active = id
+    this.crew.unread.clear()
+  }
+  editPlayer(name: string, color: string, id?: number) {
+    const error = playerError(this.players, name, color, id)
+    if (error) throw Error(error)
+    name = name.trim()
+    if (id !== undefined) {
+      const player = this.players.find((p) => p.id === id)
+      if (!player) throw Error('Unknown player.')
+      return Object.assign(player, { name, color })
+    }
+    const player = { id: this.roster.next++, name, color, contacts: this.layout.ships.map(identity) }
+    this.players.push(player)
+    this.crews.set(player.id, new Crew())
+    return player
+  }
+}

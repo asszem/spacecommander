@@ -1,3 +1,4 @@
+import type { Crew } from './players'
 import type { Order, Pilot, Run } from './sandbox'
 
 export type Operation = { queue: Order[]; held: boolean; remaining?: Record<string, number> }
@@ -22,16 +23,8 @@ function suspend(run: Run, u: Pilot) {
   u.personal = { queue, held: !!u.held }
 }
 
-function restore(run: Run, u: Pilot) {
-  const personal = u.personal!
-  u.personal = undefined
-  u.duty = undefined
-  for (const order of personal.queue)
-    if (order.goal || order.follow || order.patrol) order.path = undefined
-  run.issue(u, personal.queue, 'replaceAll', personal.held)
-}
-
 export function assignNow(run: Run, u: Pilot, orders: Order[], clear = false) {
+  if (!run.fleet.includes(u)) return
   run.batch(() => {
     const operation = u.duty && run.operations.get(u.duty)
     if (operation) {
@@ -53,12 +46,16 @@ export function assignNow(run: Run, u: Pilot, orders: Order[], clear = false) {
 export function resetDuty(run: Run, id: string) {
   const operation = run.operations.get(id)
   if (operation) operation.remaining = undefined
-  for (const ship of run.ships) if (ship.duty === id) ship.duty = undefined
+  for (const ship of run.fleet) if (ship.duty === id) ship.duty = undefined
 }
 
-export function clearMembers(run: Run, members: string[]) {
-  for (const u of run.ships) {
+function clearMembers(run: Run, members: string[], id: string) {
+  for (const u of run.fleet) {
     if (!members.includes(u.id)) continue
+    if (u.duty && u.duty !== id && run.operations.has(u.duty)) {
+      u.personal = {queue: [], held: false}
+      continue
+    }
     u.personal = undefined
     u.duty = undefined
     run.issue(u, [], 'replaceAll')
@@ -72,7 +69,7 @@ export function enqueueGroup(run: Run, id: string, orders: Order[], urgent: bool
       operation.queue = []
       operation.remaining = undefined
       operation.held = false
-      clearMembers(run, run.groups.get(id)!.members)
+      clearMembers(run, run.groups.get(id)!.members.filter(member => !orders[0]?.omit?.includes(member)), id)
     }
     operation.queue.push(...orders)
     run.operations.set(id, operation)
@@ -91,33 +88,49 @@ export function combineOperations(run: Run, into: string, sources: string[], cle
     }
     if (clear) {
       run.operations.delete(into)
-      clearMembers(run, run.groups.get(into)!.members)
+      clearMembers(run, run.groups.get(into)!.members, into)
     } else if (dest.queue.length) run.operations.set(into, dest)
   })
 }
 
 // Called inside the scheduler with nested scheduling disabled.
-export function synchronize(run: Run) {
+export function synchronize(run: Run, crew: Crew, fleet: Pilot[], replace: (u: Pilot, orders: Order[], held: boolean) => void) {
   let changed = false
-  for (const u of run.ships) {
+  for (const u of fleet) {
     if (u.duty === 'now' && !u.queue.length && !u.interrupt) {
       u.duty = undefined
       changed = true
     }
   }
-  for (const [id, operation] of run.operations) {
-    const group = run.groups.get(id)
-    const members = run.ships.filter((u) => group?.members.includes(u.id))
-    const participants = members.filter((u) => u.duty !== 'now')
+  for (const [id, operation] of crew.operations) {
+    const group = crew.groups.get(id)
+    const members = fleet.filter((u) => group?.members.includes(u.id))
     if (!members.length) operation.queue.length = 0
+    let eligible = members.filter(u => !operation.queue[0]?.omit?.includes(u.id))
+    if (operation.queue.length && !eligible.length) {
+      operation.queue.shift()
+      changed = true
+      continue
+    }
+    // A ship has one duty. New overlapping operations wait as a unit.
+    // Joining two already active groups must not deadlock either operation.
+    const busy = (u: Pilot) => u.duty && u.duty !== id && crew.operations.has(u.duty) &&
+      crew.groups.get(u.duty)?.members.includes(u.id)
+    if (eligible.some(busy) && !eligible.some(u => u.duty === id)) continue
+    let participants = eligible.filter(u => u.duty !== 'now' && !busy(u))
     if (participants.length && participants.every((u) => u.duty === id && !u.queue.length && !u.interrupt)) {
       operation.queue.shift()
-      resetDuty(run, id)
+      operation.remaining = undefined
+      for (const u of fleet) if (u.duty === id) u.duty = undefined
       changed = true
+      eligible = members.filter(u => !operation.queue[0]?.omit?.includes(u.id))
+      if (operation.queue.length && (!eligible.length || eligible.some(busy))) continue
+      participants = eligible.filter(u => u.duty !== 'now')
     }
     const current = operation.queue[0]
     if (!current || !group) {
-      run.operations.delete(id)
+      crew.operations.delete(id)
+      changed = true
       continue
     }
     const sender = id + (group.name ? " '" + group.name + "'" : '') + ' commander'
@@ -131,14 +144,19 @@ export function synchronize(run: Run) {
       const remaining = operation.remaining?.[u.id]
       if (operation.remaining) delete operation.remaining[u.id]
       const order = { ...current, left: remaining ?? current.left, groupSender: sender }
-      run.issue(u, remaining === 0 ? [] : [order], 'replaceAll', operation.held)
+      replace(u, remaining === 0 ? [] : [order], operation.held)
       changed = true
     }
   }
-  for (const u of run.ships) {
-    if (u.personal && u.duty !== 'now' && (!u.duty || !run.operations.has(u.duty) ||
-      !run.groups.get(u.duty)?.members.includes(u.id))) {
-      restore(run, u)
+  for (const u of fleet) {
+    if (u.personal && u.duty !== 'now' && (!u.duty || !crew.operations.has(u.duty) ||
+      !crew.groups.get(u.duty)?.members.includes(u.id))) {
+      const personal = u.personal
+      u.personal = undefined
+      u.duty = undefined
+      for (const order of personal.queue)
+        if (order.goal || order.follow || order.patrol) order.path = undefined
+      replace(u, personal.queue, personal.held)
       changed = true
     }
   }

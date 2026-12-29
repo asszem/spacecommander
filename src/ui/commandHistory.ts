@@ -9,9 +9,12 @@ export class CommandHistory {
   private draft = ''
   private warned = false
 
-  constructor(private warn: (message: string) => void) {
+  private key: string
+
+  constructor(private warn: (message: string) => void, owner = 1) {
+    this.key = owner === 1 ? key : key + '.' + owner
     try {
-      const data: unknown = JSON.parse(localStorage.getItem(key) ?? '[]')
+      const data: unknown = JSON.parse(localStorage.getItem(this.key) ?? '[]')
       if (!Array.isArray(data) || !data.every((item) => typeof item === 'string' && item.trim())) {
         warn('Invalid command history. Starting with an empty history.')
         return
@@ -24,8 +27,8 @@ export class CommandHistory {
 
   private persist() {
     try {
-      if (this.entries.length) localStorage.setItem(key, JSON.stringify(this.entries))
-      else localStorage.removeItem(key)
+      if (this.entries.length) localStorage.setItem(this.key, JSON.stringify(this.entries))
+      else localStorage.removeItem(this.key)
     } catch {
       if (!this.warned || !this.entries.length)
         this.warn(

@@ -1,12 +1,13 @@
+import { playerPrefix } from '../commands/player'
 import { replyLabel } from '../commands/replies'
 import { alertTitle } from '../commands/status'
-import type { Guide } from '../commands/help'
-import type { Report } from '../simulation/sandbox'
+import type { Message } from '../simulation/players'
+import { tint } from './tint'
+import { ownerColor, playerColor } from '../rendering/arena'
 import { showGuide } from './commandGuide'
 import { chatCommand, chatMessage, chatText } from './chatText'
 
-export type ChatItem =
-  string | Report | { command: string } | { sender: string; ack: string; guide?: Guide }
+export type ChatItem = Message
 
 export function chatCard(
   item: ChatItem,
@@ -21,12 +22,25 @@ export function chatCard(
     chatMessage(card, item)
   } else if ('sender' in item) {
     chatText(title, item.sender)
-    if (item.guide) showGuide(card, item.guide)
+    if (item.playerName) {
+      const at = item.ack.lastIndexOf(item.playerName)
+      const name = document.createElement('span')
+      name.textContent = item.playerName
+      tint(name, playerColor)
+      card.append(item.ack.slice(0, at), name, item.ack.slice(at + item.playerName.length))
+    } else if (item.guide) showGuide(card, item.guide)
     else chatMessage(card, item.ack)
   } else if ('command' in item) {
     card.className = 'outgoing'
     title.textContent = 'You'
-    chatCommand(card, item.command)
+    const prefix = playerPrefix.exec(item.command)
+    if (prefix) {
+      const name = document.createElement('span')
+      const rename = !item.switchId
+      name.textContent = item.command.slice(prefix[0].length).replace(/\s+rename$/i, '')
+      tint(name, item.switchId ? ownerColor(item.switchId) : playerColor)
+      card.append(prefix[0], name, rename ? ' rename' : '')
+    } else chatCommand(card, item.command)
   } else {
     card.className = 'alert'
     chatText(title, alertTitle(item))

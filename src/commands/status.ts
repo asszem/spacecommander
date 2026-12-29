@@ -1,4 +1,3 @@
-import { membership } from '../simulation/groupOperations'
 import { commandGuide, guideText, selectionHelp, helpTopics } from './help'
 import { intervalLabel } from '../simulation/obstruction'
 import { match } from '../config'
@@ -49,9 +48,9 @@ export function shipDetails(u: Pilot, paused: boolean) {
 function summary(u: Pilot, run: Run) {
   const [active, ...remaining] = orderMap(run, u)
   const lines = [`We are at ${hex(u.p)} with ${u.e} energy remaining.`]
-  const group = membership(run.groups, u.id)
+  const group = [...run.groups].filter(([, g]) => g.members.includes(u.id)).map(([id]) => id).join(', ')
   if (group) lines.push(u.duty === 'now' ? `We will rejoin ${group} after this assignment.` :
-    u.duty && !active ? `We are waiting for the rest of ${group}.` : `We belong to ${group}.`)
+    u.duty && !active ? `We are waiting for the rest of ${u.duty}.` : `We belong to ${group}.`)
   if (u.personal?.queue.length) lines.push('My individual queue is suspended.\n' +
     u.personal.queue.map((order, i) => 'Q' + (i + 1) + ' · ' + describe(order)).join('\n'))
   if (run.paused) lines.push('The simulation is paused.')
@@ -88,7 +87,7 @@ export function inquiry(run: Run, input: string): Preview {
     const matches = helpTopics(run.paused).filter((topic) => topic.toLowerCase().startsWith(prefix))
     if (prefix && matches.length !== 1) return { text: 'Choose a topic after XO Help.' }
     const topic = prefix ? matches[0] : ''
-    const sections = commandGuide(run.paused, topic)
+    const sections = commandGuide(run.paused, topic, run.players.length > 1)
     return {
       text: firstOfficer + ' · ' + (topic || 'Command guide'),
       sender: firstOfficer,
@@ -108,11 +107,11 @@ export function inquiry(run: Run, input: string): Preview {
       text: firstOfficer + ' · Fleet status',
       sender: firstOfficer,
       commit: () =>
-        run.ships.map((u) => bridge(u) + '\n' + summary(u, run)).join('\n\n') ||
+        run.fleet.map((u) => bridge(u) + '\n' + summary(u, run)).join('\n\n') ||
         'We have no ships left, Captain.',
     }
   }
-  const u = run.ships.find((ship) => ship.id === target)
+  const u = run.fleet.find((ship) => ship.id === target)
   if (!u) return { text: 'Request ' + (guide ? 'help' : 'status') + ' from a live ship or XO.' }
   const sections = guide ? selectionHelp(run, u.id, [u]) : undefined
   return {

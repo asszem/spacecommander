@@ -62,3 +62,6 @@ M1 · 006 Phase A
 - Find way now acknowledges an impassable route, retries detour searches and alerts again if blocked. Verified 81 tests, build, lint and Chromium including the repeated alert.
 
 - Unified command suggestions, ship/group help and XO guide ordering. Boxed shortcuts and documented required and optional paths in docs/commands.md. Build, lint, 105 tests and Chromium navigation passed.
+
+007 Phase A · Implemented scoped fleets, contacts, player commands and management, private crew histories and save migration. Original 131 unit checks and the navigation browser checks passed with the updated owner color expectations. Added seven focused multiplayer tests and a two-player Chromium journey.
+- Completed 007 Phase A. Added overlapping same-owner groups, serialized conflicting duties and deduplicated joint moves. Verified 140 tests, typecheck, lint, build and the production Chromium suite, including private A1 replies after reload, owner colors, keyboard player commands, pause and removal. Checked the local Vite sandbox at http://127.0.0.1:5174/. Await manual playtest feedback before Phase B.

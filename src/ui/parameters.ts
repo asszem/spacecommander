@@ -27,9 +27,9 @@ export function parameters(run: Run, input: string, preview: Preview) {
     accepted,
     options,
   })
-  const live = run.ships.map((u) => u.id)
+  const live = run.fleet.map((u) => u.id)
   const groups = [...run.groups.keys()]
-  const root = rootCommands(run.paused, !!run.reports.length, preview.hexPrefix).map(([label]) => label)
+  const root = rootCommands(run.paused, !!run.reports.length, preview.hexPrefix, run.players.length > 1).map(([label]) => label)
   if (!id) return hint('', ...root)
   if (/^(HELP|STATUS)$/.test(id) && verb === 'S') return hint(id, ...live)
   if (id === 'S' || id === 'SHIP') return hint('Ship', ...live)
@@ -71,7 +71,7 @@ export function parameters(run: Run, input: string, preview: Preview) {
   const group = /^G\d+$/.test(id)
   const groupAlerts = group ? run.reports.filter((r) => r.members && r.ship.duty === id).map((r) => r.ref) : []
   const memberIds = group ? preview.groupMembers : (selection?.ids ?? [id])
-  const ships = run.ships.filter((u) => memberIds?.includes(u.id))
+  const ships = run.fleet.filter((u) => memberIds?.includes(u.id))
   if (combined) {
     if (!memberIds) return
     const address = combined.ids.join(' ')
@@ -87,7 +87,7 @@ export function parameters(run: Run, input: string, preview: Preview) {
   } else if (group) {
     if (/^(A|ADD)$/.test(verb)) {
       if (/^(ALL|A)$/.test(values[0])) return values.length === 1 ? hint(id + ' add all', 'Name') : undefined
-      const available = live.filter((s) => !values.includes(s) && !membership(run.groups, s))
+      const available = live.filter((s) => !values.includes(s) && !run.groups.get(id)?.members.includes(s))
       if (values.every((value) => live.includes(value) || value === 'S'))
         return hint(
           [id, 'add', ...values.filter((v) => v !== 'S')].join(' '),
@@ -105,7 +105,7 @@ export function parameters(run: Run, input: string, preview: Preview) {
     if (namePrefix.test(clean)) return
   }
   if (!group && !ships.length) return
-  const targets = [...live.filter((s) => !memberIds?.includes(s)), ...(run.layout.objectIds ?? [])]
+  const targets = [...live.filter((s) => !memberIds?.includes(s)), ...run.contacts, ...(run.layout.objectIds ?? [])]
   const options = availableActions(ships, group).filter((action) =>
     action === 'combine' ? groups.length > 1 : action !== 'follow' || targets.length,
   )
@@ -125,8 +125,7 @@ export function parameters(run: Run, input: string, preview: Preview) {
       ...new Set([
         ...options,
         ...groupAlerts,
-        ...(!group && ships.length > 1 && ships.length === memberIds?.length &&
-          ships.every((ship) => !membership(run.groups, ship.id)) ? ['Group'] : []),
+        ...(!group && ships.length > 1 && ships.length === memberIds?.length ? ['Group'] : []),
         ...(!group && ships.length === 1 && membership(run.groups, id) ? ['Leave group'] : []),
         ...(!group && ships.length === 1 && ships[0].report && !ships[0].report.members ? [ships[0].report.ref] : []),
       ]),
@@ -135,7 +134,7 @@ export function parameters(run: Run, input: string, preview: Preview) {
     return hint(address + ' move', ...directions, 'H destination', ...targets)
   if (/^(P|PATROL)$/.test(verb) && (!values.length || preview.commit))
     return hint([address, 'patrol', ...values].join(' '), values.length ? 'Next H waypoint' : 'H waypoint')
-  if (/^(F|FOLLOW)$/.test(verb) && !preview.commit && (!values.length || /^[SO]$/.test(values[0])))
+  if (/^(F|FOLLOW)$/.test(verb) && !preview.commit && (!values.length || /^[SOC]$/.test(values[0])))
     return hint(address + ' follow', ...targets.filter((t) => t.startsWith(values[0] ?? '')))
   const destination = /\bH\d*$/i.exec(clean)
   if (destination && !input.endsWith(' ')) {

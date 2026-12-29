@@ -1,6 +1,6 @@
 import { width, height, type Cell } from '../board'
 import type { MappedOrder } from '../commands/orderMap'
-import { ctx as c, dot, line } from './arena'
+import { backdrop, color as ownerColor, ctx as c, dot, line } from './arena'
 
 function color(order: MappedOrder) {
   return order.blocked ? '#ff9672' : order.index ? '#a8caff' : '#ffe09b'
@@ -82,8 +82,20 @@ export function drawOrderLabels(orders: MappedOrder[]) {
     c.roundRect(x - w / 2, y - 10, w, 20, 6)
     c.fill()
     c.stroke()
-    c.fillStyle = ink
-    c.fillText(label, x, y)
+    c.textAlign = 'left'
+    let left = x - (w - 16) / 2
+    for (const token of label.split(/([SC]\d+)/)) {
+      c.fillStyle = ink
+      if (/^[SC]\d+$/.test(token)) {
+        const owner = ownerColor(token)
+        c.strokeStyle = backdrop(owner)
+        c.lineWidth = 3
+        c.strokeText(token, left, y)
+        c.fillStyle = owner
+      }
+      c.fillText(token, left, y)
+      left += c.measureText(token).width
+    }
   }
   c.restore()
 }

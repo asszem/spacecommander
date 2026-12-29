@@ -50,7 +50,7 @@ export function groupReply(run: Run, card: Report, reply: string, interval: numb
   const original = { text: card.text, ship: card.ship, order: card.order, members }
   run.batch(() => {
     if (operation && (reply === 'cancel' || reply === 'stop')) {
-      for (const ship of run.ships) if (ship.duty === id) run.issue(ship, [], 'replaceAll')
+      for (const ship of run.fleet) if (ship.duty === id) run.issue(ship, [], 'replaceAll')
       operation.queue.shift()
       resetDuty(run, id)
       return
@@ -58,7 +58,7 @@ export function groupReply(run: Run, card: Report, reply: string, interval: numb
     for (const { ship } of members) apply(ship)
     if (operation && reply === 'remain') {
       operation.held = true
-      for (const ship of run.ships) if (ship.duty === id) ship.held = true
+      for (const ship of run.fleet) if (ship.duty === id) ship.held = true
     }
   })
   Object.assign(card, original)

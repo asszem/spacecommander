@@ -1,3 +1,4 @@
+import { identity } from '../simulation/players'
 import { movingShips } from '../simulation/arrivals'
 import { cells } from '../board'
 import { describe, hex, persistent, trace, type Run, type Pilot, type Order } from '../simulation/sandbox'
@@ -11,36 +12,38 @@ export function location(run: Run, raw: string, urgent: boolean): Preview {
     .split(/\s+/)
     .map((t) => t.toUpperCase().replace(/^SHIP(?=\d)/, 'S'))
   const ids = tokens.filter((t) => /^S\d+$/.test(t))
-  const u = run.ships.find((v) => v.id === ids[0])
+  const u = run.fleet.find((v) => v.id === ids[0])
   const verbs = tokens.filter((t) => /^(M|MOVE|F|FOLLOW|P|PATROL)$/.test(t))
   const follow = verbs[0]?.startsWith('F'),
     patrol = verbs[0]?.startsWith('P')
   const points = tokens.filter((t) => /^H\d+$/.test(t))
-  const rocks = tokens.filter((t) => /^O\d+$/.test(t))
+  const objects = tokens.filter((t) => /^[OC]\d+$/.test(t))
   const fail = (text: string): Preview => ({ u, text })
-  if (verbs.length > 1 || verbs.length + ids.length + points.length + rocks.length !== tokens.length)
+  if (objects.some(t => t.startsWith('C')) && !/^(?:S\d+) (?:M|MOVE|F|FOLLOW) C\d+$/.test(tokens.join(' ')))
+    return fail('A contact belongs to another player. Use S1 Move C1 or S1 Follow C1.')
+  if (verbs.length > 1 || verbs.length + ids.length + points.length + objects.length !== tokens.length)
     return fail('Use one action and valid IDs · S1 m H12 / S1 f O1 / S1 p H12 H34')
-  if (!u) return fail('Choose a live ship · ' + run.ships.map((s) => s.id).join(' '))
+  if (!u) return fail('Choose a live ship · ' + run.fleet.map((s) => s.id).join(' '))
   const order: Order = { d: 8, left: 0 }
   const goals = points.map((t) => cells[+t.slice(1) - 1])
   if (goals.some((p, i) => !p || hex(p) !== points[i])) return fail('Choose H1–H' + cells.length)
-  if (!patrol && !follow && !points.length && ids.length + rocks.length === 2) {
-    const id = ids[1] ?? rocks[0]
+  if (!patrol && !follow && !points.length && ids.length + objects.length === 2) {
+    const id = ids[1] ?? objects[0]
     const goal = run.entity(id)
-    if (!goal || id === u.id) return fail('Choose another ship or asteroid.')
+    if (!goal || id === u.id) return fail('Choose another ship, contact or asteroid.')
     order.goal = goal
     order.entityId = id
   } else if (follow) {
     if (points.length) return fail('Use Move for a hex. Follow a ship or asteroid.')
-    const id = ids[1] ?? rocks[0]
-    if (ids.length + rocks.length !== 2 || u.id === id || !run.entity(id))
+    const id = ids[1] ?? objects[0]
+    if (ids.length + objects.length !== 2 || u.id === id || !run.entity(id))
       return fail(
         'Follow another ship or asteroid · ' +
-          [...run.ships.map((v) => v.id), ...run.layout.objectIds!].filter((t) => t !== u.id).join(' '),
+          [...run.fleet.map((v) => v.id), ...run.contacts, ...run.layout.objectIds!].filter((t) => t !== u.id).join(' '),
       )
     order.follow = id
   } else {
-    if (rocks.length || ids.length !== 1) return fail('Use Follow for a ship or asteroid.')
+    if (objects.length || ids.length !== 1) return fail('Use Follow for a ship or asteroid.')
     if (!goals.length || (!patrol && goals.length !== 1))
       return fail(patrol ? 'Patrol · Choose H waypoints' : 'Move · Choose one H destination')
     const rock = goals.find((p) => run.layout.rocks.includes(p.i))
@@ -55,13 +58,15 @@ export function location(run: Run, raw: string, urgent: boolean): Preview {
     if (patrol) order.patrol = goals
     else order.goal = goals[0]
   }
+  const target = order.follow ?? order.entityId
+  if (target) order.targetKey = run.targetKey(target)
   const ahead = trace(u, projected(run, u, urgent)).route
   const start = ahead.at(-1) ?? u.p
   const copy = { ...order }
   const error = run.plan(u, copy, start)
   if (error?.startsWith('Choose')) return fail(error)
   const label = follow
-    ? 'Follow ' + (rocks.length ? 'asteroid ' : 'ship ') + order.follow
+    ? 'Follow ' + (target?.startsWith('C') ? 'contact ' : objects.length ? 'asteroid ' : 'ship ') + order.follow
     : patrol
       ? goals.length === 1
         ? 'Patrol ' + hex(start) + ' ↔ ' + points[0]
@@ -103,7 +108,7 @@ export function location(run: Run, raw: string, urgent: boolean): Preview {
 export function projected(run: Run, u: Pilot, urgent: boolean) {
   const a = u.action
   const committed: Order[] =
-    a?.move && run.now > a.start && a.to && movingShips(run.ships, run.layout).has(u.id)
+    a?.move && run.now > a.start && a.to && movingShips(run.ships, run.layout).has(identity(u))
       ? [{ d: u.queue[0].d, left: 1, path: [a.to] }]
       : []
   if (urgent) return committed

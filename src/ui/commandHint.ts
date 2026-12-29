@@ -1,3 +1,5 @@
+import { tint, tintIds } from './tint'
+import { color } from '../rendering/arena'
 import { topicKey } from '../commands/help'
 import { commandCase, choices, type Choice } from './completion'
 import { namedAddition, namePrefix, shipNamePrefix, shipSelection, shortcuts } from '../commands/spacing'
@@ -6,6 +8,7 @@ import { short, type Preview } from '../commands/sandbox'
 
 const identifiers: Record<string, string> = {
   s: 'Ship',
+  c: 'Contact',
   g: 'Group',
   h: 'Hex',
   o: 'Asteroid',
@@ -14,7 +17,7 @@ const identifiers: Record<string, string> = {
 
 function longForm(text: string) {
   return text
-    .replace(/\b(?:Ship )?([sghoa])(\d+)\b/gi, (_, kind, number) => identifiers[kind.toLowerCase()] + number)
+    .replace(/\b(?:Ship )?([scghoa])(\d+)\b/gi, (_, kind, number) => identifiers[kind.toLowerCase()] + number)
     .replace(/\bship(\d+)\b/gi, 'Ship$1')
 }
 
@@ -58,7 +61,7 @@ function commandLabel(input: string): string {
 
 function markShortcut(span: HTMLElement, display: string, choice: Choice, paused: boolean) {
   const { label, topic, reply } = choice
-  const idNumber = /^[SG](\d+)\b/i.exec(label)?.[1]
+  const idNumber = /^[SCG](\d+)\b/i.exec(label)?.[1]
   if (!idNumber && /^(?:\d|Group number|Distance|[SGOHA]\d+)/i.test(label)) return
   const word = label.toLowerCase()
   let key = label[0]
@@ -93,7 +96,7 @@ export function showHint(
   function recognizedLabel(value: string) {
     return commandLabel(value).replace(/^(Group|Ship)(\d+)\b/, (label, kind, number) => {
       const name = kind === 'Group' ? run.groups.get('G' + number)?.name
-        : run.ships.find((ship) => ship.id === 'S' + number)?.name
+        : run.fleet.find((ship) => ship.id === 'S' + number)?.name
       return name ? `${label} '${name}'` : label
     })
   }
@@ -102,7 +105,20 @@ export function showHint(
     const span = document.createElement('span')
     span.className = kind
     span.textContent = text
-    if (choice) markShortcut(span, text, choice, run.paused)
+    if (kind === 'note' && preview.playerChoices && preview.commit) {
+      const player = run.players.find(p => p.id === preview.switchId)
+      if (player) {
+        const name = document.createElement('span')
+        name.textContent = player.name
+        tint(name, player.color)
+        span.replaceChildren('Switch to ', name)
+      } else tint(span, run.player.color)
+    } else if (choice?.color) tint(span, choice.color)
+    else {
+      if (choice) markShortcut(span, text, choice, run.paused)
+      if (choice && /^[SGC]\d+/i.test(choice.label)) tint(span, color(choice.label.split(' ')[0]))
+      else tintIds(span)
+    }
     target.append(span)
     if (kind !== 'note' || !preview.statusIds) return
     const members = preview.statusIds
@@ -111,6 +127,7 @@ export function showHint(
       const badge = document.createElement('span')
       badge.className = 'active-alert'
       badge.textContent = 'Alert ' + ref + (affected ? ' · ' + ship.duty : members.length > 1 ? ' · ' + ship.id : '')
+      tintIds(badge)
       span.append(' ', badge)
     }
   }
@@ -118,8 +135,12 @@ export function showHint(
   // Keep Tab cycling through IDs while showing actions for the highlighted order.
   const selectingOrder = cycle.length && preview.queueIndex !== undefined && /^s\d+q\d+$/i.test(cycle[index].label)
   const next = cycle.length && !selectingOrder ? { accepted: '', options: cycle } : choices(run, input, preview)
+  // Keep the command visible while cycling names or IDs. Preserve the player's spelling.
+  if (preview.contactChoices) {
+    const owner = cycle[index]?.contactName ? undefined : preview.contactName
+    part('recognized', owner ? 'Contact ' + owner : 'Contact')
+  } else if (next.accepted) part('recognized', recognizedLabel(next.accepted))
   if (next.options.length) {
-    part('recognized', next.accepted ? recognizedLabel(next.accepted) : '')
     const count = next.options.length
     const limit = count > 16 && !next.options[0].topic ? 8 : count
     const start = cycle.length ? Math.max(0, Math.min(index - 3, count - limit)) : 0
@@ -128,7 +149,7 @@ export function showHint(
       if (cycle.length && !selectingOrder && i + start === index) {
         const direction = short.indexOf(label.toLowerCase())
         const groupChoice = /^[GS]\d+ '/.test(label)
-        const display = groupChoice ? label.replace(/^G/, 'Group').replace(/^S/, 'Ship') : /^[GS]\d+$/.test(label)
+        const display = choice.color ? label : groupChoice ? label.replace(/^G/, 'Group').replace(/^S/, 'Ship') : /^[GS]\d+$/.test(label)
           ? recognizedLabel(label)
           : direction >= 0 ? commandCase(headings[direction]) : longForm(label)
         part('recognized', display, choice)
@@ -136,12 +157,16 @@ export function showHint(
       if (label.toLowerCase() === 'wait') part('suggestion', waitHint)
     })
     if (cycle.length) part('suggestion', 'Tab / ⇧ Tab · Space to accept')
-    else if (preview.commit || preview.sender || preview.report || preview.text.includes('unavailable'))
+    else if (preview.playerChoices || preview.commit || preview.sender || preview.report || preview.text.includes('unavailable'))
       part('note', preview.text)
     else if (preview.canTarget || preview.waypoints) part('note', preview.note)
     return
   }
   if (!input.trim()) return
+  if (preview.playerChoices || preview.contactChoices) {
+    part('note', preview.text)
+    return
+  }
   if (preview.sender) {
     part('recognized', preview.recognized ? commandCase(preview.recognized) : recognizedLabel(input))
     part('note', preview.text)

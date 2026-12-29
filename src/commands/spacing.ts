@@ -4,7 +4,7 @@ import { matchingReplies } from './replies'
 // Digits end an ID or distance. Keep multi-digit values and incomplete
 // command names (such as "mo" for Tab completion) intact.
 const actionBeforeParameter =
-  /\b(move|patrol|follow|[mpf])(?=(?:(?:ship|[shon])\d+|h|\d+|(?:north(?:east|west)?|south(?:east|west)?|east|west|right|left|up|down|ne|nw|se|sw|[ewns])\d*)\b)/gi
+  /\b(move|patrol|follow|[mpf])(?=(?:(?:ship|[shonc])\d+|h|\d+|(?:north(?:east|west)?|south(?:east|west)?|east|west|right|left|up|down|ne|nw|se|sw|[ewns])\d*)\b)/gi
 const directionBeforeDistance =
   /\b(north(?:east|west)?|south(?:east|west)?|east|west|right|left|up|down|ne|nw|se|sw|[ewn])(?=\d)/gi
 

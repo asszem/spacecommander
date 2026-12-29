@@ -4,7 +4,7 @@ import { headings, type Run } from '../simulation/sandbox'
 import type { Preview } from '../commands/sandbox'
 import { directions, parameters } from './parameters'
 
-export type Choice = { label: string; value: string; topic?: boolean; reply?: boolean }
+export type Choice = { contactName?: boolean; color?: string; label: string; value: string; topic?: boolean; reply?: boolean }
 
 // Nonliteral hints start an editable parameter instead of inserting its description.
 function insert(run: Run, accepted: string, label: string) {
@@ -79,6 +79,11 @@ export function commandCase(text: string) {
 }
 
 export function choices(run: Run, input: string, preview: Preview) {
+  if (preview.contactChoices) return {
+    accepted: preview.contactName ? 'Contact ' + preview.contactName : 'Contact',
+    options: preview.contactChoices.map(option => ({ ...option, contactName: !preview.contactName })) as Choice[],
+  }
+  if (preview.playerChoices) return { accepted: 'Player', options: preview.playerChoices as Choice[] }
   const { accepted, options } = suggestions(run, input, preview)
   return {
     accepted,

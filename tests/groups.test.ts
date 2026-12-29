@@ -9,14 +9,14 @@ function fleet() {
   return new Run(layout)
 }
 
-test('exclusive groups add once, order together and disband independently', () => {
+test('overlapping groups add once, order together and disband independently', () => {
   const run = fleet()
   parse(run, 'g1as2 s3').commit!()
   parse(run, 'g1 add s2,s3').commit!()
-  assert.equal(parse(run, 'g4 add all').commit, undefined)
+  parse(run, 'g4 add all').commit!()
   parse(run, 'g4 add S1').commit!()
   assert.deepEqual(run.groups.get('G1')?.members, ['S2', 'S3'])
-  assert.deepEqual(run.groups.get('G4')?.members, ['S1'])
+  assert.deepEqual(run.groups.get('G4')?.members, ['S1', 'S2', 'S3'])
   assert.equal(parse(run, 'g1').sender, 'G1 commander')
   assert.deepEqual(parse(run, 'g1').groupMembers, ['S2', 'S3'])
   assert.deepEqual(parse(run, 'g1 m').groupMembers, ['S2', 'S3'])

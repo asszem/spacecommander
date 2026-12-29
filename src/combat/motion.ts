@@ -4,6 +4,7 @@ import type { Setup } from '../config'
 export type Burn = { members: string[]; d: number; cruise?: boolean }
 export type Arrival = Burn & { key: string; at: number }
 export function arrivals(batch: Arrival[], units: Map<string, Ship>, s: Setup, tick: number, at: number) {
+  const key = new Map([...units].map(([id, ship]) => [ship, id]))
   const board = new Map([...units.values()].filter((u) => u.e).map((u) => [u.p.i, u]))
   const claims = new Map<number, Ship[]>(),
     moves = new Map<Ship, { a: Arrival; p?: Cell }>()
@@ -48,12 +49,12 @@ export function arrivals(batch: Arrival[], units: Map<string, Ship>, s: Setup, t
   const r = s.rules
   for (const [cell, list] of claims) {
     if (list.length < 2) continue
-    list.sort((a, b) => (a.id < b.id ? -1 : 1))
+    list.sort((a, b) => (key.get(a)! < key.get(b)! ? -1 : 1))
     const weights = list.map(
       (u) => 1 + (u.wait?.cell === cell ? u.wait.bonus : 0) + (r.xpBonus * u.xp) / (r.xpScale + u.xp),
     )
     const total = weights.reduce((a, b) => a + b)
-    let draw = random(s.seed, tick, at % r.tick, 'arrival', cell, ...list.map((u) => u.id)) * total
+    let draw = random(s.seed, tick, at % r.tick, 'arrival', cell, ...list.map((u) => key.get(u)!)) * total
     const winner = list.find((_, i) => (draw -= weights[i]) < 0)!
     const note =
       list

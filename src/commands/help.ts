@@ -24,7 +24,7 @@ const examples: Record<string, string[]> = {
   resume: ['[R]esume · Continue a held queue.'],
   add: [
     '[A]dd S1 S2 · Create or extend the group.',
-    '[A]dd [A]ll · Include every live ship.',
+    '[A]dd [A]ll · Include every live ship in your fleet.',
     '[A]dd S1 [N]ame Red Wing · Optionally name the group as you add ships.',
   ],
   name: ['[N]ame Red Wing · Set a name of 1–20 characters.'],
@@ -41,10 +41,13 @@ const roots = [
   ['H', '[H] (command) · Toggle hex numbers or show them during a command.'],
   ['Alert', '[A]lert <number> (reply) · Inspect an active alert or answer it.'],
   ['Execute', '[E]xecute · Resume the simulation.'],
+  ['Contact', '[C]ontact · Choose a player to see their contact IDs.'],
+  ['Player', '[P]layer <name> · Switch crews. Append rename to change your own name.'],
 ] as const
 
-export function rootCommands(paused: boolean, alerts: boolean, hexPrefix = false) {
+export function rootCommands(paused: boolean, alerts: boolean, hexPrefix = false, multiplayer = false) {
   return roots.filter(([label]) => {
+    if (label === 'Player' || label === 'Contact') return multiplayer
     if (label === 'Execute') return paused
     if (label === 'Alert') return alerts
     if (label === 'H') return !hexPrefix
@@ -79,7 +82,7 @@ function orders(id: string, actions: string[], target = 'S2') {
   return rows
 }
 
-export function commandGuide(paused: boolean, topic = ''): Guide {
+export function commandGuide(paused: boolean, topic = '', multiplayer = false): Guide {
   const guide: Guide = []
   function add(section: string, heading: string, rows: string[]) {
     if (topic && topic !== section) {
@@ -90,13 +93,19 @@ export function commandGuide(paused: boolean, topic = ''): Guide {
     }
     if (rows.length) guide.push({ heading, rows })
   }
-  if (!topic) add('', 'Start here', rootCommands(paused, true).map(([, example]) => example))
+  if (!topic) add('', 'Start here', rootCommands(paused, true, false, multiplayer).map(([, example]) => example))
+  if (multiplayer && !topic) add('', 'Players and Contacts', [
+    'Player Anna · Switch by full name or unique prefix. Tab cycles matching players.',
+    'Player Anna Maria rename · Rename yourself. Send Player commands separately.',
+    'S1 [F]ollow C1 · Follow another player’s ship. Only your crew sees your orders and alerts.',
+    'G1 [M]ove C1 · Move to the contact’s current hex. Each crew has its own IDs.',
+  ])
   add('Ship', 'Ship orders', [
     ...orders('S1', actionOrder(false)),
     'SFalcon · Use four or more letters of a unique ship name. Tab suggests IDs after three.',
     'S1S2 [M]ove NE 3 · Order both ships once.',
     'S1MH50 · Choose [A]fter group orders (default), [N]ow, then rejoin or [L]eave group.',
-    'S1[L] · Leave the group and resume individual orders.',
+    'S1[L] · Leave all groups and resume individual orders.',
     'S1 A1 · Inspect an alert for this ship.',
   ])
   add('Group', 'Groups', [
@@ -109,7 +118,7 @@ export function commandGuide(paused: boolean, topic = ''): Guide {
   add('XO', 'Bridge', [
     'XO [H]elp · Show this guide.',
     'XO [H]elp [G]roup · Filter help by topic. Tab lists topics.',
-    'XO [S]tatus · Report on all ships.',
+    'XO [S]tatus · Report on your fleet.',
     ...(paused && topic ? ['[E]xecute · Resume the simulation.'] : []),
   ])
   add('Alert', 'Alert replies', [
@@ -135,14 +144,14 @@ export function guideText(sections: Guide) {
 
 export function selectionHelp(run: Run, id: string, ships: Pilot[]): Guide {
   const group = id.startsWith('G')
-  const target = run.ships.find((u) => !ships.includes(u))?.id ?? run.layout.objectIds?.[0]
+  const target = run.fleet.find((u) => !ships.includes(u))?.id ?? run.contacts[0] ?? run.layout.objectIds?.[0]
   const actions = availableActions(ships, group).filter((action) => action !== 'follow' || target)
   const rows = orders(id, actions, target)
   if (group) return [{ heading: 'Groups', rows }]
   const ship = ships[0]
   if ([...run.groups.values()].some((record) => record.members.includes(id))) {
     rows.push(id + 'MH50 · Choose [A]fter group orders (default), [N]ow, then rejoin or [L]eave group.',
-      id + '[L] · Leave the group and resume individual orders.')
+      id + '[L] · Leave all groups and resume individual orders.')
   }
   if (ship.report) {
     const replies = ship.report.choices.map(replyLabel).map((label) => '[' + label[0] + ']' + label.slice(1))

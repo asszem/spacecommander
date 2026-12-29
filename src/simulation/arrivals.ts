@@ -1,3 +1,4 @@
+import { identity } from './players'
 import { defaults } from '../config'
 import { arrivals } from '../combat/motion'
 import type { Layout, Pilot } from './sandbox'
@@ -6,7 +7,7 @@ export function resolveMoves(ships: Pilot[], layout: Layout, at: number) {
   const batch = ships.flatMap(({ action }) =>
     action?.move && action.at === at && !layout.rocks.includes(action.to?.i ?? -1) ? [action.move] : [],
   )
-  return arrivals(batch, new Map(ships.map((u) => [u.id, u])), { ...defaults, seed: layout.seed }, at, at)
+  return arrivals(batch, new Map(ships.map((u) => [identity(u), u])), { ...defaults, seed: layout.seed }, at, at)
 }
 
 // Resolve scheduled steps on copies so previewing a draw cannot spend wait bonuses or change headings.
@@ -19,7 +20,7 @@ export function movingShips(ships: Pilot[], layout: Layout) {
     for (const { u, p } of resolveMoves(copies, layout, at)) {
       if (!p || !--u.e) continue
       u.p = p
-      moving.add(u.id)
+      moving.add(identity(u as Pilot))
     }
   }
   return moving

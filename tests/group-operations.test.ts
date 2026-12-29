@@ -50,10 +50,10 @@ test('temporary assignment executes alone, lets the group advance and rejoins th
   assert.equal(saved.ships[0].queue.length, 0)
 })
 
-test('leaving, removal and joining are exclusive and transactional', () => {
+test('leaving, removal and joining are transactional', () => {
   const run = fleet()
   send(run, 'G1as1s2, G1e3, G2as3, G2w')
-  assert.equal(parse(run, 'G2as1').commit, undefined)
+  assert.ok(parse(run, 'G2as1').commit)
   assert.equal(parse(run, 'G1rS1S3').commit, undefined)
   assert.equal(parse(run, 'S1L, G9 E').commit, undefined)
   assert.deepEqual(run.groups.get('G1')?.members, ['S1', 'S2'])

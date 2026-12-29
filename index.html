@@ -27,6 +27,7 @@
       >
       <button id="execute">Pause</button>
       <button id="hex-ids" aria-pressed="false" aria-keyshortcuts="Alt+H Alt+X" title="Toggle permanent hex numbers (Alt+H or Alt+X)">Hex IDs</button>
+      <button id="players" aria-haspopup="dialog">Players</button>
       <button id="reset">Reset local storage</button>
       <button id="new">New sandbox</button>
       <button id="restart">↻ Restart scenario</button>
@@ -36,12 +37,12 @@
       <footer id="orders" aria-label="Selected ship"></footer>
     </main>
     <aside>
-      <h2><i></i>Crew channel</h2>
+      <h2><i></i>Crew channel<select id="crew" aria-label="Active player"></select></h2>
       <div id="chat" role="log"></div>
       <section>
         <div id="hint" aria-live="polite"></div>
         <form>
-          <input
+          <span class="command-field"><input
             aria-describedby="hint"
             id="command"
             aria-label="Command"
@@ -49,13 +50,26 @@
             autocomplete="off"
             spellcheck="false"
             autofocus
-          /><button aria-label="Send order">↵</button>
+          /></span><button aria-label="Send order">↵</button>
         </form>
       </section>
     </aside>
     <div id="menu" hidden>
-      <button id="ship">Place ship here</button><button id="rock">Place asteroid here</button>
+      <select id="placement-owner" aria-label="Ship owner" hidden></select>
+      <button id="ship">Add ship</button><button id="rock">Place asteroid here</button>
     </div>
+    <dialog id="players-dialog" aria-labelledby="players-title">
+      <h2 id="players-title">Players <button>Done</button></h2>
+      <div id="roster"></div>
+      <form>
+        <h3>Add player</h3>
+        <label>Name<input id="player-name" autocomplete="off" required /></label>
+        <label>Color<input type="color" id="player-color" /></label>
+        <button type="submit">Add player</button>
+        <button type="button" hidden>Cancel</button>
+        <div role="alert"></div>
+      </form>
+    </dialog>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

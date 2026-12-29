@@ -5,7 +5,7 @@ export function queueCommand(run: Run, input: string): Preview | undefined {
   const match = /^s(?:hip)?\s*(\d+)\s*q(?:ueue)?\s*(?:(n(?:ext)?)|(\d+)\s*(e(?:xecute)?|d(?:elete)?)?)?$/i.exec(input.trim())
   if (!match) return
   const id = 'S' + match[1]
-  const u = run.ships.find((ship) => ship.id === id)
+  const u = run.fleet.find((ship) => ship.id === id)
   if (!u) return { text: id + ' is unavailable.' }
   // The group controller owns the active leg. Ship queue edits only affect personal orders.
   if (u.personal) {

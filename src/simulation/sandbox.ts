@@ -1,8 +1,9 @@
+import { Players, identity, type Roster } from './players'
 import { attachReport, detachReport, groupReply } from './groupAlerts'
 import { synchronize, type Operation } from './groupOperations'
 import { cells, width, height, step, neighbors, type Cell } from '../board'
 import { defaults, match } from '../config'
-import { accountWait, duration, intervalLabel, reportWait, retryObstacle, type BridgeMessage } from './obstruction'
+import { accountWait, duration, intervalLabel, reportWait, retryObstacle } from './obstruction'
 import { applyDetour, findPath, recalculateRoute } from './detour'
 import { resolveMoves } from './arrivals'
 import type { Arrival } from '../combat/motion'
@@ -21,6 +22,8 @@ export const headings = [
   'detour',
 ]
 export type Order = {
+  omit?: string[]
+  targetKey?: string
   groupSender?: string
   d: number
   left: number
@@ -40,6 +43,7 @@ export type Order = {
   past?: boolean[]
 }
 export type Pilot = Ship & {
+  owner: number
   name?: string
   duty?: string
   personal?: Operation
@@ -74,7 +78,8 @@ export type Report = {
   at: number
 }
 export type Layout = {
-  ships: { id: string; i: number; e: number }[]
+  roster?: Roster
+  ships: { owner?: number; id: string; i: number; e: number }[]
   rocks: number[]
   seed: string
   seconds?: number
@@ -94,9 +99,9 @@ export function fresh(): Layout {
     ms: match.tickMs,
   }
 }
-export function pilot({ id, i, e }: Layout['ships'][number]): Pilot {
+export function pilot({ id, i, e, owner = 1 }: Layout['ships'][number]): Pilot {
   return {
-    id,
+    id, owner,
     p: cells[i],
     e,
     charge: 0,
@@ -155,30 +160,45 @@ export function trace(u: Pilot, orders: Order[]) {
 export const hex = (p: Cell) => 'H' + (p.i + 1)
 export const persistent = (o: Order) => !!(o.follow || o.patrol)
 const rules = defaults.rules
-export class Run {
-  operations = new Map<string, Operation>()
-  groups = new Map<string, { name: string; members: string[]; alwaysRecharge?: boolean }>()
-  ships: Pilot[]
+export class Run extends Players {
   now = 0
   paused = false
-  events: (Report | string | BridgeMessage)[] = []
   completedOrders = 0
-  readonly released = new Map<string, number>()
-  constructor(public layout: Layout) {
+  constructor(layout: Layout) {
+    super(layout)
     layout.objectIds = layout.rocks.map((_, i) => layout.objectIds?.[i] ?? 'O' + (i + 1))
     this.ships = layout.ships.map(pilot)
     this.schedule()
   }
   alertRevision = 0
-  get reports() {
-    return [...new Set(this.ships.flatMap((u) => (u.report ? [u.report] : [])))]
+  addShip(i: number, owner = this.active) {
+    if (!this.paused || !this.crews.has(owner) || !cells[i] || this.layout.rocks.includes(i) ||
+      this.ships.some(u => u.p.i === i) || this.layout.ships.some(s => s.i === i)) throw Error('Invalid placement.')
+    const n = this.layout.ships.filter(s => (s.owner ?? 1) === owner).length + 1
+    const ship = { owner, id: 'S' + n, i, e: match.energy }
+    this.layout.ships.push(ship)
+    for (const p of this.players) if (p.id !== owner) p.contacts.push(identity(ship))
+    this.ships.push(pilot(ship))
+    this.schedule(true)
   }
-  entity(id: string) {
+  removePlayer(id: number) {
+    const index = this.players.findIndex(p => p.id === id)
+    if (index < 0 || !this.paused || this.players.length === 1) throw Error('Cannot remove this player.')
+    this.players.splice(index, 1)
+    this.crews.delete(id)
+    this.layout.ships = this.layout.ships.filter(s => (s.owner ?? 1) !== id)
+    this.ships = this.ships.filter(u => u.owner !== id)
+    if (this.active === id) this.switchTo(this.players[index % this.players.length].id)
+    this.schedule()
+  }
+  entity(id: string, owner = this.active, key = this.targetKey(id, owner)) {
     const i = this.layout.objectIds!.indexOf(id)
-    return i < 0 ? this.ships.find((u) => u.id === id)?.p : cells[this.layout.rocks[i]]
+    return i < 0 ? this.ships.find(u => identity(u) === key)?.p : cells[this.layout.rocks[i]]
   }
   obstacle(p: Cell, u: Pilot) {
-    return this.layout.rocks.includes(p.i) ? 'Asteroid' : this.ships.find((v) => v !== u && v.p === p)?.id
+    if (this.layout.rocks.includes(p.i)) return 'Asteroid'
+    const other = this.ships.find(v => v !== u && v.p === p)
+    return other && this.label(other, u.owner)
   }
   teammate(u: Pilot, p: Cell) {
     const formation = u.queue[0]?.formation
@@ -213,10 +233,10 @@ export class Run {
       o.trail = []
       o.origin = start
     } else {
-      const end = o.follow ? this.entity(o.follow) : o.goal
+      const end = o.follow ? this.entity(o.follow, u.owner, o.targetKey) : o.goal
       if (!end) return 'We have lost contact with the target.'
       const surround = o.formation && start !== end && (o.formation.claimed || !!this.obstacle(end, u))
-      const adjacent = surround || !!o.follow || (!!o.entityId && this.entity(o.entityId) === end)
+      const adjacent = surround || !!o.follow || (!!o.entityId && this.entity(o.entityId, u.owner, o.targetKey) === end)
       const leg = this.search(u, start, end, adjacent) ?? (o.formation && this.search(u, start, end, adjacent, true))
       if (!leg && o.formation) return 'We cannot reach a free hex next to ' + hex(end) + '.'
       if (!leg) return o.follow ? 'We cannot reach a hex next to the target.' : this.problem(u, end)
@@ -255,7 +275,8 @@ export class Run {
     this.alertRevision++
     if (!detachReport(u)) return
     card.answered = answer
-    this.released.set(card.ref, this.now + match.reportCooldown)
+    this.crews.get(u.owner)!.unread.delete(card)
+    this.crews.get(u.owner)!.released.set(card.ref, this.now + match.reportCooldown)
   }
   private obstructed(u: Pilot, reason: string, to?: Cell) {
     const peer = to && this.teammate(u, to)
@@ -268,7 +289,9 @@ export class Run {
   }
   private block(u: Pilot, reason: string, low = false, choices?: string[]) {
     let i = 1
-    while (this.reports.some((r) => r.ref === 'A' + i) || (this.released.get('A' + i) ?? 0) > this.now) i++
+    const crew = this.crews.get(u.owner)!
+    const active = this.alerts(u.owner)
+    while (active.some((r) => r.ref === 'A' + i) || (crew.released.get('A' + i) ?? 0) > this.now) i++
     const order = u.queue[0]
     u.heading = undefined
     const opening = u.action?.kind === 'retry'
@@ -279,7 +302,6 @@ export class Run {
       `Our current order is “${describe(order)}”. ` +
       (low ? `Shall we recharge to ${match.recoveryReserve} energy and resume?` : 'How should we proceed?')
     u.action = undefined
-    const active = this.reports
     const card = attachReport(active, {
       ship: u,
       order,
@@ -289,7 +311,8 @@ export class Run {
       choices: choices ?? (low ? ['Recharge', 'Always', 'Remain', 'Cancel'] : ['Wait', 'Navigate', 'Cancel']),
     })
     this.alertRevision++
-    if (!active.includes(card)) this.events.push(card)
+    if (!active.includes(card)) crew.events.push(card)
+    if (this.active !== u.owner) crew.unread.add(card)
   }
   private findWay(u: Pilot) {
     if (applyDetour(this, u)) return true
@@ -297,7 +320,7 @@ export class Run {
     return false
   }
   answer(r: Report, reply: string, reportEveryMs = 0) {
-    if (r.ship.report !== r || r.ship.queue[0] !== r.order) return 'That alert has expired, Captain.'
+    if (r.ship.owner !== this.active || !this.ships.includes(r.ship) || r.ship.report !== r || r.ship.queue[0] !== r.order) return 'That alert has expired, Captain.'
     if (reply === 'always') {
       if (!r.choices.includes('Always')) return 'That reply is unavailable, Captain.'
       const owner = r.members ? this.groups.get(r.ship.duty!) : r.ship
@@ -351,7 +374,7 @@ export class Run {
     )
   }
   recalculateRoutes(members: string[]) {
-    const pilots = this.ships.filter((u) =>
+    const pilots = this.fleet.filter((u) =>
       members.includes(u.id) && u.queue.length && !u.held && !u.recover && !u.rest && !u.interrupt &&
       (!u.report || u.report.choices.includes('Navigate')))
     for (const u of pilots) {
@@ -376,6 +399,14 @@ export class Run {
     }
   }
   issue(u: Pilot, orders: Order[], mode: 'append' | 'replace' | 'replaceAll', hold = false) {
+    if (u.owner !== this.active || !this.ships.includes(u)) return 'You can only command your own ships.'
+    return this.applyOrders(u, orders, mode, hold)
+  }
+  private applyOrders(u: Pilot, orders: Order[], mode: 'append' | 'replace' | 'replaceAll', hold = false) {
+    for (const order of orders) {
+      const id = order.follow ?? order.entityId
+      if (id) order.targetKey = this.targetKey(id, u.owner)
+    }
     if (mode === 'append' && u.personal) {
       u.personal.queue.push(...orders)
       return u.id + ' · I will carry out this order after group orders.'
@@ -456,18 +487,35 @@ export class Run {
     const waiting = this.ships.filter((u) => u.action?.reportEveryMs !== undefined)
     this.batching = true
     try {
-      synchronize(this)
+      const sync = () => {
+        let changed = false
+        for (const [owner, crew] of this.crews) {
+          const fleet = this.ships.filter(u => u.owner === owner)
+          if (synchronize(this, crew, fleet, (u, orders, held) => this.applyOrders(u, orders, 'replaceAll', held))) changed = true
+        }
+        return changed
+      }
+      sync()
       do {
         for (const u of this.ships) this.prepare(u, edited)
-      } while (synchronize(this))
+      } while (sync())
     } finally {
       this.batching = false
     }
     coordinateCrossings(this.ships, this.layout.rocks, (u) => this.startMove(u))
     reserveApproaches(this.ships, this.now)
-    reportWait(waiting, this.events, true)
+    for (const [id, crew] of this.crews) reportWait(waiting.filter(u => u.owner === id), crew.events, true)
   }
   private prepare(u: Pilot, edited = false): void {
+    const current = u.queue[0]
+    const contact = current?.follow ?? current?.entityId
+    if (contact?.startsWith('C') && !this.entity(contact, u.owner, current.targetKey) && !u.interrupt) {
+      // Finish a committed step, but invalidate obsolete decisions and never redirect to a new contact.
+      if (u.action?.move && this.now > u.action.start) return
+      if (u.report?.choices.join() === 'Cancel') return
+      this.resolve(u, 'contact lost')
+      return this.block(u, 'We have lost contact with ' + contact + '.', false, ['Cancel'])
+    }
     if (u.report || u.action?.kind === 'brake' || u.interrupt) return
     if (u.queue[0]?.recalculate && !u.action?.move) recalculateRoute(this, u)
     if (u.action?.kind === 'retry') {
@@ -484,7 +532,7 @@ export class Run {
     if (a?.kind === 'yield' && !o.path && !o.formation?.claimed) return
     // A faster member can finish while this ship is already on its final approach.
     const claimed = o.formation?.claimed && o.path?.at(-1) === o.goal
-    const changed = claimed || (o.follow && this.entity(o.follow) !== o.tracked)
+    const changed = claimed || (o.follow && this.entity(o.follow, u.owner, o.targetKey) !== o.tracked)
     const obstructed = (o.goal || o.patrol || o.follow) && a?.to && this.obstacle(a.to, u) &&
       !this.teammate(u, a.to)?.action?.move
     if (a?.move && !(claimed && a.to === o.goal)) {
@@ -495,16 +543,16 @@ export class Run {
       if (!o.path || changed || (!o.patrol && o.path[0] && this.obstacle(o.path[0], u))) {
         const error = this.plan(u, o)
         if (error) {
-          if (o.follow && !this.entity(o.follow)) return this.block(u, error)
+          if (o.follow && !this.entity(o.follow, u.owner, o.targetKey)) return this.block(u, error)
           return this.obstructed(u, error)
         }
       }
-      if (!o.left && o.entityId && this.entity(o.entityId) !== o.goal) {
+      if (!o.left && o.entityId && this.entity(o.entityId, u.owner, o.targetKey) !== o.goal) {
         if (u.p !== o.goal) {
           const error = this.plan(u, o)
           if (error) return this.obstructed(u, error)
         } else {
-          const current = this.entity(o.entityId)
+          const current = this.entity(o.entityId, u.owner, o.targetKey)
           return this.block(
             u,
             o.entityId +
@@ -532,7 +580,7 @@ export class Run {
         return this.prepare(u)
       }
       if (persistent(o) && u.e <= 1) {
-        const owner = o.groupSender ? this.groups.get(u.duty!) : u
+        const owner = o.groupSender ? this.crews.get(u.owner)!.groups.get(u.duty!) : u
         if (!owner?.alwaysRecharge) return this.block(u, 'We need more energy to continue safely.', true)
         u.heading = undefined
         u.recover = true
@@ -567,7 +615,7 @@ export class Run {
       start,
       at,
       to,
-      move: { members: [u.id], key: u.id, d, cruise, at },
+      move: { members: [identity(u)], key: identity(u), d, cruise, at },
     }
   }
   private arrived(u: Pilot, p: Cell) {
@@ -630,7 +678,7 @@ export class Run {
         const o = u.queue[0]
         if (p) {
           if (!--u.e) {
-            this.events.push(u.id + ' ran out of energy and was lost at ' + hex(u.p) + '.')
+            this.crews.get(u.owner)!.events.push(u.id + ' ran out of energy and was lost at ' + hex(u.p) + '.')
             continue
           }
           this.arrived(u, p)
@@ -655,6 +703,6 @@ export class Run {
     }
     accountWait(this.ships, end - this.now, this.layout.ms)
     this.now = end
-    reportWait(this.ships, this.events)
+    for (const [id, crew] of this.crews) reportWait(this.ships.filter(u => u.owner === id), crew.events)
   }
 }

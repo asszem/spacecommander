@@ -1,3 +1,4 @@
+import { contactCommand, playerCommand } from './player'
 import { individual } from './individual'
 import { enqueueGroup } from '../simulation/groupOperations'
 import { queueCommand } from './queue'
@@ -24,6 +25,10 @@ export const short = ['e', 'ne', 'nw', 'w', 'sw', 'se', 'n', 's']
 const aliases = new Map([...short, ...headings.slice(0, 8)].map((s, i) => [s, i % 8]))
 aliases.set('right', 0).set('left', 3).set('up', 6).set('down', 7)
 export type Preview = {
+  switchId?: number
+  contactName?: string
+  contactChoices?: Preview['playerChoices']
+  playerChoices?: { label: string; value: string; color: string }[]
   hexPrefix?: boolean
   resolvedCommand?: string
   commandOptions?: { address: string; options: string[] }
@@ -61,6 +66,17 @@ export type Preview = {
   execute?: boolean
 }
 export function parse(run: Run, input: string): Preview {
+  const issuer = run.active
+  const draft = playerCommand(run, input) ?? contactCommand(run, input) ?? parseOrders(run, input)
+  // Group edits and queue commands also carry authority, even without a pilot preview.
+  for (const item of new Set([draft, ...(draft.batch ?? [])])) {
+    const commit = item.commit
+    if (commit) item.commit = () => run.active === issuer ? commit() : 'This command belongs to another player.'
+  }
+  return draft
+}
+
+function parseOrders(run: Run, input: string): Preview {
   const commands = splitOrders(input, run.groups)
   // Stage membership edits so later commands see them without mutating a draft.
   const groups = new Map(run.groups)
@@ -81,6 +97,8 @@ export function parse(run: Run, input: string): Preview {
     const urgentGroup = /^\s*!\s*g/i.test(command)
     const address = groupAddress(urgentGroup ? command.replace(/^\s*!\s*/, '') : command, groups)
     const spaced = separateTokens(address.command).trim()
+    if (/^!?\s*c\d|^g\d+\s+(?:add|a|remove)\s+.*\bc\d/i.test(spaced) && !namedAddition(spaced))
+      return { text: 'A contact belongs to another player. Use it as a Move or Follow target.' }
     const combine = combineGroups(run, groups, spaced, urgentGroup)
     if (combine) return combine
     // Joint moves enqueue one operation per selected group.
@@ -88,7 +106,7 @@ export function parse(run: Run, input: string): Preview {
     if (combined) {
       const members = new Set<string>()
       for (const id of combined.ids) {
-        const live = groups.get(id)?.members.filter((member) => run.ships.some((u) => u.id === member))
+        const live = groups.get(id)?.members.filter((member) => run.fleet.some((u) => u.id === member))
         if (!live?.length) return { text: id + ' has no live ships.' }
         for (const member of live) members.add(member)
       }
@@ -102,8 +120,14 @@ export function parse(run: Run, input: string): Preview {
         ...draft, groupMembers: [...members], memberPreviews: drafts,
         commit: ready ? () => {
           run.batch(() => {
-            for (const id of new Set(combined.ids))
-              enqueueGroup(run, id, draft.issuedOrders!.map((order) => ({ ...order })), urgent)
+            const addressed = new Set<string>()
+            for (const id of new Set(combined.ids)) {
+              const members = run.groups.get(id)!.members
+              const omit = members.filter(member => addressed.has(member))
+              if (omit.length < members.length)
+                enqueueGroup(run, id, draft.issuedOrders!.map(order => ({ ...order, omit })), urgent)
+              for (const member of members) addressed.add(member)
+            }
           })
           return 'I have sent the move order to ' + combined.ids.join(', ') + '.'
         } : undefined,
@@ -167,7 +191,7 @@ export function parse(run: Run, input: string): Preview {
       return draft
     }
 
-    const unavailable = ids.find((id) => !run.ships.some((ship) => ship.id === id))
+    const unavailable = ids.find((id) => !run.fleet.some((ship) => ship.id === id))
     if (unavailable) return { text: unavailable + ' is unavailable.', groupMembers: ids }
     const orders = ids.map((id) => individual(run, groups, id, urgent + id + ' ' + body, (value) => single(run, value)))
     const invalid = orders.findIndex((order, i) => !order.commit || order.u?.id !== ids[i])
@@ -248,7 +272,7 @@ function single(run: Run, input: string): Preview {
   if (/^\s*xo\s+help\b/i.test(input)) return result
   result.overlay = /\b(m|move|p|patrol|h\d*)\b/i.test(input)
   result.follow = !result.report && /\b(f|follow)\b/i.test(input)
-  result.match = input.toUpperCase().match(/\b[HSO]\d*(?=!?$)/)?.[0]
+  result.match = input.toUpperCase().match(/\b[HSOC]\d*(?=!?$)/)?.[0]
   return result
 }
 function interpret(run: Run, input: string): Preview {
@@ -256,7 +280,7 @@ function interpret(run: Run, input: string): Preview {
   const cancel = /^s(?:hip)?(\d+)\s*!$/.exec(normalized)
   if (cancel) {
     const id = 'S' + cancel[1]
-    const u = run.ships.find((ship) => ship.id === id)
+    const u = run.fleet.find((ship) => ship.id === id)
     if (!u) return { text: id + ' is unavailable.' }
     const text = id + ' · Cancel all orders'
     return {
@@ -306,7 +330,7 @@ function interpret(run: Run, input: string): Preview {
     }
   }
   const urgent = raw.startsWith('!') || raw.endsWith('!')
-  if (/\b(f|follow|p|patrol|[oh]\d*)\b/.test(raw) || (raw.match(/\bs(?:hip)?\d+\b/g)?.length ?? 0) > 1)
+  if (/\b(f|follow|p|patrol|[ohc]\d*)\b/.test(raw) || (raw.match(/\bs(?:hip)?\d+\b/g)?.length ?? 0) > 1)
     return location(run, raw, urgent)
   let u: Pilot | undefined,
     ref: Report | undefined,
@@ -348,11 +372,11 @@ function interpret(run: Run, input: string): Preview {
     last = token
     if (/^s(?:hip)?\d+$/.test(token)) {
       if (u) return error('Use one ship ID.')
-      u = run.ships.find((v) => v.id === token.replace(/^ship/, 's').toUpperCase())
+      u = run.fleet.find((v) => v.id === token.replace(/^ship/, 's').toUpperCase())
       if (!u)
         return error(
           'Choose a live ship · ' +
-            run.ships
+            run.fleet
               .slice(0, 6)
               .map((v) => v.id)
               .join(' '),
@@ -411,7 +435,7 @@ function interpret(run: Run, input: string): Preview {
     .join(' · ')
   if (!ship) {
     const choices =
-      run.ships
+      run.fleet
         .slice(0, 6)
         .map((v) => v.id)
         .join(' ') || 'Right-click to place one'

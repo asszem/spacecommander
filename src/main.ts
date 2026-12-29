@@ -1,8 +1,12 @@
+import { contactPrefix, playerPrefix } from './commands/player'
+import { commandInk } from './ui/tint'
+import { identity } from './simulation/players'
+import { playerControls, placementOwner, showRoster } from './ui/players'
 import { groupAddress } from './commands/groupAddress'
 import { orderMap, type MappedOrder } from './commands/orderMap'
 import { shipAddress, shipNames } from './commands/shipAddress'
 import { bridge, firstOfficer } from './commands/status'
-import { chatCard, type ChatItem } from './ui/chat'
+import { chatCard } from './ui/chat'
 import { CommandHistory } from './ui/commandHistory'
 import { expandCommand, hexPrefix, namedAddition, namePrefix, shipNamePrefix, separateTokens } from './commands/spacing'
 import { commandCase, choices, type Choice } from './ui/completion'
@@ -12,7 +16,7 @@ import { showHint } from './ui/commandHint'
 import './ui/sandbox.css'
 import { load, loadProgress, save, saveProgress, hexNumbers } from './ui/layout'
 import { match, defaults } from './config'
-import { Run, describe, fresh, pilot, type Layout, type Report } from './simulation/sandbox'
+import { Run, describe, fresh, type Layout, type Report } from './simulation/sandbox'
 import { parse, splitOrders, type Preview } from './commands/sandbox'
 import { at, canvas, updateShipColors } from './rendering/arena'
 import { draw } from './rendering/sandbox'
@@ -22,6 +26,7 @@ const el = (id: string) => document.getElementById(id)!
 const input = el('command') as HTMLInputElement,
   chat = el('chat'),
   menu = el('menu')
+const paintInput = commandInk(input)
 const ms = el('ms') as HTMLSelectElement
 const hexButton = el('hex-ids')
 const execute = el('execute') as HTMLButtonElement
@@ -34,20 +39,66 @@ let inspected: string[] = []
 let mapped: MappedOrder[] = []
 let cycle: Choice[] = [],
   index = 0
-const history: ChatItem[] = []
+const histories = new Map<number, CommandHistory>()
+function commandsFor(owner: number) {
+  if (!histories.has(owner)) histories.set(owner, new CommandHistory(add, owner))
+  return histories.get(owner)!
+}
+let commandHistory: CommandHistory
+function prepareCrews() {
+  for (const crew of run.crews.values()) {
+    if (!crew.history.length) crew.history.push({
+      sender: firstOfficer,
+      ack: 'Welcome aboard, Captain. All systems are nominal. We’re ready to go. If you need help, type XO Help.',
+    })
+    crew.history.push(...crew.events.splice(0))
+  }
+}
+function resetInput() {
+  commandHistory?.finish()
+  commandHistory = commandsFor(run.active)
+  target.clear()
+  inspected = []
+  selected = 'S1'
+  bindings.clear()
+  cycle = []
+  input.value = ''
+  menu.hidden = true
+  hover = placement = undefined
+}
+function rosterChanged(removed?: number) {
+  if (removed !== undefined) {
+    commandsFor(removed).clear()
+    histories.delete(removed)
+  }
+  resetInput()
+  refresh()
+  save(run.layout, add)
+  saveProgress(run, add)
+  chat.scrollTop = chat.scrollHeight
+}
+function changePlayer(id: number) {
+  run.switchTo(id)
+  run.crew.history.push({sender: firstOfficer, ack: 'You are now commanding as ' + run.player.name + '.', playerName: run.player.name})
+  rosterChanged()
+  input.focus()
+}
+playerControls(() => run, changePlayer, pause, rosterChanged)
 function add(message: string | Report) {
-  history.push(message)
+  run.crew.history.push(message)
   renderChat(true)
 }
 function renderChat(latest = false) {
   const bottom = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 10
   chat.replaceChildren()
-  for (const item of history) {
+  const crew = run.crew
+  for (const item of crew.history) {
     const card = chatCard(item, (ref) => {
+      if (run.crew !== crew) return
       input.value = ref + ' '
       input.dispatchEvent(new Event('input'))
       input.focus()
-    }, (reply) => submit(reply, true))
+    }, (reply) => { if (run.crew === crew) submit(reply, true) })
     chat.append(card)
   }
   if (bottom || latest) chat.scrollTop = chat.scrollHeight
@@ -60,7 +111,8 @@ function paint() {
 }
 function interpret() {
   const atBottom = chat.scrollHeight - chat.clientHeight - chat.scrollTop < 10
-  const commands = splitOrders(input.value, run.groups).map((value) =>
+  const playerInput = playerPrefix.test(input.value) || contactPrefix.test(input.value)
+  const commands = playerInput ? [] : splitOrders(input.value, run.groups).map((value) =>
     expandCommand(groupAddress(value, run.groups).command),
   )
   const refs = new Set(
@@ -76,55 +128,43 @@ function interpret() {
   preview = [...bindings.values()].some((r) => !r || r.answered)
     ? { text: 'Alert expired. Clear this draft and review the current request.' }
     : parse(run, input.value)
-  const expanded = preview.resolvedCommand ? expandCommand(preview.resolvedCommand) : commands.at(-1)!
+  paintInput(preview.switchId ? run.players.find(p => p.id === preview.switchId)?.color :
+    preview.playerChoices && preview.commit ? run.player.color : undefined)
+  const expanded = preview.resolvedCommand ? expandCommand(preview.resolvedCommand) : commands.at(-1) ?? input.value
   const alertId = /^\s*(A\d+)\b/i.exec(expanded)?.[1].toUpperCase()
   const alert = alertId && bindings.get(alertId)
   if (alert && !alert.answered && !alert.members) preview.alertSender = alert.ship
   if (input.value) inspected = []
   mapped = preview.u && preview.queueIndex !== undefined
     ? orderMap(run, preview.u).filter((order) => order.index === preview.queueIndex)
-    : run.ships.filter((ship) => inspected.includes(ship.id)).flatMap((ship) => orderMap(run, ship))
+    : run.fleet.filter((ship) => inspected.includes(ship.id)).flatMap((ship) => orderMap(run, ship))
   target.decorate(preview, expanded, run)
   if (preview.u) selected = preview.u.id
-  const ship = run.ships.find((u) => u.id === selected) ?? run.ships[0]
+  const ship = run.fleet.find((u) => u.id === selected) ?? run.fleet[0]
   showShip(el('orders'), ship, run.paused)
   showHint(el('hint'), run, preview, expanded, cycle, index)
   if (atBottom) chat.scrollTop = chat.scrollHeight
   paint()
 }
 function refresh() {
-  updateShipColors(run.groups)
+  updateShipColors(run)
+  showRoster(run)
   const latest = run.events.length > 0
-  history.push(...run.events.splice(0))
+  prepareCrews()
   el('phase').textContent = run.paused ? 'Paused' : 'Running'
   execute.textContent = run.paused ? 'Resume   E ↵' : 'Pause   Space'
   interpret()
   renderChat(latest)
 }
 function restart(layout: Layout, restored?: Run) {
-  commandHistory.finish()
-  target.clear()
-  inspected = []
-  selected = 'S1'
   run = restored ?? new Run(layout)
+  resetInput()
   fraction = 0
   previous = performance.now()
-  bindings.clear()
-  cycle = []
-  input.value = ''
-  menu.hidden = true
-  hover = placement = undefined
-
   if (![...ms.options].some((o) => +o.value === layout.ms))
     ms.add(new Option((match.tickMs / layout.ms).toFixed(2) + '×', String(layout.ms)))
   ms.value = String(layout.ms)
-  history.length = 0
   if (!restored) saveProgress(null, add)
-  history.push({
-    sender: firstOfficer,
-    ack: 'Welcome aboard, Captain. All systems are nominal. We’re ready to go. If you need help, type XO Help.',
-  })
-  history.push(...run.reports)
   refresh()
   input.focus()
 }
@@ -148,6 +188,7 @@ hexButton.onclick = () => {
   input.focus()
 }
 window.addEventListener('keydown', (event) => {
+  if (document.querySelector('dialog[open]')) return
   if (!event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return
   if (!['KeyH', 'KeyX'].includes(event.code) && !['h', 'x'].includes(event.key.toLowerCase())) return
   event.preventDefault()
@@ -171,10 +212,26 @@ function submit(value: string, clicked = false) {
     return
   }
   const cmd = clicked ? parse(run, value) : preview
+  if (cmd.contactName && cmd.completion) {
+    input.value = cmd.completion
+    interpret()
+    return
+  }
   if (cmd.execute || cmd.commit) {
     const command = value.trim()
-    history.push({ command })
+    run.crew.history.push({ command, switchId: cmd.switchId })
     commandHistory.record(command)
+  }
+  if (cmd.switchId !== undefined) {
+    changePlayer(cmd.switchId)
+    return
+  }
+  if (cmd.playerChoices && cmd.commit) {
+    const ack = cmd.commit()
+    run.crew.history.push({ sender: firstOfficer, ack, playerName: run.player.name })
+    rosterChanged()
+    input.focus()
+    return
   }
   if (cmd.execute && !cmd.batch) {
     input.value = ''
@@ -192,9 +249,9 @@ function submit(value: string, clicked = false) {
   }
   for (const order of cmd.batch ?? [cmd]) {
     const ack = order.commit!()
-    if (order.sender) history.push({ sender: order.sender, ack, guide: order.guide })
+    if (order.sender) run.crew.history.push({ sender: order.sender, ack, guide: order.guide })
     else
-      history.push(order.u ? { sender: bridge(order.u), ack: ack.replace(/^S\d+ (?:· )?/, '') } : ack)
+      run.crew.history.push(order.u ? { sender: bridge(order.u), ack: ack.replace(/^S\d+ (?:· )?/, '') } : ack)
   }
   if (!clicked) {
     inspected = cmd.statusIds ?? []
@@ -219,7 +276,7 @@ input.oninput = (event) => {
   const prefix = namePrefix.exec(resolved) ?? shipNamePrefix.exec(resolved)
   if (prefix?.[0] === resolved && event instanceof InputEvent && event.inputType === 'insertText') {
     const id = prefix[1].toUpperCase().replace(/^SHIP\s*/, 'S')
-    const name = run.groups.get(id)?.name ?? run.ships.find((ship) => ship.id === id)?.name
+    const name = run.groups.get(id)?.name ?? run.fleet.find((ship) => ship.id === id)?.name
     if (name && input.selectionStart === input.value.length) {
       if (!input.value.endsWith(' ')) input.value += ' '
       const start = input.value.length
@@ -308,22 +365,28 @@ input.onkeydown = (e) => {
     interpret()
   }
 }
-document.querySelector('form')!.onsubmit = (e) => {
+input.form!.onsubmit = (e) => {
   e.preventDefault()
   submit(input.value)
 }
 execute.onclick = () => pause(!run.paused)
 el('restart').onclick = () => restart(run.layout)
 el('new').onclick = () => {
-  restart({ ...fresh(), ms: run.layout.ms })
+  const layout = fresh()
+  layout.ms = run.layout.ms
+  layout.roster = structuredClone(run.roster)
+  layout.ships[0].owner = run.active
+  for (const p of layout.roster.players) p.contacts = p.id === run.active ? [] : [identity(layout.ships[0])]
+  restart(layout)
   save(run.layout, add)
 }
 el('reset').onclick = () => {
-  if (confirm('Remove this sandbox, saved playback settings and command history?')) {
+  if (confirm('Remove this sandbox, all players, private channels, saved settings and command histories?')) {
     if (showHexes) toggleHexes()
+    for (const p of run.players) commandsFor(p.id).clear()
+    histories.clear()
     restart(fresh())
     save(null, add)
-    commandHistory.clear()
   }
 }
 ms.onchange = () => {
@@ -375,13 +438,11 @@ function place(rock: boolean) {
     layout.rocks.push(i)
     layout.objectIds!.push('O' + layout.rocks.length)
   } else {
-    const s = { i, id: 'S' + (layout.ships.length + 1), e: match.energy }
-    layout.ships.push(s)
-    run.ships.push(pilot(s))
+    run.addShip(i, +placementOwner.value)
   }
   menu.hidden = true
   save(layout, add)
-  run.schedule(true)
+  if (rock) run.schedule(true)
   saveProgress(run, add)
   refresh()
   input.focus()
@@ -393,22 +454,23 @@ canvas.onclick = (e) => {
   if (!p) return
   const ship = run.ships.find((u) => u.p === p)
   const rock = run.layout.rocks.indexOf(p.i)
-  const entity = ship?.id ?? (rock >= 0 ? run.layout.objectIds![rock] : undefined)
+  const label = ship && run.label(ship)
+  const entity = label ?? (rock >= 0 ? run.layout.objectIds![rock] : undefined)
   const id =
     entity &&
-    preview.u &&
-    preview.u !== ship &&
+    (preview.u || preview.memberPreviews) &&
+    (!ship || preview.u !== ship) &&
     /\b(m|move)\b/i.test(expandCommand(splitOrders(input.value, run.groups).at(-1)!))
       ? entity
       : preview.overlay
         ? 'H' + (p.i + 1)
-        : (ship?.id ?? (preview.follow && rock >= 0 ? run.layout.objectIds![rock] : undefined))
+        : (label ?? (preview.follow && rock >= 0 ? run.layout.objectIds![rock] : undefined))
   if (!id) return
   const pos = input.selectionStart ?? 0
   const before = input.value.slice(0, pos)
   const partial =
     separateTokens(before.replace(hexPrefix, '')).match(
-      preview.overlay ? /\b(?:h\d*|\d+)$/i : preview.follow ? /\b[so]$/i : /$/,
+      preview.overlay ? /\b(?:h\d*|[soc]|\d+)$/i : preview.follow ? /\b[soc]$/i : /$/,
     )?.[0] ?? ''
   const start = pos - partial.length
   input.setRangeText(
@@ -431,8 +493,9 @@ function advance(delta: number) {
   run.advance(n)
   const waiting = due && run.ships.some((u) => u.action?.kind === 'retry')
   const alertsChanged = revision !== run.alertRevision
-  if (alertsChanged || waiting || run.completedOrders !== completed || run.events.length) saveProgress(run, add)
-  if (alertsChanged || run.events.length) refresh()
+  const pending = [...run.crews.values()].some(crew => crew.events.length)
+  if (alertsChanged || waiting || run.completedOrders !== completed || pending) saveProgress(run, add)
+  if (alertsChanged || pending) refresh()
   else if (due) interpret()
   else if (run.ships.some((u) => u.action?.move)) paint()
 }
@@ -446,7 +509,6 @@ function frame(now: number) {
   requestAnimationFrame(frame)
 }
 const warnings: string[] = []
-const commandHistory = new CommandHistory((message) => (run ? add(message) : warnings.push(message)))
 let showHexes = hexNumbers((message) => warnings.push(message))
 hexButton.setAttribute('aria-pressed', String(showHexes))
 const initialLayout = load((message) => warnings.push(message))
@@ -464,10 +526,12 @@ Object.assign(window, {
       time: run.now,
       mapped: mapped.map(({ ship, label, targets }) => ({ ship, label, targets: targets.map((p) => p.i) })),
       overlay: hexesVisible() ? cells.length : 0,
+      player: run.player.name,
+      players: run.players.map(p => ({name: p.name, color: p.color, unread: run.crews.get(p.id)!.unread.size})),
       groups: Object.fromEntries(run.groups),
       objects: run.layout.objectIds,
       rocks: run.layout.rocks,
-      ships: run.ships.map((u) => ({
+      ships: run.ships.map((u) => u.owner !== run.active ? {id: run.label(u), i: u.p.i} : ({
         id: u.id,
         i: u.p.i,
         e: u.e,

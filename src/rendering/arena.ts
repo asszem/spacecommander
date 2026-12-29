@@ -1,31 +1,35 @@
 import { cells, height, width, random, pick, distance, type Cell, type Unit } from '../board'
 import { ids, view } from '../config'
+import { identityOwner } from '../simulation/players'
 import type { Run } from '../simulation/sandbox'
 
-// Map and chat share the current membership, including while a ship runs a personal order.
-export const playerColor = view.colors[0]
-const shipColors = new Map<string, string>()
-export function updateShipColors(groups: Run['groups']) {
-  shipColors.clear()
-  const shades = view.groupColors.map((shade) => shade.toLowerCase())
-  const used = new Set([playerColor.toLowerCase()])
-  // Give lower group numbers first choice, independent of creation order.
-  const number = (id: string) => Number(id.slice(1))
-  for (const [id, group] of [...groups].sort(([a], [b]) => number(a) - number(b))) {
-    if (!group.members.length) continue
-    const preferred = shades[(number(id) + shades.length - 1) % shades.length]
-    let shade = preferred && !used.has(preferred) ? preferred : shades.find((value) => !used.has(value))
-    // Keep extra groups in the blue range, away from the solo cyan.
-    for (let i = 0; !shade; i++) {
-      const blue = `#${(80 + (i * 37) % 96).toString(16)}${(132 + (i * 31) % 49).toString(16)}ff`
-      if (!used.has(blue)) shade = blue
-    }
-    used.add(shade)
-    for (const member of group.members) shipColors.set(member, shade)
-  }
+export let playerColor = view.colors[0]
+const playerColors = new Map<number, string>()
+export const ownerColor = (owner: number) => playerColors.get(owner) ?? '#acbed6'
+const contactColors = new Map<string, string>()
+export function updateShipColors(run: Run) {
+  playerColor = run.player.color
+  playerColors.clear()
+  for (const player of run.players) playerColors.set(player.id, player.color)
+  contactColors.clear()
+  run.player.contacts.forEach((uid, index) => {
+    const owner = identityOwner(uid)
+    contactColors.set('C' + (index + 1), ownerColor(owner))
+  })
 }
-export const color = (id: string) =>
-  id[0] === 'S' ? shipColors.get(id) ?? playerColor : view.colors[ids.indexOf(id[0])]
+export function color(id: string) {
+  if (/^C\d/.test(id)) return contactColors.get(id) ?? '#acbed6'
+  return /^[SG']/.test(id) ? playerColor : view.colors[ids.indexOf(id[0])] ?? playerColor
+}
+
+// Choose the higher contrast backing for arbitrary player-selected sRGB colors.
+export function backdrop(ink: string) {
+  const [r, g, b] = [1, 3, 5].map(i => {
+    const v = parseInt(ink.slice(i, i + 2), 16) / 255
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
+  })
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? '#000' : '#fff'
+}
 export const canvas = document.querySelector('canvas')!
 export const ctx = canvas.getContext('2d')!
 let scale = 1,

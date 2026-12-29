@@ -1,4 +1,4 @@
-import { assignNow, membership } from '../simulation/groupOperations'
+import { assignNow } from '../simulation/groupOperations'
 import type { Run } from '../simulation/sandbox'
 import type { Preview } from './sandbox'
 
@@ -7,9 +7,10 @@ const options = ['After group orders', 'Now, then rejoin', 'Leave group']
 export function individual(
   run: Run, groups: Run['groups'], id: string, command: string, parse: (text: string) => Preview,
 ): Preview {
-  const group = membership(groups, id)
-  if (!group) return parse(command)
-  const u = run.ships.find((ship) => ship.id === id)
+  const affiliations = [...groups].filter(([, record]) => record.members.includes(id))
+  if (!affiliations.length) return parse(command)
+  const group = affiliations.map(([key]) => key).join(', ')
+  const u = run.fleet.find((ship) => ship.id === id)
   if (!u) return parse(command)
   const leave = /^\s*s(?:hip)?\d+\s*(?:l|leave(?: group)?)\s*$/i.test(command)
   const suffix = /(?:\s+(after group orders|now,? then rejoin|leave group)|(?<=\d|\s)([anl]))\s*$/i.exec(command)
@@ -27,13 +28,15 @@ export function individual(
   const urgent = base.startsWith('!') || base.endsWith('!')
   if (mode === 'a' && urgent) return { text: 'Remove ! to queue this after group orders.' }
   if (leave || mode === 'l') {
-    const current = groups.get(group)!
-    const next = { ...current, members: current.members.filter((member) => member !== id) }
-    groups.set(group, next)
+    const updates = affiliations.map(([key, record]) => {
+      const next = { ...record, members: record.members.filter(member => member !== id) }
+      groups.set(key, next)
+      return [key, next] as const
+    })
     return {
       ...draft, text: draft.text + (leave ? '' : ' · Leave ' + group),
       commit: () => {
-        run.groups.set(group, next)
+        for (const [key, next] of updates) run.groups.set(key, next)
         if (orders.length) assignNow(run, u, orders, urgent)
         else run.schedule()
         return `I've left ${group}, Captain. ` + (orders.length ? 'I will carry out your order now.' : 'I will resume my individual queue.')
