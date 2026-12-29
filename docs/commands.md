@@ -47,9 +47,9 @@ Start with a ship or group ID. Suggestions omit unavailable actions.
 | <kbd>p</kbd>atrol → `<hex> (next hex …)` | Repeat a route. One waypoint uses the start as the return point. | `S1p3h4` |
 | <kbd>f</kbd>ollow → `<ship or asteroid>` | Stay beside the target. | `S1fs2`, `G1fo1` |
 | <kbd>n</kbd>ame → `<text>` | Name one ship using 1–20 characters. | `S1 name Red Falcon`, `S1nFalcon` |
-| <kbd>q</kbd>ueue → `(position or next)` | Inspect one ship’s orders. See queue actions below. | `S1q` |
-| <kbd>sto</kbd>p | End the active order and hold the remaining queue. | `G1sto` |
-| <kbd>r</kbd>esume | Continue held orders. For groups, all members must be held. | `S1r`, `G1r` |
+| <kbd>q</kbd>ueue → `(position or next)` | Inspect the individual or group queue. | `S1q`, `G1q` |
+| <kbd>sto</kbd>p | Stop a ship or pause the group queue, including its current order. | `G1sto` |
+| <kbd>r</kbd>esume | Continue a held ship or group queue. | `S1r`, `G1r` |
 
 ### Queue actions after S1q
 
@@ -59,7 +59,24 @@ Start with a ship or group ID. Suggestions omit unavailable actions.
 | `<position>` → <kbd>d</kbd>elete | Remove the selected order. | `S1q3d` |
 | <kbd>n</kbd>ext | Start the next order or resume a held queue. | `S1qn` |
 
+### Group priority and individual assignments
+
+Each group has its own queue. Group orders suspend individual queues until all group orders finish. A ship that finishes early waits for the remaining participants. A blocked ship can hold up the group until its alert is resolved. Patrol and follow orders continue until interrupted.
+
+| Order for a grouped ship | Optional choice | Effect |
+| --- | --- | --- |
+| `S1mH50` or `S1mH50a` | **After group orders** | Append to S1’s individual queue. This is the default. |
+| `S1mH50n` | **Now, then rejoin** | Execute just this assignment. The group proceeds without waiting. S1 then joins the current group order or resumes its personal queue if the group has finished. |
+| `S1mH50l` | **Leave group** | Leave permanently, execute this assignment, then resume earlier personal orders. |
+| `S1L` | **Leave group** | Leave without a new assignment. |
+
+Tab offers the three choices after an individual movement, patrol or follow order. A committed step finishes before a change of orders. Use `S1q` to inspect personal orders and `S1q2d` to delete a suspended order.
+
+Use `G1q` for the group queue, `G1q2d` to delete Q2, `G1q3e` to switch to Q3, and `G1qn` to skip to the next order. Deleting Q1 releases the next group order. `G1sto` holds the group queue, `G1r` resumes it, and `G1!` clears it.
+
 ### Group management after G1
+
+A ship belongs to at most one group. To transfer S1 to G2, use `S1L, G2aS1`. A new member joins the current group operation. Removing a member or disbanding a group releases the affected ships to their individual queues. When loading a version 2 save, existing ship orders remain individual orders and each ship keeps its first listed membership.
 
 | Next level | Effect | Shortcut |
 | --- | --- | --- |
@@ -67,7 +84,8 @@ Start with a ship or group ID. Suggestions omit unavailable actions.
 | <kbd>a</kbd>dd → <kbd>a</kbd>ll `(name …)` | Include all live ships. | `G1aa` |
 | <kbd>n</kbd>ame → `<text>` | Set a name of 1–20 characters. | `G1nWing` |
 | <kbd>c</kbd>ombine → `<other groups>` | Combine all selected groups into the first. | `G1G2c`, `G1cG2`, `G1 combine G2` |
-| <kbd>d</kbd>isband | Remove the group and preserve ship orders. | `G1d` |
+| <kbd>r</kbd>emove → `<ship> (more ships)` | Release one or more members. | `G1rS1`, `G1rS1S2` |
+| <kbd>d</kbd>isband | Discard group orders and preserve individual queues. | `G1d` |
 | <kbd>rc</kbd> Recalculate route | Plan routes again while keeping destinations and queues. | `G1rc` |
 
 ### First Officer and alert replies
@@ -122,6 +140,7 @@ Directions are `E`, `NE`, `N`, `NW`, `W`, `SW`, `S` and `SE`. A number after a d
 | `G1aa` | Group1 Add all live ships |
 | `G1nAndrás` | Group1 Name András |
 | `G1as1nAndrás` | Group1 Add Ship1 and name the group András |
+| `S1S2S3G23a` | Select three ungrouped ships, choose Group with Tab, then enter 23 and Add. |
 | `S1S2G1a` | Add selected ships S1 and S2 to Group1 |
 | `S1S2G1anAndrás` | Add S1 and S2 to Group1 and name it András |
 | `G1d` | Group1 Disband and leave ship orders intact |
@@ -132,8 +151,8 @@ Directions are `E`, `NE`, `N`, `NW`, `W`, `SW`, `S` and `SE`. A number after a d
 | `G1fs3` | Group1 Follow Ship3 |
 | `G1sto` | Group1 Stop |
 | `G1rc` | Group1 Recalculate route (`G1 recalculate route` or `G1 recalc`). Try open lanes first for patrols, keeping waypoints and queued orders. Ships finish any step already in flight. Held ships and ships awaiting recharge stay put. |
-| `G1r` | Resume when every live member is held. Otherwise recalculate routes. Use `G1rc` to always request recalculation. |
-| `G1!` | Cancel all individual and group orders for every member without disbanding G1 |
+| `G1r` | Resume when the group queue is held. Otherwise recalculate routes. Use `G1rc` to always request recalculation. |
+| `G1!` | Clear only G1’s queue and resume individual orders without disbanding G1 |
 | `G1!mn3` | Group1 Clear every member’s queue and move north 3 hexes |
 
 Use `S` and a unique fragment of at least four characters to address a named ship. For example, after `S1 name Red Falcon`, use `Sfalcon` for status, `Sfalconmne3` to move, `S2 follow Sfalcon` to follow it or `G1 add Sfalcon` to add it to a group. Three characters offer Tab suggestions. Choose an ID for ambiguous matches. Names are case-insensitive for lookup. Renaming preserves the ID and orders.
@@ -142,7 +161,7 @@ Use `S` and a unique fragment of at least four characters to address a named shi
 
 Adding ships creates the group if needed. Names can contain 1–20 characters. Use `G` followed by at least four letters of a unique name fragment, such as `Gwing` for Red Wing. Three letters can suggest an ID with Tab. Choose an ID if several groups match.
 
-With `S1!` or `G1!`, ships finish any movement step already underway and then stop. There is no queue to resume.
+`S1!` cancels S1’s active and personal orders. It does not erase the group queue. An urgent individual movement clears that ship’s personal queue and runs immediately before rejoining.
 
 **Urgent orders** accept `G1!mn3`, `!G1mn3` or `G1mn3!`. Each member clears pending individual and group orders. A movement step already underway finishes safely. Ships outside the group keep their orders.
 
@@ -166,7 +185,7 @@ On a shared destination, the first ship takes the center and others take free ne
 
 Select any number of groups. With two or more distinct groups, Tab offers both `move` and `combine`. For example, `G1G2G3c` and `G1cG2G3` combine G2 and G3 into G1. After Combine, Tab offers **Retain orders** (`R`, the default) and **Clear orders** (`C`). Use `G1G2cr` to keep orders or `G1G2cc` to clear them. The `!` shortcut also clears orders. `M` always means Move and shows directions and destinations. Tab keeps all selected group IDs.
 
-Overlapping groups issue a combined move to each ship once. Separate orders with commas, as in `S1 E 2, S2 W`. Use `S1 E 2, NE 1` for successive legs of one route.
+A joint move enters each selected group’s queue. Each group advances independently. Combining with Retain orders appends the other group queues in selection order, starting their current orders from the beginning when reached. Separate orders with commas, as in `S1 E 2, S2 W`. Use `S1 E 2, NE 1` for successive legs of one route.
 
 ## Alert replies
 

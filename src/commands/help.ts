@@ -28,8 +28,9 @@ const examples: Record<string, string[]> = {
     '[a]dd S1 [n]ame Red Wing · Optionally name the group as you add ships.',
   ],
   name: ['[n]ame Red Wing · Set a name of 1–20 characters.'],
+  remove: ['[r]emove S1 S2 · Release ships to their individual queues.'],
   combine: ['[c]ombine <other groups> · Keep this group and its name. Choose [r]etain orders (default) or [c]lear orders.'],
-  disband: ['[d]isband · Remove the group and keep ship orders.'],
+  disband: ['[d]isband · Discard group orders and resume individual queues.'],
   'recalculate route': ['[rc] · Recalculate routes without clearing orders. Use r to resume when all members are held.'],
 }
 
@@ -74,7 +75,7 @@ function orders(id: string, actions: string[], target = 'S2') {
       id + ' ' + (action === 'follow' ? row.replace('S2', target) : row),
     )
   })
-  rows.push(id + '[!] · Cancel all active and queued orders.')
+  rows.push(id + (id.startsWith('G') ? '[!] · Clear group orders and resume individual queues.' : '[!] · Cancel all active and queued orders.'))
   return rows
 }
 
@@ -94,6 +95,8 @@ export function commandGuide(paused: boolean, topic = ''): Guide {
     ...orders('S1', actionOrder(false)),
     'Sfalcon · Use four or more letters of a unique ship name. Tab suggests IDs after three.',
     'S1S2 [m]ove NE 3 · Order both ships once.',
+    'S1mH50 · Choose [a]fter group orders (default), [n]ow, then rejoin or [l]eave group.',
+    'S1[l] · Leave the group and resume individual orders.',
     'S1 A1 · Inspect an alert for this ship.',
   ])
   add('Group', 'Groups', [
@@ -137,6 +140,10 @@ export function selectionHelp(run: Run, id: string, ships: Pilot[]): Guide {
   const rows = orders(id, actions, target)
   if (group) return [{ heading: 'Groups', rows }]
   const ship = ships[0]
+  if ([...run.groups.values()].some((record) => record.members.includes(id))) {
+    rows.push(id + 'mH50 · Choose [a]fter group orders (default), [n]ow, then rejoin or [l]eave group.',
+      id + '[l] · Leave the group and resume individual orders.')
+  }
   if (ship.report) {
     const replies = ship.report.choices.map(replyLabel).map((label) => '[' + label[0] + ']' + label.slice(1))
     rows.push(ship.report.ref + ' ' + replies.join(', ') + ' · Choose a reply to the active alert.')

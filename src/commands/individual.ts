@@ -1,0 +1,55 @@
+import { assignNow, membership } from '../simulation/groupOperations'
+import type { Run } from '../simulation/sandbox'
+import type { Preview } from './sandbox'
+
+const options = ['After group orders', 'Now, then rejoin', 'Leave group']
+
+export function individual(
+  run: Run, groups: Run['groups'], id: string, command: string, parse: (text: string) => Preview,
+): Preview {
+  const group = membership(groups, id)
+  if (!group) return parse(command)
+  const u = run.ships.find((ship) => ship.id === id)
+  if (!u) return parse(command)
+  const leave = /^\s*s(?:hip)?\d+\s*(?:l|leave(?: group)?)\s*$/i.test(command)
+  const suffix = /(?:\s+(after group orders|now,? then rejoin|leave group)|(?<=\d|\s)([anl]))\s*$/i.exec(command)
+  let mode = (suffix?.[1] ?? suffix?.[2])?.[0].toLowerCase()
+  let base = suffix ? command.slice(0, suffix.index).trim() : command.trim()
+  let draft: Preview = leave ? { u, text: id + ' · Leave ' + group } : parse(base)
+  // A bare N is also a direction. A policy suffix needs a complete order before it.
+  if (!leave && !draft.issuedOrders && suffix) {
+    base = command.trim()
+    draft = parse(base)
+    mode = undefined
+  }
+  if (!leave && !draft.issuedOrders) return draft
+  const orders = draft.issuedOrders ?? []
+  const urgent = base.startsWith('!') || base.endsWith('!')
+  if (mode === 'a' && urgent) return { text: 'Remove ! to queue this after group orders.' }
+  if (leave || mode === 'l') {
+    const current = groups.get(group)!
+    const next = { ...current, members: current.members.filter((member) => member !== id) }
+    groups.set(group, next)
+    return {
+      ...draft, text: draft.text + (leave ? '' : ' · Leave ' + group),
+      commit: () => {
+        run.groups.set(group, next)
+        if (orders.length) assignNow(run, u, orders, urgent)
+        else run.schedule()
+        return `I've left ${group}, Captain. ` + (orders.length ? 'I will carry out your order now.' : 'I will resume my individual queue.')
+      },
+    }
+  }
+  if (mode === 'n' || urgent) return {
+    ...draft, text: draft.text + ' · Now, then rejoin ' + group,
+    commit: () => {
+      assignNow(run, u, orders, urgent)
+      return `I will carry out this order now, then rejoin ${group}.`
+    },
+  }
+  return {
+    ...draft,
+    commandOptions: mode ? undefined : { address: base, options },
+    text: draft.text + ' · After group orders',
+  }
+}

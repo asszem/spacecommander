@@ -18,15 +18,16 @@ export function actionOrder(group: boolean) {
     'status', 'help', 'move', 'patrol', 'follow',
     ...(group ? [] : ['queue']),
     'stop', 'resume',
-    ...(group ? ['add', 'name', 'disband', 'recalculate route', 'combine'] : ['name']),
+    ...(group ? ['add', 'name', 'disband', 'recalculate route', 'combine', 'queue', 'remove'] : ['name']),
   ]
 }
 
 export function availableActions(ships: Pilot[], group: boolean) {
   return actionOrder(group).filter((action) => {
-    if (action === 'queue' || (!group && action === 'name')) return ships.length === 1
+    if (!group && (action === 'queue' || action === 'name')) return ships.length === 1
+    if (group && action === 'stop') return ships.some((u) => u.duty?.startsWith('G'))
     if (action === 'stop') return ships.length && ships.every((u) => u.queue.length)
-    if (action === 'resume') return ships.length && ships.every((u) => u.held)
+    if (action === 'resume') return group ? ships.some((u) => u.duty?.startsWith('G') && u.held) : ships.length && ships.every((u) => u.held)
     return true
   })
 }
@@ -38,6 +39,7 @@ export function groupVerb(body: string, ships: Pilot[]) {
   if (prefix === 'rc') return 'recalculate route'
   if (['r', 're'].includes(prefix) && options.includes('resume')) return 'resume'
   if (['s', 'st', 'n', 'a', 'm', 'p', 'f'].includes(prefix)) return body
+  if (prefix === 'r' || prefix === 're') return 'recalculate route'
   return uniquePrefix(prefix, options) ?? body
 }
 

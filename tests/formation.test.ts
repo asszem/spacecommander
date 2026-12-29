@@ -123,7 +123,7 @@ test('a full group perimeter gets the longer window and resumes when a member mo
   const saved = decodeRun(encodeRun(run), run.layout)
   saved.advance(5000)
   assert.equal(saved.reports.length, 0)
-  parse(saved, 'S2 W 2').commit!()
+  parse(saved, 'S2 W 2 now, then rejoin').commit!()
   saved.advance(10000)
   assert.equal(saved.ships[7].p, cells[86])
   assert.equal(saved.ships[7].queue.length, 0)
@@ -177,7 +177,8 @@ test('a group patrol detours around an asteroid added to its route', () => {
 test('group recalculation clears a stalled patrol and takes a newly opened detour', () => {
   const run = groupRoute([83, 84], 'g1ph90h92')
   parse(run, 'g1e2').commit!()
-  const queued = run.ships.map((u) => u.queue[1])
+  const queued = run.operations.get('G1')!.queue[1]
+  assert.equal(queued.left, 2)
   run.layout.rocks.push(...cells.filter((p) => ![83, 84, 89, 91].includes(p.i)).map((p) => p.i))
   run.schedule(true)
   run.advance(35000)
@@ -192,7 +193,7 @@ test('group recalculation clears a stalled patrol and takes a newly opened detou
     run.advance(100)
     for (const [j, u] of run.ships.entries()) {
       assert.notEqual(u.p.i, 85)
-      assert.equal(u.queue[1], queued[j])
+      assert.equal(run.operations.get('G1')!.queue[1], queued)
       visited[j].add(u.p.i)
     }
   }

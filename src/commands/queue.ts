@@ -7,6 +7,27 @@ export function queueCommand(run: Run, input: string): Preview | undefined {
   const id = 'S' + match[1]
   const u = run.ships.find((ship) => ship.id === id)
   if (!u) return { text: id + ' is unavailable.' }
+  // The group controller owns the active leg. Ship queue edits only affect personal orders.
+  if (u.personal) {
+    const queue = u.personal.queue
+    const index = Number(match[3]) - 1
+    const order = queue[index]
+    const address = id + ' queue'
+    if (match[2]) return { u, text: 'Use Now, then rejoin to interrupt group orders.' }
+    if (!match[3]) {
+      const text = queue.map((item, i) => 'Q' + (i + 1) + ' · ' + describe(item)).join('\n') ||
+        id + ' has no individual orders.'
+      return { u, text, commit: () => text, commandOptions: { address, options: queue.map((_, i) => String(i + 1)) } }
+    }
+    if (!order) return { u, text: id + ' has no individual order at Q' + match[3] + '.' }
+    const text = id + ' · Individual Q' + match[3] + ' · ' + describe(order)
+    if (!/^d/i.test(match[4])) return { u, text, commandOptions: { address: address + ' ' + match[3], options: ['Delete'] } }
+    return { u, text, commit: () => {
+      if (u.personal?.queue !== queue || queue[index] !== order) return 'Our queue has changed.'
+      queue.splice(index, 1)
+      return 'I have deleted individual order Q' + match[3] + '.'
+    } }
+  }
   // During a committed step, replacements appear before the ordinary backlog.
   const entries = () => [u.queue[0], ...(u.interrupt ?? []), ...u.queue.slice(1)]
   const next = u.held && !u.interrupt ? 0 : 1

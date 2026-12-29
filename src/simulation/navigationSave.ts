@@ -16,6 +16,7 @@ export function encodeRun(run: Run) {
     paused: run.paused,
     ships,
     groups: [...run.groups],
+    operations: [...run.operations],
     released: [...run.released],
   }
   // Members of one order must still share a claim after reloading.
@@ -67,7 +68,11 @@ export function decodeRun(raw: string, layout: Layout) {
     return value
   })
   const run = new Run(layout)
-  check(data.rules === match.version && JSON.stringify(data.layout) === JSON.stringify(layout))
+  // Earlier runs stored all orders on ships. Keep them there, and retain the
+  // first listed membership when a ship used to belong to overlapping groups.
+  const legacy = data.rules === 2 && match.version === 3
+  if (legacy) data.operations = []
+  check((legacy || data.rules === match.version) && JSON.stringify(data.layout) === JSON.stringify(layout))
   check(time(data.now) && typeof data.paused === 'boolean' && Array.isArray(data.ships))
   run.now = data.now
   run.paused = data.paused
@@ -81,6 +86,11 @@ export function decodeRun(raw: string, layout: Layout) {
     occupied.add(ship.p.i)
     check(Number.isSafeInteger(ship.e) && ship.e > 0 && Array.isArray(ship.queue))
     ship.queue.forEach(checkOrder)
+    if (ship.personal) {
+      check(Array.isArray(ship.personal.queue) && typeof ship.personal.held === 'boolean')
+      ship.personal.queue.forEach(checkOrder)
+    }
+    check(!!ship.personal === !!ship.duty)
     if (ship.interrupt !== undefined) ship.interrupt.forEach(checkOrder)
     const { report, action } = ship
     if (report) {
@@ -111,12 +121,30 @@ export function decodeRun(raw: string, layout: Layout) {
     }
   }
   run.ships = data.ships
+  const assigned = new Set<string>()
   for (const [id, group] of data.groups) {
     check(/^G\d+$/.test(id) && typeof group.name === 'string' && [...group.name].length <= 20)
     check(Array.isArray(group.members) && group.members.every((member: string) =>
       layout.ships.some((ship) => ship.id === member)))
+    check(!run.groups.has(id))
+    if (legacy) group.members = group.members.filter((member: string) => !assigned.has(member))
+    for (const member of group.members) {
+      check(!assigned.has(member))
+      assigned.add(member)
+    }
     run.groups.set(id, group)
   }
+  for (const [id, operation] of data.operations) {
+    check(run.groups.has(id) && !run.operations.has(id) && typeof operation.held === 'boolean')
+    check(Array.isArray(operation.queue) && operation.queue.length)
+    operation.queue.forEach(checkOrder)
+    if (operation.remaining !== undefined)
+      for (const [ship, left] of Object.entries(operation.remaining))
+        check(/^S\d+$/.test(ship) && typeof left === 'number' && time(left))
+    run.operations.set(id, operation)
+  }
+  for (const u of run.ships)
+    if (u.duty && u.duty !== 'now') check(run.operations.has(u.duty) && run.groups.get(u.duty)?.members.includes(u.id))
   for (const [savedRef, until] of data.released) {
     const ref = savedRef.replace(/^N/, 'A')
     check(/^A\d+$/.test(ref) && time(until))

@@ -1,9 +1,10 @@
+import { membership } from '../simulation/groupOperations'
 import { matchingReplies, replyLabel } from '../commands/replies'
 import { helpTopics, rootCommands } from '../commands/help'
 import { cells } from '../board'
 import { headings, hex, type Run } from '../simulation/sandbox'
 import { short, type Preview } from '../commands/sandbox'
-import { availableActions, groupSelection, groupVerb, namePrefix, shipNamePrefix, shipSelection } from '../commands/spacing'
+import { availableActions, groupSelection, namePrefix, shipNamePrefix, shipSelection } from '../commands/spacing'
 
 export const directions = short.map((d) => d.toUpperCase())
 
@@ -85,7 +86,7 @@ export function parameters(run: Run, input: string, preview: Preview) {
   } else if (group) {
     if (/^(A|ADD)$/.test(verb)) {
       if (/^(ALL|A)$/.test(values[0])) return values.length === 1 ? hint(id + ' add all', 'Name') : undefined
-      const available = live.filter((s) => !values.includes(s))
+      const available = live.filter((s) => !values.includes(s) && !membership(run.groups, s))
       if (values.every((value) => live.includes(value) || value === 'S'))
         return hint(
           [id, 'add', ...values.filter((v) => v !== 'S')].join(' '),
@@ -96,6 +97,7 @@ export function parameters(run: Run, input: string, preview: Preview) {
       return
     }
     if (!memberIds) return hint(id, 'Add')
+    if (verb === 'REMOVE') return hint([id, 'remove', ...values].join(' '), ...memberIds.filter((s) => !values.includes(s)))
     if ((verb === 'C' || verb === 'COMBINE') && !values.length)
       return hint(id + ' combine', ...groups.filter((other) => other !== id))
     if (namePrefix.test(clean)) return
@@ -120,6 +122,9 @@ export function parameters(run: Run, input: string, preview: Preview) {
       address,
       ...new Set([
         ...options,
+        ...(!group && ships.length > 1 && ships.length === memberIds?.length &&
+          ships.every((ship) => !membership(run.groups, ship.id)) ? ['Group'] : []),
+        ...(!group && ships.length === 1 && membership(run.groups, id) ? ['Leave group'] : []),
         ...(!group && ships.length === 1 && ships[0].report ? [ships[0].report.ref] : []),
       ]),
     )
@@ -158,7 +163,7 @@ export function parameters(run: Run, input: string, preview: Preview) {
     if (replies.length) return hint(address, ...replies)
   }
   if (group && verb === 'R' && !values.length && preview.commit)
-    return hint(address, groupVerb(verb, ships))
+    return hint(address, run.operations.get(id)?.held ? 'resume' : 'recalculate route')
   if (!combined && !values.length && (!preview.commit || verb.length > 1)) {
     const matches = options.filter((v) => v.length > verb.length && v.startsWith(verb.toLowerCase()))
     if (matches.length) return hint(address, ...matches)

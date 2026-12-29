@@ -10,7 +10,7 @@ export function shipNames(run: Run) {
 function shipSuffix(body: string) {
   const verb = separateTokens(body).trim().split(/\s+/)[0].toLowerCase()
   return /^(?:f|follow|m|move)s/i.test(body) || actionOrder(false).some((action) => action.startsWith(verb)) ||
-    /^(?:!|q(?:ueue)?(?:n(?:ext)?|\d+[ed]?)?|a\d+|g\d+|name|n|[ns][ew]?|[ew]|north(?:east|west)?|south(?:east|west)?|east|west|wait|navigate|recharge|remain|cancel)!?$/i.test(verb)
+    /^(?:!|q(?:ueue)?(?:n(?:ext)?|\d+[ed]?)?|a\d+|g\d+|leave|l|name|n|[ns][ew]?|[ew]|north(?:east|west)?|south(?:east|west)?|east|west|wait|navigate|recharge|remain|cancel)!?$/i.test(verb)
 }
 
 function resolve(input: string, names: Map<string, string>, target = false): Address {

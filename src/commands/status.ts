@@ -1,3 +1,4 @@
+import { membership } from '../simulation/groupOperations'
 import { commandGuide, guideText, selectionHelp, helpTopics } from './help'
 import { intervalLabel } from '../simulation/obstruction'
 import { match } from '../config'
@@ -36,6 +37,8 @@ export function shipDetails(u: Pilot, paused: boolean) {
                   : 'In progress'
   const items = [
     u.e + ' energy',
+    u.duty === 'now' ? 'Individual assignment' : u.duty ? u.duty + (active ? ' order' : ' · Waiting for group') : '',
+    ...(u.personal?.queue ?? []).map((order, i) => 'Individual Q' + (i + 1) + ' · ' + describe(order)),
     active ? 'Q1 · ' + describe(active) : '',
     (paused ? 'Paused · ' : '') + state,
     ...[...(u.interrupt ?? []), ...queue].map((order, i) => 'Q' + (i + 2) + ' · ' + describe(order)),
@@ -46,6 +49,11 @@ export function shipDetails(u: Pilot, paused: boolean) {
 function summary(u: Pilot, run: Run) {
   const [active, ...remaining] = orderMap(run, u)
   const lines = [`We are at ${hex(u.p)} with ${u.e} energy remaining.`]
+  const group = membership(run.groups, u.id)
+  if (group) lines.push(u.duty === 'now' ? `We will rejoin ${group} after this assignment.` :
+    u.duty && !active ? `We are waiting for the rest of ${group}.` : `We belong to ${group}.`)
+  if (u.personal?.queue.length) lines.push('My individual queue is suspended.\n' +
+    u.personal.queue.map((order, i) => 'Q' + (i + 1) + ' · ' + describe(order)).join('\n'))
   if (run.paused) lines.push('The simulation is paused.')
   if (active) lines.push(`The current order Q1 is “${active.description}”.`)
   if (u.report) lines.push(`We need your reply to ${u.report.ref}.`)

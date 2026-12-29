@@ -1,9 +1,11 @@
+import { individual } from './individual'
+import { enqueueGroup } from '../simulation/groupOperations'
 import { queueCommand } from './queue'
 import { replyLabel, replyCommand, replyTitle, tokenizeReply } from './replies'
 import { intervalLabel } from '../simulation/obstruction'
 import { shipNames, shipAddress, renameShip } from './shipAddress'
 import { groupAddress } from './groupAddress'
-import { commitMembers, groupAdd, groupCommand, linkGroupOrders, combineGroups } from './groups'
+import { commitMembers, groupAdd, groupCommand, combineGroups } from './groups'
 import { alertTitle, inquiry } from './status'
 import { expandCommand, groupSelection, hexPrefix, namedAddition, namePrefix, separateTokens, shipSelection, shortcuts } from './spacing'
 import { location, projected } from './location'
@@ -24,7 +26,7 @@ aliases.set('right', 0).set('left', 3).set('up', 6).set('down', 7)
 export type Preview = {
   hexPrefix?: boolean
   resolvedCommand?: string
-  combineChoices?: { address: string; options: string[] }
+  commandOptions?: { address: string; options: string[] }
   queueIndex?: number
   queueChoices?: { label: string; value: string }[]
   shipChoices?: { label: string; value: string }[]
@@ -77,10 +79,10 @@ export function parse(run: Run, input: string): Preview {
     command = command.replace(/^\s*((?:g(?:roup)?\s*\d+\s*)+)![ \t]*(?=\S)/i, '!$1 ')
     const urgentGroup = /^\s*!\s*g/i.test(command)
     const address = groupAddress(urgentGroup ? command.replace(/^\s*!\s*/, '') : command, groups)
-    let spaced = separateTokens(address.command).trim()
+    const spaced = separateTokens(address.command).trim()
     const combine = combineGroups(run, groups, spaced, urgentGroup)
     if (combine) return combine
-    // Resolve overlapping groups once so a shared ship receives only one move.
+    // Joint moves enqueue one operation per selected group.
     const combined = groupSelection(spaced)
     if (combined) {
       const members = new Set<string>()
@@ -91,9 +93,22 @@ export function parse(run: Run, input: string): Preview {
       }
       if (!/^(?:m|move)\b/i.test(combined.body))
         return { text: 'Choose a joint move or combine the selected groups.', groupMembers: [...members] }
-      spaced = [...members, combined.body].join(' ') + (urgentGroup || spaced.endsWith('!') ? '!' : '')
+      const urgent = urgentGroup || spaced.endsWith('!')
+      const drafts = [...members].map((id) => single(run, id + ' ' + combined.body + (urgent ? '!' : '')))
+      const draft = drafts.find((item) => !item.issuedOrders) ?? drafts[0]
+      const ready = drafts.every((item) => item.issuedOrders)
+      return {
+        ...draft, groupMembers: [...members], memberPreviews: drafts,
+        commit: ready ? () => {
+          run.batch(() => {
+            for (const id of new Set(combined.ids))
+              enqueueGroup(run, id, draft.issuedOrders!.map((order) => ({ ...order })), urgent)
+          })
+          return 'I have sent the move order to ' + combined.ids.join(', ') + '.'
+        } : undefined,
+      }
     }
-    if (urgentGroup && !combined) {
+    if (urgentGroup) {
       // Only orders may carry a leading !, never group management commands.
       if (address.matches) return {
         text: 'Choose a group with Tab.',
@@ -134,8 +149,7 @@ export function parse(run: Run, input: string): Preview {
         return { text: 'Add selected ships', resolvedCommand: prefix + target.command, groupMembers: ids }
     }
     if (!multiple) {
-      const draft = single(run, combined ? spaced : command)
-      if (combined) draft.groupMembers = ids
+      const draft = individual(run, groups, ids[0], command, (value) => single(run, value))
       // Keep directional targeting and Tab completion until the address is submitted.
       if (!urgent && !body && draft.u) return { ...draft, ...inquiry(run, draft.u.id.toLowerCase() + ' status') }
       return draft
@@ -143,13 +157,14 @@ export function parse(run: Run, input: string): Preview {
 
     const unavailable = ids.find((id) => !run.ships.some((ship) => ship.id === id))
     if (unavailable) return { text: unavailable + ' is unavailable.', groupMembers: ids }
-    const orders = ids.map((id) => single(run, urgent + id + ' ' + body))
+    const orders = ids.map((id) => individual(run, groups, id, urgent + id + ' ' + body, (value) => single(run, value)))
     const invalid = orders.findIndex((order, i) => !order.commit || order.u?.id !== ids[i])
-    if (combined && invalid < 0) linkGroupOrders(orders)
     const first = orders[0]
     const result = invalid < 0 ? first : orders[invalid]
     return {
       ...result,
+      commandOptions: orders.every((order) => order.commandOptions) && first.commandOptions
+        ? { ...first.commandOptions, address: command.trim() } : undefined,
       statusIds: result.statusIds && ids,
       groupMembers: ids,
       batch: orders,
@@ -198,7 +213,7 @@ export function parse(run: Run, input: string): Preview {
 
 export function splitOrders(input: string, groups?: Run['groups']) {
   const commands: string[] = []
-  for (const part of input.replace(hexPrefix, '').split(',')) {
+  for (const part of input.replace(hexPrefix, '').split(/,(?!\s*then rejoin\b)/i)) {
     const leg = /^\s*([a-z]+)\s+(\d+)\s*!?\s*$/i.exec(separateTokens(part))
     const previousInput = commands.at(-1) ?? ''
     const prior = separateTokens(groups ? groupAddress(previousInput, groups).command : previousInput)
@@ -235,6 +250,7 @@ function interpret(run: Run, input: string): Preview {
     return {
       u, text, recognized: id + ' cancel all orders',
       commit: () => {
+        if (u.personal) u.personal.queue.length = 0
         run.issue(u, [], 'replaceAll')
         return id + ' · Yes, Captain. We will cancel all orders and stop after any step already underway.'
       },

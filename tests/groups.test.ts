@@ -9,13 +9,14 @@ function fleet() {
   return new Run(layout)
 }
 
-test('overlapping groups add once, order together and disband independently', () => {
+test('exclusive groups add once, order together and disband independently', () => {
   const run = fleet()
   parse(run, 'g1as2 s3').commit!()
   parse(run, 'g1 add s2,s3').commit!()
-  parse(run, 'g4 add all').commit!()
+  assert.equal(parse(run, 'g4 add all').commit, undefined)
+  parse(run, 'g4 add S1').commit!()
   assert.deepEqual(run.groups.get('G1')?.members, ['S2', 'S3'])
-  assert.deepEqual(run.groups.get('G4')?.members, ['S1', 'S2', 'S3'])
+  assert.deepEqual(run.groups.get('G4')?.members, ['S1'])
   assert.equal(parse(run, 'g1').sender, 'G1 commander')
   assert.deepEqual(parse(run, 'g1').groupMembers, ['S2', 'S3'])
   assert.deepEqual(parse(run, 'g1 m').groupMembers, ['S2', 'S3'])
@@ -114,17 +115,17 @@ test('temporary orders validate all recipients and preserve explicit targets', (
   })
 })
 
-test('XO lists named and overlapping groups as of the list command', () => {
+test('XO lists named and separate groups as of the list command', () => {
   const run = fleet()
   assert.equal(parse(run, 'g list').commit!(), 'We have no groups, Captain.')
-  parse(run, 'g1as1s2, g1n Blue Team, g2as2s3').commit!()
+  parse(run, 'g1as1s2, g1n Blue Team, g2as3').commit!()
   for (const command of ['g list', 'gl', 'g-list', 'Group list']) {
     const list = parse(run, command)
     assert.equal(list.sender, 'First Officer (XO)')
-    assert.equal(list.commit!(), "G1 'Blue Team' includes S1 and S2.\nG2 includes S2 and S3.")
+    assert.equal(list.commit!(), "G1 'Blue Team' includes S1 and S2.\nG2 includes S3.")
   }
   const batch = parse(run, 'g1d, g list, g2d')
-  assert.equal(batch.commit!().split('\n')[1], 'G2 includes S2 and S3.')
+  assert.equal(batch.commit!().split('\n')[1], 'G2 includes S3.')
   assert.equal(parse(run, 'gl').commit!(), 'We have no groups, Captain.')
 })
 
@@ -145,8 +146,8 @@ test('commanders explain group changes and acknowledge shared orders once', () =
     }
   }
   assert.equal(send('g2e').match(/move 1 hex east/g)?.length, 1)
-  assert.match(send('g2d'), /disbanded G2.*keep their existing orders/)
-  assert.ok(run.ships.every((u) => u.queue.length === 1))
+  assert.match(send('g2d'), /disbanded G2.*resume their individual orders/)
+  assert.ok(run.ships.every((u) => u.queue.length === 0))
 })
 
 test('group creation accepts an optional name after the last ship', () => {
@@ -158,8 +159,10 @@ test('group creation accepts an optional name after the last ship', () => {
   assert.equal(game.groups.size, 0)
   draft.commit!()
   assert.deepEqual(game.groups.get('G1'), { name: 'GroupName', members: ['S2', 'S3', 'S4'] })
+  parse(game, 'G1rS3').commit!()
   parse(game, 'G2 add S1,S3 name Blue-2 Wing').commit!()
   assert.deepEqual(game.groups.get('G2'), { name: 'Blue-2 Wing', members: ['S1', 'S3'] })
+  parse(game, 'G1d,G2d').commit!()
   parse(game, 'g3aallnFleet').commit!()
   assert.equal(game.groups.get('G3')?.name, 'Fleet')
   assert.equal(parse(game, 'g4as1n').commit, undefined)
@@ -205,7 +208,7 @@ test('group commands take priority and ambiguous fragments require a choice', ()
 test('urgent group and selection orders replace only the recipients’ queues', () => {
   for (const command of ['!G1 m H90', 'g1mh90!', '!S1S2 m H90', 'S1S2 m H90!']) {
     const run = fleet()
-    parse(run, 'g1as1s2, g2aa, g2 E 2, g2 NW').commit!()
+    parse(run, 'g1as1s2, S1 E 2, S2 NW, S3 E 2, S3 NW').commit!()
     parse(run, command).commit!()
     for (const ship of run.ships.slice(0, 2)) {
       assert.equal(ship.queue.length, 1, command)
@@ -236,7 +239,7 @@ test('selected ships can name a group and move with compact distances or destina
   const run = fleet()
   parse(run, 's1s2g2anAndrás').commit!()
   assert.deepEqual(run.groups.get('G2'), { members: ['S1', 'S2'], name: 'András' })
-  parse(run, 'g3as2s3').commit!()
+  parse(run, 'g3as3').commit!()
   for (const prefix of ['s2', 's1s2', 'g3', 'g2g3']) {
     const move = parse(run, prefix + 'mn3')
     assert.ok(move.commit, move.text)
@@ -257,13 +260,13 @@ test('selected ships can name a group and move with compact distances or destina
 test('urgent group commands clear mixed queues and preserve orders submitted afterwards', () => {
   for (const command of ['G1!mn3', 'G1 ! move N 3', 'g1mn3!', '!g1mn3']) {
     const run = fleet()
-    parse(run, 'g1as1s2, g2as2s3, S1 E, G1 W, G2 NE, S2 NW').commit!()
+    parse(run, 'g1as1s2, g2as3, S1 E, G1 W, G2 NE, S2 NW').commit!()
     const draft = parse(run, command)
-    assert.deepEqual(run.ships.map((ship) => ship.queue.length), [2, 3, 1])
+    assert.deepEqual(run.ships.map((ship) => ship.queue.length + (ship.personal?.queue.length ?? 0)), [2, 2, 1])
     assert.match(draft.text, /Clears all group and individual orders/)
     assert.match(draft.commit!(), /cleared all group and individual orders for S1 and S2/)
     parse(run, 'S1 E').commit!()
-    assert.deepEqual(run.ships.map((ship) => ship.queue.map(({ d, left }) => [d, left])), [
+    assert.deepEqual(run.ships.map((ship) => [...ship.queue, ...(ship.personal?.queue ?? [])].map(({ d, left }) => [d, left])), [
       [[6, 3], [0, 1]], [[6, 3]], [[1, 1]],
     ])
   }
@@ -300,24 +303,24 @@ test('group route prefixes submit directly and held groups retain the resume sho
   assert.ok(run.ships.slice(0, 2).every((u) => !u.held))
 })
 
-test('a trailing ! alone cancels all orders only for the addressed ships', () => {
+test('a group ! releases the ships to their individual orders', () => {
   const run = fleet()
-  parse(run, 'g1as1s2, g2as2s3, S1 E, G1 W, G2 NE, S2 NW').commit!()
-  const lengths = () => run.ships.map((ship) => ship.queue.length)
+  parse(run, 'g1as1s2, g2as3, S1 E, G1 W, G2 NE, S2 NW').commit!()
+  const lengths = () => run.ships.map((ship) => ship.queue.length + (ship.personal?.queue.length ?? 0))
   const draft = parse(run, 'S2!')
-  assert.deepEqual(lengths(), [2, 3, 1])
+  assert.deepEqual(lengths(), [2, 2, 1])
   assert.match(draft.commit!(), /cancel all orders/)
   assert.deepEqual(lengths(), [2, 0, 1])
   parse(run, 'S2 NW').commit!()
   const group = parse(run, 'G1!')
   assert.deepEqual(lengths(), [2, 1, 1])
-  assert.match(group.commit!(), /cancel all orders/)
-  assert.deepEqual(lengths(), [0, 0, 1])
-  parse(run, 'G1 E').commit!()
+  assert.match(group.commit!(), /cancel all group orders/)
   assert.deepEqual(lengths(), [1, 1, 1])
+  parse(run, 'G1 E').commit!()
+  assert.deepEqual(lengths(), [2, 2, 1])
   parse(run, 'G1 n Blue Team').commit!()
   parse(run, 'GBlue!').commit!()
-  assert.deepEqual(lengths(), [0, 0, 1])
+  assert.deepEqual(lengths(), [1, 1, 1])
 })
 
 test('ship names resolve in drafts, compact orders, queues, targets and membership', () => {
@@ -355,22 +358,23 @@ test('ship name choices preserve commands and never guess ambiguous matches', ()
 test('both combine shortcuts preserve the first name, unique members and orders', () => {
   for (const command of ['g1g2c', 'g1cg2', 'G1 combine G2', 'G1G2cr', 'G1cG2 retain orders']) {
     const run = fleet()
-    parse(run, 'G1as1s2nBlue, G2as2s3nRed, G1 E, G2 W').commit!()
+    parse(run, 'G1as1s2nBlue, G2as3nRed, G1 E, G2 W').commit!()
     const draft = parse(run, command)
     assert.equal(run.groups.size, 2)
     assert.deepEqual(run.groups.get('G1')?.members, ['S1', 'S2'])
     assert.match(draft.commit!(), /combined G2 into G1/)
     assert.deepEqual([...run.groups], [['G1', { name: 'Blue', members: ['S1', 'S2', 'S3'] }]])
-    assert.deepEqual(run.ships.map((u) => u.queue.length), [1, 2, 1])
+    assert.deepEqual(run.operations.get('G1')?.queue.map((order) => order.d), [0, 3])
+    assert.deepEqual(run.ships.map((u) => u.queue.length), [1, 1, 1])
   }
 })
 
 test('urgent combines cancel orders on both sides and preserve later orders and outsiders', () => {
   for (const command of ['g1g2c!', 'g1cg2!', '!G1cG2', 'G1!G2c', 'G1G2!c', 'G1G2cc', 'G1 combine G2 clear orders']) {
     const run = fleet()
-    parse(run, 'G1as1, G2as2, G3aa, G3 E, S1 W, S2 NE').commit!()
+    parse(run, 'G1as1, G2as2, G3as3, G3 E, G1 E, G2 E, S1 W, S2 NE').commit!()
     const draft = parse(run, command + ', G1 NW')
-    assert.deepEqual(run.ships.map((u) => u.queue.length), [2, 2, 1])
+    assert.deepEqual(run.ships.map((u) => u.queue.length + (u.personal?.queue.length ?? 0)), [2, 2, 1])
     draft.commit!()
     assert.deepEqual(run.ships.map((u) => u.queue.map((order) => order.d)), [[2], [2], [0]])
     assert.deepEqual([...run.groups.keys()], ['G1', 'G3'])
@@ -390,16 +394,18 @@ test('invalid combines are atomic and joint moves remain separate', () => {
 test('any number of groups can move together or combine into the first selected group', () => {
   for (const command of ['G3G1G2G4c', 'G3cG1G2G4', 'G3 G1 G2 G4 combine', 'G3 combine G1 G2 G4!']) {
     const run = fleet()
-    parse(run, 'G1as1s2, G2as2s3, G3as3nFleet, G4aa, G5as1').commit!()
+    run.layout.ships.push({ id: 'S4', i: 55, e: 25 }, { id: 'S5', i: 72, e: 25 })
+    run.ships = new Run(run.layout).ships
+    parse(run, 'G1as1, G2as2, G3as3nFleet, G4as4, G5as5').commit!()
     parse(run, 'G3G1G2G4mn3').commit!()
-    assert.deepEqual(run.ships.map((u) => u.queue.length), [1, 1, 1])
+    assert.deepEqual(run.ships.slice(0, 4).map((u) => u.queue.length), [1, 1, 1, 1])
     for (const invalid of ['G3G1G2G9c!', 'G3cG1G2G1!'])
       assert.equal(parse(run, invalid).commit, undefined)
     const draft = parse(run, command)
     assert.equal(run.groups.size, 5)
     draft.commit!()
     assert.deepEqual([...run.groups.keys()], ['G3', 'G5'])
-    assert.deepEqual(run.groups.get('G3'), { name: 'Fleet', members: ['S3', 'S1', 'S2'] })
-    assert.deepEqual(run.ships.map((u) => u.queue.length), command.endsWith('!') ? [0, 0, 0] : [1, 1, 1])
+    assert.deepEqual(run.groups.get('G3'), { name: 'Fleet', members: ['S3', 'S1', 'S2', 'S4'] })
+    assert.deepEqual(run.ships.slice(0, 4).map((u) => u.queue.length), command.endsWith('!') ? [0, 0, 0, 0] : [1, 1, 1, 1])
   }
 })

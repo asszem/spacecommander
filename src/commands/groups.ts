@@ -1,7 +1,9 @@
+import { combineOperations, enqueueGroup, membership } from '../simulation/groupOperations'
+import { groupQueue, groupSummary } from './groupQueue'
 import { guideText, selectionHelp } from './help'
 import { firstOfficer } from './status'
 import { groupVerb, namedAddition, namePrefix } from './spacing'
-import { hex, type Run } from '../simulation/sandbox'
+import { describe, hex, type Run } from '../simulation/sandbox'
 import type { Preview } from './sandbox'
 
 export const groupAdd = /^\s*g\d+\s*(?:add|a)(?=\s|s\d|$)/i
@@ -37,12 +39,12 @@ export function combineGroups(run: Run, groups: Run['groups'], input: string, ur
   const clear = /^(C|CLEAR(?: ORDERS)?)$/.test(option)
   const cancel = urgent || !!match[5] || clear
   if (retain && cancel) return { text: 'Remove ! to retain orders.' }
-  const combineChoices = cancel || retain ? undefined : {
+  const commandOptions = cancel || retain ? undefined : {
     address: ids.join(' ') + ' combine',
     options: ['Retain orders', 'Clear orders'].filter((label) => label.toUpperCase().startsWith(option)),
   }
   if (option && !retain && !clear)
-    return { text: 'Choose Retain orders or Clear orders.', combineChoices }
+    return { text: 'Choose Retain orders or Clear orders.', commandOptions }
   const members = [...new Set(ids.flatMap((id) => groups.get(id)!.members))]
   const combined = { name: first.name, members }
   const live = liveMembers(run, members)
@@ -52,16 +54,13 @@ export function combineGroups(run: Run, groups: Run['groups'], input: string, ur
   return {
     sender: commander(into, first.name),
     groupMembers: live,
-    combineChoices,
+    commandOptions,
     recognized,
     text: recognized + ' · ' + (live.length ? idList(live) : 'No live ships'),
     commit: () => {
       run.groups.set(into, combined)
       for (const id of sources) run.groups.delete(id)
-      if (cancel) {
-        for (const ship of run.ships)
-          if (live.includes(ship.id)) run.issue(ship, [], 'replaceAll')
-      }
+      combineOperations(run, into, sources, cancel)
       const reply = `Captain, I've combined ${from} into ${into}. `
       if (!live.length) return reply + 'We have no ships left.'
       return reply + (cancel
@@ -105,6 +104,7 @@ export function groupCommand(
       text: label + ' · ' + members.join(', '),
       commit: () => {
         run.groups.set(id, next)
+        run.schedule()
         return reply
       },
     }
@@ -128,6 +128,10 @@ export function groupCommand(
       if (!ids.length || ids.some((s) => !/^S\d+$/.test(s))) return { text: id + ' add S1 S2 or all' }
       const missing = ids.find((s) => !live.includes(s))
       if (missing) return { text: missing + ' is unavailable.' }
+      for (const ship of ids) {
+        const owner = membership(groups, ship)
+        if (owner && owner !== id) return { text: ship + ' belongs to ' + owner + '. Use ' + ship + 'L to leave first.' }
+      }
       const requested = [...new Set(ids)]
       const members = [...new Set([...(group?.members ?? []), ...requested])]
       const added = members.slice(group?.members.length ?? 0)
@@ -139,6 +143,14 @@ export function groupCommand(
       return update(members, named?.name ?? group?.name ?? '', named ? reply + ` We'll go by '${named.name}'.` : reply)
     }
     if (!group) return { text: 'Create ' + id + ' with ' + id + ' add S1 or ' + id + ' add all.' }
+    const remove = /^(?:remove|r)\s*(s\d+(?:[ ,]+s\d+)*)$/i.exec(body)
+    if (remove) {
+      const ids = [...new Set(remove[1].toUpperCase().split(/[ ,]+/))]
+      const missing = ids.find((ship) => !group.members.includes(ship))
+      if (missing) return { text: missing + ' does not belong to ' + id + '.' }
+      return update(group.members.filter((ship) => !ids.includes(ship)), group.name,
+        `I've removed ${idList(ids)} from ${id}. They will resume their individual orders.`)
+    }
     if ('disband'.startsWith(body.toLowerCase()) || /^delete$/i.test(body)) {
       groups.delete(id)
       return {
@@ -146,7 +158,8 @@ export function groupCommand(
         text: 'Disband ' + sender,
         commit: () => {
           run.groups.delete(id)
-          return `I've disbanded ${id}, Captain. The ships will keep their existing orders.`
+          run.schedule()
+          return `I've disbanded ${id}, Captain. The ships will resume their individual orders.`
         },
       }
     }
@@ -161,14 +174,18 @@ export function groupCommand(
       return /^(s|status)$/i.test(body) ? { sender, text, commit: () => text } : { text: sender + ' has no live ships.' }
     }
     const pilots = run.ships.filter((u) => members.includes(u.id))
-    const verb = groupVerb(body, pilots)
+    const verb = /^(r|re)$/i.test(body)
+      ? run.operations.get(id)?.held ? 'resume' : 'recalculate route'
+      : groupVerb(body, pilots)
+    const control = groupQueue(run, id, verb)
+    if (control) return { sender, ...control }
     if (/^(?:recalc|recalc?ulate)(?:\s*route)?$/i.test(verb)) {
       return {
         sender,
         recognized: id + ' recalculate route',
         text: sender + ' · Recalculate active routes',
         commit: () => {
-          const pilots = run.recalculateRoutes(members)
+          const pilots = run.recalculateRoutes(run.ships.filter((u) => u.duty === id).map((u) => u.id))
           return pilots.length
             ? `Captain, I've ordered ${idList(pilots)} to recalculate their routes. They'll keep their destinations and queued orders.`
             : `Captain, no ships in ${id} have an active route I can recalculate.`
@@ -190,47 +207,34 @@ export function groupCommand(
     const goal = first?.entityId ? undefined : first?.goal
     const urgent = body.endsWith('!') && !!first
     const shared = goal && orders.length > 1
-    linkGroupOrders(orders, sender)
     return {
       sender,
       ...map,
       cursor: goal,
       statusIds: orders[0].statusIds && members,
-      text: sender + ' · ' + (body === '!' ? 'Cancel all orders' : body) + ' · ' + members.join(', ') +
+      text: sender + ' · ' + body + ' · ' + members.join(', ') +
         (urgent ? ' · Clears all group and individual orders for these ships.' : ''),
       commit: () => {
+        if (first) {
+          enqueueGroup(run, id, orders[0].issuedOrders!, urgent)
+          const action = first.d === 8 ? describe(first) : 'move ' + describe(first)
+          const cleared = urgent ? "I've cleared all group and individual orders for " + idList(members) + '. ' : ''
+          const destination = shared ? ` The first ship to reach ${hex(goal)} will take that hex. The others will take free neighboring hexes.` : ''
+          return cleared + `I've ordered ${id} to ${action[0].toLowerCase() + action.slice(1)}.` + destination
+        }
+        if (orders[0].statusIds) return groupSummary(run, id) + '\n' +
+          orders.map((order, i) => members[i] + ' Bridge\n' + order.commit!()).join('\n')
         const replies = commitMembers(run, orders).map((reply) => reply.replace(/^S\d+ · /, ''))
-        const cleared = urgent ? "I've cleared all group and individual orders for " + idList(members) + '. ' : ''
-        if (shared)
-          return cleared + `Captain, the first ship to reach ${hex(goal)} will take that hex. The others will take free neighboring hexes.`
         if (!orders[0].sender && replies.every((reply) => reply === replies[0]))
           return (
-            cleared + `I've passed your order to ${idList(members)}. ` + replies[0].replace(/^Yes, Captain\. /, '')
+            `I've passed your order to ${idList(members)}. ` + replies[0].replace(/^Yes, Captain\. /, '')
           )
-        return cleared + replies.map((reply, i) => members[i] + ' Bridge\n' + reply).join('\n')
+        return replies.map((reply, i) => members[i] + ' Bridge\n' + reply).join('\n')
       },
     }
   }
 }
 
-export function linkGroupOrders(orders: Preview[], sender?: string) {
-  // Each leg has its own identity, even when the same group repeats an order.
-  const members = orders.map((preview) => preview.u!.id)
-  const formations = orders.length > 1
-    ? orders[0].issuedOrders?.map((order) =>
-        order.follow || order.entityId ? undefined : { claimed: false, members: order.goal ? members : undefined },
-      )
-    : undefined
-  for (const preview of orders) {
-    for (const [index, order] of (preview.issuedOrders ?? []).entries()) {
-      if (sender) order.groupSender = sender
-      order.formation = formations?.[index]
-    }
-  }
-}
-
 export function commitMembers(run: Run, orders: Preview[]) {
-  const first = orders[0].issuedOrders?.[0]
-  const commit = () => orders.map((order) => order.commit!())
-  return first?.formation && first.patrol ? run.issuePatrolGroup(commit) : commit()
+  return run.batch(() => orders.map((order) => order.commit!()))
 }

@@ -1,3 +1,4 @@
+import { synchronize, type Operation } from './groupOperations'
 import { cells, width, height, step, neighbors, type Cell } from '../board'
 import { defaults, match } from '../config'
 import { accountWait, duration, intervalLabel, reportWait, retryObstacle, type BridgeMessage } from './obstruction'
@@ -40,6 +41,8 @@ export type Order = {
 }
 export type Pilot = Ship & {
   name?: string
+  duty?: string
+  personal?: Operation
   queue: Order[]
   action?: {
     kind: 'move' | 'brake' | 'rest' | 'yield' | 'retry'
@@ -151,6 +154,7 @@ export const hex = (p: Cell) => 'H' + (p.i + 1)
 export const persistent = (o: Order) => !!(o.follow || o.patrol)
 const rules = defaults.rules
 export class Run {
+  operations = new Map<string, Operation>()
   groups = new Map<string, { name: string; members: string[] }>()
   ships: Pilot[]
   now = 0
@@ -346,18 +350,23 @@ export class Run {
     if (pilots.length) this.schedule()
     return pilots.map((u) => u.id)
   }
-  private batchingPatrol = false
-  issuePatrolGroup(commit: () => string[]) {
+  private batching = false
+  batch<T>(commit: () => T) {
+    if (this.batching) return commit()
     // All members must have the order before the first route is planned.
-    this.batchingPatrol = true
+    this.batching = true
     try {
       return commit()
     } finally {
-      this.batchingPatrol = false
+      this.batching = false
       this.schedule()
     }
   }
   issue(u: Pilot, orders: Order[], mode: 'append' | 'replace' | 'replaceAll', hold = false) {
+    if (mode === 'append' && u.personal) {
+      u.personal.queue.push(...orders)
+      return u.id + ' · I will carry out this order after group orders.'
+    }
     const urgent = mode !== 'append'
     // Keep the committed step until arrival. Later submissions must survive braking.
     if (mode === 'replaceAll') u.queue.splice(1)
@@ -380,7 +389,7 @@ export class Run {
       if (!active || (u.interrupt?.length === 0 && u.queue.length === 1)) u.held = false
       u.queue.push(...orders)
     }
-    if (!this.batchingPatrol) this.schedule()
+    if (!this.batching) this.schedule()
     return (
       u.id +
       ' · ' +
@@ -431,7 +440,15 @@ export class Run {
   }
   schedule(edited = false) {
     const waiting = this.ships.filter((u) => u.action?.reportEveryMs !== undefined)
-    for (const u of this.ships) this.prepare(u, edited)
+    this.batching = true
+    try {
+      synchronize(this)
+      do {
+        for (const u of this.ships) this.prepare(u, edited)
+      } while (synchronize(this))
+    } finally {
+      this.batching = false
+    }
     coordinateCrossings(this.ships, this.layout.rocks, (u) => this.startMove(u))
     reserveApproaches(this.ships, this.now)
     for (const u of waiting) {
@@ -451,6 +468,7 @@ export class Run {
     const rest = () => {
       if (u.action?.kind !== 'rest') u.action = { kind: 'rest', start: this.now, at: this.now + rules.tick }
     }
+    if (u.held && u.action?.move && this.now > u.action.start) return
     if (!o || u.held || u.rest || u.recover) return rest()
     const a = u.action
     if (a?.kind === 'yield' && !o.path && !o.formation?.claimed) return
