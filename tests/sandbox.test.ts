@@ -392,7 +392,7 @@ test('help reflects available replies and held queues without changing orders', 
   send(r, 'S1 E')
   send(r, 'S1 W')
   r.advance(4000)
-  assert.match(send(r, 'help S1'), /A1.*Wait, Stop, Navigate/)
+  assert.match(send(r, 'help S1'), /A1.*Wait, Find way, Cancel order/)
   send(r, 'A1 stop')
   assert.match(send(r, 's1help'), /S1 resume/)
   assert.equal(r.ships[0].queue.length, 1)
@@ -438,4 +438,17 @@ test('blocked moves resume when another ship clears the route, without losing th
     assert.equal(ship.queue.at(-1)?.d, 3)
     assert.equal(run.events.length, 0)
   }
+})
+
+test('cancel order releases the next queued command after a blockage', () => {
+  const layout = fresh()
+  layout.rocks.push(88)
+  const run = new Run(layout)
+  send(run, 'S1 E')
+  send(run, 'S1 W')
+  run.advance(4000)
+  send(run, 'A1 Cancel order')
+  next(run)
+  assert.equal(run.ships[0].p.i, 86)
+  assert.equal(run.ships[0].queue.length, 0)
 })

@@ -1,3 +1,4 @@
+import { replyLabel } from './replies'
 import type { Pilot, Run } from '../simulation/sandbox'
 
 // Brackets mark exactly the prefix accepted as a shortcut in this context.
@@ -44,7 +45,7 @@ const guide = [
   [
     'Alert', 'Alert replies',
     [
-      'A1 [w]ait / [s]top / [n]avigate · Blocked ships retry once per tick before sending an alert.',
+      'A1 [w]ait / [n]avigate / [c]ancel · Wait, find a way around the obstacle or cancel the order.',
       'A1 [r]echarge / [rem]ain / [c]ancel · Low energy.',
       'A1 [f]ollow / [m]ove / [s]top · Target moved.',
     ],
@@ -111,6 +112,6 @@ export function help(run: Run, ship: Pilot) {
     ship.queue.length ? id + ' stop · End the order and hold the queue.' : '',
     ship.held ? id + ' resume · Continue a held queue.' : '',
   ]
-  if (ship.report) lines.push(ship.report.ref + ' · Reply with ' + ship.report.choices.join(', ') + '.')
+  if (ship.report) lines.push(ship.report.ref + ' · Reply with ' + ship.report.choices.map(replyLabel).join(', ') + '.')
   return lines.filter(Boolean).join('\n')
 }

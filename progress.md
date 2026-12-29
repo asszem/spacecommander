@@ -57,3 +57,5 @@ M1 · 006 Phase A
 - Hid routes and destination markers for unselected ships. Verified with canvas comparisons for patrol and move orders, Chromium navigation checks, build and lint.
 - Bare ship and group IDs now submit status requests. Verified alias equivalence, map inspection and keyboard completion with 76 tests, build, lint and Chromium checks.
 - Added configurable obstacle retries (three ticks), automatic recovery, active real-time wait durations and saved retry state. Verified 78 tests, build, lint and Chromium navigation checks.
+- Group move and patrol drafts now draw per-member routes and shared targets. Verified 79 tests, build, lint, keyboard plotting and Chromium canvas screenshot.
+- Updated recharge and obstruction reply labels, retained typed shortcuts, and verified cancellation advances the queue. Passed 80 tests, build, lint and Chromium checks.

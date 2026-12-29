@@ -214,3 +214,20 @@ test('urgent group and selection orders replace only the recipients’ queues', 
     assert.equal(run.ships[2].queue.length, 2)
   }
 })
+
+test('group move and patrol previews retain each route and submit once', () => {
+  const run = fleet()
+  parse(run, 'g1as1s2').commit!()
+  for (const command of ['g1mh89', 'g1ph89h92']) {
+    const draft = parse(run, command)
+    assert.equal(draft.batch, undefined)
+    assert.deepEqual(draft.memberPreviews?.map((p) => p.u?.id), ['S1', 'S2'])
+    for (const member of draft.memberPreviews!) {
+      assert.ok(member.route?.some((point) => point.i === 88))
+      assert.equal(member.route?.at(-1)?.i, command.includes('p') ? 91 : 88)
+    }
+  }
+  assert.ok(run.ships.every((ship) => !ship.queue.length))
+  parse(run, 'g1ph89h92').commit!()
+  assert.deepEqual(run.ships.map((ship) => ship.queue.length), [1, 1, 0])
+})

@@ -1,3 +1,4 @@
+import { replyLabel } from '../commands/replies'
 import { helpTopics } from '../commands/help'
 import { cells } from '../board'
 import { headings, hex, type Run } from '../simulation/sandbox'
@@ -61,7 +62,7 @@ export function parameters(run: Run, input: string, preview: Preview) {
       const prefix = (attached ? values[0] : verb) ?? ''
       return hint(
         attached ? id + ' ' + verb : id,
-        ...report.choices.filter((c) => c.toUpperCase().startsWith(prefix)),
+        ...report.choices.filter((c) => c.toUpperCase().startsWith(prefix) || replyLabel(c).toUpperCase().startsWith(prefix)),
       )
     }
     return

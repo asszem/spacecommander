@@ -1,3 +1,4 @@
+import { replyLabel } from '../commands/replies'
 import { headings, type Run } from '../simulation/sandbox'
 import type { Preview } from '../commands/sandbox'
 import { directions, parameters } from './parameters'
@@ -35,7 +36,7 @@ export function choices(run: Run, input: string, preview: Preview) {
     const suffix = input.trim().endsWith('!') ? '!' : ''
     const options = hint.options.map((label) => {
       const value = insert(run, hint.accepted, label)
-      return { label, value: urgent + (suffix ? value.trimEnd() + suffix + ' ' : value) }
+      return { label: hint.accepted === 'XO help' ? label : replyLabel(label), value: urgent + (suffix ? value.trimEnd() + suffix + ' ' : value) }
     })
     return { accepted: hint.accepted, options }
   }

@@ -14,7 +14,7 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
   for (const u of run.ships) {
     const member = preview.groupMembers?.includes(u.id)
     if (inspected.has(u.id) || (preview.u !== u && preview.alertSender !== u && !member)) continue
-    const order = member ? preview.batch?.findLast((item) => item.u === u) : undefined
+    const order = member ? (preview.memberPreviews ?? preview.batch)?.findLast((item) => item.u === u) : undefined
     const draft = order?.route ?? (preview.u === u && preview.route)
     const { route, edge } = draft ? { route: draft, edge: false } : trace(u, u.queue.slice(0, 1))
     let last = u.p,
@@ -52,7 +52,10 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
     c.textAlign = 'center'
     c.textBaseline = 'middle'
     const occupied = new Set(run.layout.rocks)
-    if (preview.waypoints) for (const point of preview.route ?? []) occupied.add(point.i)
+    if (preview.waypoints || preview.memberPreviews) {
+      for (const draft of preview.memberPreviews ?? [preview])
+        for (const point of draft.route ?? []) occupied.add(point.i)
+    }
     for (const ship of run.ships) {
       occupied.add(ship.p.i)
       const action = ship.action

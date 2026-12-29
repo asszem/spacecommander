@@ -1,3 +1,4 @@
+import { replyLabel } from '../commands/replies'
 import { alertTitle } from '../commands/status'
 import { commandGuide } from '../commands/help'
 import type { Report } from '../simulation/sandbox'
@@ -48,7 +49,7 @@ export function chatCard(
       card.append(document.createElement('br'))
       for (const reply of item.choices) {
         const button = document.createElement('button')
-        button.textContent = reply
+        button.textContent = replyLabel(reply)
         button.onclick = () => {
           if (item.ship.report === item) answer(item.ref + ' ' + reply)
         }

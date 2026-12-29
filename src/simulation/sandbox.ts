@@ -262,7 +262,7 @@ export class Run {
       text,
       ref: 'A' + i,
       at: this.now,
-      choices: choices ?? (low ? ['Recharge', 'Remain', 'Cancel'] : ['Wait', 'Stop', 'Navigate']),
+      choices: choices ?? (low ? ['Recharge', 'Remain', 'Cancel'] : ['Wait', 'Navigate', 'Cancel']),
     }
     this.events.push(u.report)
   }

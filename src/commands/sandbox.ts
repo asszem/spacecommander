@@ -1,3 +1,4 @@
+import { replyLabel, replyCommand } from './replies'
 import { groupAddress } from './groupAddress'
 import { groupAdd, groupCommand } from './groups'
 import { alertTitle, inquiry } from './status'
@@ -26,6 +27,7 @@ export type Preview = {
   groupMembers?: string[]
   issuedOrders?: Order[]
   batch?: Preview[]
+  memberPreviews?: Preview[]
   approach?: number
   overlay?: boolean
   follow?: boolean
@@ -176,7 +178,7 @@ function single(run: Run, input: string): Preview {
   return result
 }
 function interpret(run: Run, input: string): Preview {
-  const raw = shortcuts(input.trim().toLowerCase())
+  const raw = shortcuts(replyCommand(input.trim().toLowerCase()))
   if (/help|status|^xo$/.test(raw)) return inquiry(run, raw)
   if (raw === 'e' || raw === 'execute')
     return {
@@ -362,15 +364,17 @@ function interpret(run: Run, input: string): Preview {
         u,
         report: r,
         recognized: recognized(),
-        missing: r.choices.join(' · '),
+        missing: r.choices.map(replyLabel).join(' · '),
         note: title,
         completion: /^a\d+$/.test(raw) ? r.ref + ' ' + ship.id + ' ' : undefined,
-        text: title + ' ' + r.choices.join(' · '),
+        text: title + ' ' + r.choices.map(replyLabel).join(' · '),
       }
-    if (!r.choices.some((c) => c.toLowerCase() === verb)) return error('Choose ' + r.choices.join(' / '))
+    const legacyStop = verb === 'stop' && r.choices.includes('Wait')
+    if (!legacyStop && !r.choices.some((c) => c.toLowerCase() === verb))
+      return error('Choose ' + r.choices.map(replyLabel).join(' / '))
     const path = verb === 'navigate' ? run.detour(ship) : undefined
     if (verb === 'navigate' && !path?.length)
-      return error('No open route to the original destination. Wait or stop.')
+      return error('No open route to the original destination. Wait or cancel the order.')
     return {
       u,
       report: r,
@@ -415,7 +419,7 @@ function interpret(run: Run, input: string): Preview {
       recognized: recognized(),
       missing,
       completion,
-      note: ship.report ? ship.report.choices.join(' / ') : ship.held ? 'Resume' : 'E NE NW W SW SE N S',
+      note: ship.report ? ship.report.choices.map(replyLabel).join(' / ') : ship.held ? 'Resume' : 'E NE NW W SW SE N S',
     }
   const order: Order = { d, left: n ?? 1 }
   const orders = [order, ...extra]

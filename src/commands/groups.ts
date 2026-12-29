@@ -108,7 +108,8 @@ export function groupCommand(
     }
     const orders = members.map((ship) => shipCommand(ship + ' ' + body))
     const { overlay, match, follow } = orders[0]
-    const map = { overlay, match, follow }
+    // Keep individual routes for drawing without submitting members as separate commands.
+    const map = { overlay, match, follow, memberPreviews: orders }
     for (const [i, order] of orders.entries()) {
       if (!order.commit || order.u?.id !== members[i]) return { ...map, text: members[i] + ' · ' + order.text }
     }
@@ -125,6 +126,7 @@ export function groupCommand(
     return {
       sender,
       ...map,
+      cursor: goal,
       statusIds: orders[0].statusIds && members,
       text: sender + ' · ' + body + ' · ' + members.join(', '),
       commit: () => {

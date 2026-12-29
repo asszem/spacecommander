@@ -1,3 +1,4 @@
+import { replyLabel } from '../commands/replies'
 import { parse, short, type Preview } from '../commands/sandbox'
 import { cells } from '../board'
 import { projected } from '../commands/location'
@@ -44,6 +45,14 @@ export class Target {
     return prefix + ' ' + legs.join(', ') + (this.base.trim().endsWith('!') ? '!' : '')
   }
   decorate(p: Preview, value: string, run: Run) {
+    if (p.memberPreviews && /\b(p|patrol)\b/i.test(value)) {
+      for (const member of p.memberPreviews) this.decorate(member, value, run)
+      const first = p.memberPreviews[0]
+      p.cursor = first.cursor
+      p.waypoints = first.waypoints
+      p.note = first.note
+      return
+    }
     if (!p.u) return
     if (/\b(p|patrol)\b/i.test(value)) {
       const points = Array.from(value.matchAll(/\bh(\d+)\b/gi), (m) => cells[+m[1] - 1]).filter(Boolean)
@@ -66,7 +75,7 @@ export class Target {
     if (p.canTarget) {
       p.cursor = p.route?.at(-1) ?? p.u.p
       p.note = p.u.report
-        ? p.u.report.choices.join(' / ')
+        ? p.u.report.choices.map(replyLabel).join(' / ')
         : p.u.held
           ? 'Resume'
           : p.route
@@ -85,8 +94,9 @@ export class Target {
     }
   }
   move(e: KeyboardEvent, input: HTMLInputElement, p: Preview, run: Run) {
+    const ship = p.u ?? p.memberPreviews?.[0].u
     if (
-      !p.u ||
+      !ship ||
       (!p.waypoints && !p.canTarget && !this.steps.length) ||
       e.ctrlKey ||
       e.altKey ||
@@ -105,7 +115,7 @@ export class Target {
       if (d === undefined) return
       e.preventDefault()
       if (!this.plotting) this.base = input.value
-      const next = trace({ ...p.u, p: p.cursor, vertical: undefined }, [{ d, left: 1 }]).route[0]
+      const next = trace({ ...ship, p: p.cursor, vertical: undefined }, [{ d, left: 1 }]).route[0]
       if (!next) return 'Board edge'
       const prefix = this.base.trimEnd().replace(/!$/, '').trimEnd()
       input.value = prefix + ' ' + hex(next) + (this.base.trimEnd().endsWith('!') ? '!' : '')

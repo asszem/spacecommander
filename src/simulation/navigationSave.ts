@@ -84,6 +84,7 @@ export function decodeRun(raw: string, layout: Layout) {
       check(!action && ship.queue.length && /^A\d+$/.test(report.ref) && !refs.has(report.ref))
       check(typeof report.text === 'string' && Array.isArray(report.choices))
       check(report.choices.every((choice) => typeof choice === 'string'))
+      if (report.choices.join() === 'Wait,Stop,Navigate') report.choices = ['Wait', 'Navigate', 'Cancel']
       refs.add(report.ref)
       report.ship = ship
       report.order = ship.queue[0]
