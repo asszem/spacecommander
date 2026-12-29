@@ -34,10 +34,10 @@ export function queueCommand(run: Run, input: string): Preview | undefined {
   const canExecute = (i: number) => i > 0 || next === 0
   if (!match[2] && !match[3]) {
     const queueChoices = entries().flatMap((order, i) => {
-      const label = id.toLowerCase() + 'q' + (i + 1)
+      const label = id + 'Q' + (i + 1)
       return order ? [{ label, value: label + ' ' }] : []
     })
-    if (entries()[next]) queueChoices.push({ label: 'next', value: id.toLowerCase() + 'qn ' })
+    if (entries()[next]) queueChoices.push({ label: 'next', value: id + 'QN ' })
     return { u, queueChoices, text: queueChoices.length ? 'Choose an order.' : id + ' has no orders.' }
   }
   const remove = /^d/i.test(match[4])
@@ -49,9 +49,9 @@ export function queueCommand(run: Run, input: string): Preview | undefined {
   if (!index && u.interrupt) return { ...selected, text: id + ' must finish this step.' }
   const queueChoices = []
   if (match[3] && !match[4]) {
-    const prefix = id.toLowerCase() + 'q' + (index + 1)
-    if (canExecute(index)) queueChoices.push({ label: 'execute', value: prefix + 'e ' })
-    queueChoices.push({ label: 'delete', value: prefix + 'd ' })
+    const prefix = id + 'Q' + (index + 1)
+    if (canExecute(index)) queueChoices.push({ label: 'execute', value: prefix + 'E ' })
+    queueChoices.push({ label: 'delete', value: prefix + 'D ' })
   }
   if (!remove && !canExecute(index))
     return { ...selected, queueChoices, text: id + ' is already executing Q1.' }

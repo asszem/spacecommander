@@ -86,7 +86,7 @@ export function inquiry(run: Run, input: string): Preview {
   if (query || input === 'help xo') {
     const prefix = query?.[1] ?? ''
     const matches = helpTopics(run.paused).filter((topic) => topic.toLowerCase().startsWith(prefix))
-    if (prefix && matches.length !== 1) return { text: 'Choose a topic after XO help.' }
+    if (prefix && matches.length !== 1) return { text: 'Choose a topic after XO Help.' }
     const topic = prefix ? matches[0] : ''
     const sections = commandGuide(run.paused, topic)
     return {

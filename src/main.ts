@@ -5,7 +5,7 @@ import { bridge, firstOfficer } from './commands/status'
 import { chatCard, type ChatItem } from './ui/chat'
 import { CommandHistory } from './ui/commandHistory'
 import { expandCommand, hexPrefix, namedAddition, namePrefix, shipNamePrefix, separateTokens } from './commands/spacing'
-import { choices, type Choice } from './ui/completion'
+import { commandCase, choices, type Choice } from './ui/completion'
 import { showShip } from './ui/shipStatus'
 import { Target } from './ui/target'
 import { showHint } from './ui/commandHint'
@@ -121,7 +121,7 @@ function restart(layout: Layout, restored?: Run) {
   if (!restored) saveProgress(null, add)
   history.push({
     sender: firstOfficer,
-    ack: 'Welcome aboard, Captain. All systems are nominal. We’re ready to go. If you need help, type XO help.',
+    ack: 'Welcome aboard, Captain. All systems are nominal. We’re ready to go. If you need help, type XO Help.',
   })
   history.push(...run.reports)
   refresh()
@@ -281,7 +281,7 @@ input.onkeydown = (e) => {
     if (e.repeat) return
     if (!cycle.length) {
       const tail = splitOrders(input.value, run.groups).at(-1)!.trimStart()
-      const prefix = input.value.slice(0, input.value.length - tail.length)
+      const prefix = input.value.slice(0, input.value.length - tail.length).replace(hexPrefix, match => match.toUpperCase())
       // Finish the address before cycling actions for a matched name.
       if (preview.resolvedCommand && /^[GS]\d+\s*$/.test(preview.resolvedCommand)) {
         input.value = prefix + preview.resolvedCommand.trim() + ' '
@@ -291,10 +291,10 @@ input.onkeydown = (e) => {
       const expanded = expandCommand(preview.resolvedCommand ?? tail)
       const { options } = choices(run, expanded, preview)
       if (!options.length && preview.completion && !preview.sender)
-        options.push({ label: preview.completion, value: preview.completion })
+        options.push({ label: commandCase(preview.completion), value: commandCase(preview.completion) })
       cycle = options.map((option) => {
-        const compactStatus = /^s\d+s$/i.test(tail) && option.label === 'status'
-        return { ...option, value: prefix + (compactStatus ? tail.slice(0, -1) + 'status ' : option.value) }
+        const compactStatus = /^s\d+s$/i.test(tail) && option.label === 'Status'
+        return { ...option, value: prefix + (compactStatus ? tail.slice(0, -1).toUpperCase() + 'Status ' : option.value) }
       })
       index = e.shiftKey ? cycle.length - 1 : 0
     } else index = (index + (e.shiftKey ? -1 : 1) + cycle.length) % cycle.length

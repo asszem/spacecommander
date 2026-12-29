@@ -1,3 +1,4 @@
+import { actionOrder } from '../commands/spacing'
 import { replyLabel, replyTitle } from '../commands/replies'
 import { headings, type Run } from '../simulation/sandbox'
 import type { Preview } from '../commands/sandbox'
@@ -8,7 +9,7 @@ export type Choice = { label: string; value: string; topic?: boolean; reply?: bo
 // Nonliteral hints start an editable parameter instead of inserting its description.
 function insert(run: Run, accepted: string, label: string) {
   const base = accepted ? accepted + ' ' : ''
-  if (accepted === 'XO help') return base + (label === 'XO' ? label : label.toLowerCase()) + ' '
+  if (accepted === 'XO help') return base + label + ' '
   if (!accepted && label === 'Alert') return 'A'
   if (!accepted) return ['Ship', 'Group'].includes(label) ? label : label + ' '
   if (/^(Ship|S|A|H|O)$/i.test(accepted)) return label + ' '
@@ -24,10 +25,10 @@ function insert(run: Run, accepted: string, label: string) {
   if (label === 'Distance') return base + '1 '
   const direction = directions.indexOf(label)
   if (direction >= 0) return base + headings[direction] + ' '
-  return base + (/^[SGOHA]\d+$|^XO$/.test(label) ? label : label.toLowerCase()) + ' '
+  return base + label + ' '
 }
 
-export function choices(run: Run, input: string, preview: Preview): { accepted: string; options: Choice[] } {
+function suggestions(run: Run, input: string, preview: Preview): { accepted: string; options: Choice[] } {
   if (preview.commandOptions) {
     const { address, options } = preview.commandOptions
     return { accepted: address, options: options.map((label) => ({ label, value: insert(run, address, label) })) }
@@ -55,4 +56,35 @@ export function choices(run: Run, input: string, preview: Preview): { accepted: 
     return { accepted: hint.accepted, options }
   }
   return { accepted: '', options: [] }
+}
+
+const commandWords = new Set([
+  ...actionOrder(true).map(action => action.split(' ')[0]), ...headings,
+  'list', 'all', 'execute', 'delete', 'next', 'wait', 'cancel', 'retain', 'clear',
+  'after', 'now', 'leave', 'ship', 'group', 'alert', 'typing',
+])
+
+function capitalize(word: string) {
+  return word[0].toUpperCase() + word.slice(1)
+}
+
+// Format generated tokens only. Leave units and the rest of each phrase untouched.
+export function commandCase(text: string) {
+  return text.replace(/[a-zA-Z]+/g, word => {
+    if (commandWords.has(word)) return capitalize(word)
+    if (/^(?:[a-z]|ne|nw|se|sw|hs|qn|m[sho]|m[nsew]{1,2})$/i.test(word)) return word.toUpperCase()
+    return word
+  })
+}
+
+export function choices(run: Run, input: string, preview: Preview) {
+  const { accepted, options } = suggestions(run, input, preview)
+  return {
+    accepted,
+    options: options.map(option => ({
+      ...option,
+      label: capitalize(option.label),
+      value: option.reply ? option.value : commandCase(option.value),
+    })),
+  }
 }

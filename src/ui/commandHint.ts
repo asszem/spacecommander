@@ -1,5 +1,5 @@
 import { topicKey } from '../commands/help'
-import { choices, type Choice } from './completion'
+import { commandCase, choices, type Choice } from './completion'
 import { namedAddition, namePrefix, shipNamePrefix, shipSelection, shortcuts } from '../commands/spacing'
 import { headings, type Run } from '../simulation/sandbox'
 import { short, type Preview } from '../commands/sandbox'
@@ -20,9 +20,9 @@ function longForm(text: string) {
 
 function commandLabel(input: string): string {
   const named = namedAddition(input)
-  if (named) return commandLabel(named.addition) + ' name ' + named.name
+  if (named) return commandLabel(named.addition) + ' Name ' + named.name
   const name = namePrefix.exec(input) ?? shipNamePrefix.exec(input)
-  if (name) return longForm(name[1]) + ' name ' + input.slice(name[0].length)
+  if (name) return longForm(name[1]) + ' Name ' + input.slice(name[0].length)
   if (/^(ship|s)$/i.test(input)) return 'Ship'
   if (/^(group|g)$/i.test(input)) return 'Group'
   const selection = shipSelection(input)
@@ -42,7 +42,7 @@ function commandLabel(input: string): string {
     if (words[1] === 'd') words[1] = 'disband'
     if (words[1] === 'add' && words[2] === 'a') words[2] = 'all'
   }
-  return longForm(
+  return commandCase(longForm(
     words
       .map((word, i) => {
         if (word === 'xo') return 'XO'
@@ -53,17 +53,19 @@ function commandLabel(input: string): string {
         return i && direction >= 0 ? headings[direction] : word
       })
       .join(' '),
-  )
+  ))
 }
 
 function markShortcut(span: HTMLElement, display: string, choice: Choice, paused: boolean) {
   const { label, topic, reply } = choice
-  if (/^(?:\d|Group number|Distance|s\d+q\d+|[SGOHA]\d+)/i.test(label)) return
+  const idNumber = /^[SG](\d+)\b/i.exec(label)?.[1]
+  if (!idNumber && /^(?:\d|Group number|Distance|[SGOHA]\d+)/i.test(label)) return
   const word = label.toLowerCase()
   let key = label[0]
-  if (topic) key = topicKey(label, paused)
+  if (idNumber) key = idNumber
+  else if (topic) key = topicKey(label, paused)
   else if (word === 'stop' && !reply) key = label.slice(0, 3)
-  else if (word === 'recalculate route') key = 'rc'
+  else if (word === 'recalculate route') key = 'Rc'
   else if (word === 'xo' || short.includes(word)) key = label
   else if (word.startsWith('next h')) key = 'H'
   if (!key) return
@@ -128,7 +130,7 @@ export function showHint(
         const groupChoice = /^[GS]\d+ '/.test(label)
         const display = groupChoice ? label.replace(/^G/, 'Group').replace(/^S/, 'Ship') : /^[GS]\d+$/.test(label)
           ? recognizedLabel(label)
-          : direction >= 0 ? headings[direction] : longForm(label)
+          : direction >= 0 ? commandCase(headings[direction]) : longForm(label)
         part('recognized', display, choice)
       } else part('missing', label, choice)
       if (label.toLowerCase() === 'wait') part('suggestion', waitHint)
@@ -141,12 +143,12 @@ export function showHint(
   }
   if (!input.trim()) return
   if (preview.sender) {
-    part('recognized', preview.recognized ?? recognizedLabel(input))
+    part('recognized', preview.recognized ? commandCase(preview.recognized) : recognizedLabel(input))
     part('note', preview.text)
     return
   }
-  if (preview.recognized) part('recognized', longForm(preview.recognized))
-  else if (preview.commit) part('recognized', preview.recognized ?? recognizedLabel(input))
+  if (preview.recognized) part('recognized', commandCase(longForm(preview.recognized)))
+  else if (preview.commit) part('recognized', recognizedLabel(input))
   part(
     'missing',
     preview.canTarget
@@ -157,7 +159,7 @@ export function showHint(
   )
   if (preview.report?.choices.includes('Wait') && /\b(?:w|wait)\s*$/i.test(input))
     part('suggestion', waitHint)
-  if (preview.completion && !input.endsWith(' ')) part('suggestion', 'Tab ↹ ' + preview.completion.trim())
+  if (preview.completion && !input.endsWith(' ')) part('suggestion', 'Tab ↹ ' + commandCase(preview.completion.trim()))
   if (preview.waypoints && !preview.commit) part('note', preview.text + ' · ' + preview.note)
   else if (preview.report || preview.commit || preview.execute || preview.invalidTarget)
     part('note', preview.report ? preview.text : preview.note)
