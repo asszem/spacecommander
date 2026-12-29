@@ -37,6 +37,7 @@ export const short = ['e', 'ne', 'nw', 'w', 'sw', 'se', 'n', 's']
 const aliases = new Map([...short, ...headings.slice(0, 8)].map((s, i) => [s, i % 8]))
 aliases.set('right', 0).set('left', 3).set('up', 6).set('down', 7)
 export type Preview = {
+  comm?: string
   path?: string
   plot?: string
   aim?: { target: string; key?: string }
@@ -265,6 +266,7 @@ function parseOrders(run: Run, input: string): Preview {
     if (hexPrefix.test(input)) batch[0].hexPrefix = true
     return batch[0]
   }
+  if (batch.some((item) => item.comm)) return { text: 'Open a direct channel separately.' }
   const last = batch.at(-1)!
   const seen = new Set<Pilot>()
   for (const [i, item] of batch.entries()) {

@@ -70,6 +70,9 @@ aside h2 {
   padding: 12px;
   white-space: nowrap;
 }
+#channel {
+  white-space: normal;
+}
 #crew {
   min-width: 0;
   margin-left: auto;

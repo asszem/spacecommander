@@ -81,6 +81,7 @@ export function hierarchy(
   const members = group ? ids.flatMap((g) => groups.get(g)?.members ?? []) : ids
   const ships = run.fleet.filter((u) => members.includes(u.id))
   const fresh = group && !groups.has(id)
+  const canComm = ids.length === 1 && !fresh && !urgent
   const base = { u: group ? undefined : ships[0], groupMembers: members }
   const invalid = (
     text = 'Use ' +
@@ -116,6 +117,7 @@ export function hierarchy(
       if (name === 'Queue' && ids.length > 1) return false
       return !!levels[name] || name === 'Travel' || name === 'Charge' || allowed.includes(name.toLowerCase())
     })
+    if (level === 'root' && canComm && !partial) options.push('Comm')
     if (level === 'Management' && !group && ids.length > 1) options.push('Group')
     const path = prefix + (level === 'root' ? '' : ' ' + level)
     const draft =
@@ -129,6 +131,8 @@ export function hierarchy(
     }
   }
   if (!body) return menu('root')
+  if (canComm && /^(?:c|comm)$/i.test(body.trim()))
+    return { ...base, comm: id, text: 'Open direct communication with ' + id, commandOptions: { address, options: ['Comm'] } }
   if (/^n[esw]\d+$/i.test(body))
     return invalid(
       'For Travel use ' + id + 'NT' + (body.toUpperCase().startsWith('NS') ? body.slice(1) : body) + '.',

@@ -45,6 +45,14 @@ Enter a live address alone for Status. Select a system to see its actions. Enter
 | Management | M | Groups have Add A, Remove R, Combine C, Disband D and Name N. Ships have Name N and Leave group L. |
 | Follow and Fire | FF | Target and Power |
 | Help | H | Commands for this selection |
+| Comm | C | Open a direct channel to one ship or existing group |
+| Close | C | Return to the crew channel from a direct channel |
+
+### Direct ship and group communication
+
+Enter `S1C` or `Ship 1 Comm` to open S1’s channel. The tinted chat shows your exchanges with S1 and its individual alerts. Other messages remain in crew history. Type orders without the ship ID, for example `NTNE3`, `WCP10` or `S`. Each order in a batch goes to S1. Other ships can still be targets. Fleet, group and player commands are unavailable. `H` shows ship help. Enter any prefix of `Close` to return (`C`, `Cl`, `Clo`, `Clos` or `Close`). Changing players, resetting or losing the ship also ends the channel.
+
+Enter `G1C` or `Group 1 Comm` to speak to the G1 commander. The channel shows only exchanges with that group and its alerts. Use `S` for group status, `NTNE3` for group travel or `MAS2` to add S2. You can rename the group without leaving the channel. Disbanding it returns you to crew chat. The same Close shortcuts work in both channels.
 
 At the root, use `GL` to list groups, `XO` for fleet status, `XOH` for the guide or `XO Help Navigation` for a topic. Use `A1` for an alert. `H` toggles hex numbers and `HS1NT42` shows them temporarily. Alt+H and Alt+X toggle the same display. Space in an empty input pauses or resumes. `E` resumes. Separate orders with commas and put Execute last, as in `S1NTE3,S1WCP100,E`. An invalid part blocks submission.
 

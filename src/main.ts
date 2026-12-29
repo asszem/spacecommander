@@ -7,6 +7,7 @@ import { groupAddress } from './commands/groupAddress'
 import { orderMap, type MappedOrder } from './commands/orderMap'
 import { shipAddress, shipNames } from './commands/shipAddress'
 import { bridge, firstOfficer } from './commands/status'
+import { addressed, channelSender, directPreview, inChannel, recipientOf, withoutAddress } from './commands/comm'
 import { chatCard } from './ui/chat'
 import { CommandHistory } from './ui/commandHistory'
 import { expandCommand, hexPrefix, separateTokens } from './commands/spacing'
@@ -35,6 +36,7 @@ let run: Run, preview: Preview, hover: Cell | undefined, placement: Cell | undef
 let fraction = 0,
   previous = performance.now()
 const bindings = new Map<string, Report | null>()
+let direct = ''
 let selected = 'S1'
 let inspected: string[] = []
 let mapped: MappedOrder[] = []
@@ -56,12 +58,16 @@ function prepareCrews() {
     crew.history.push(...crew.events.splice(0))
   }
 }
-function resetInput() {
+function resetInput(channel = '') {
+  direct = channel
+  chat.classList.toggle('direct', !!direct)
+  el('channel').textContent = direct ? 'Direct Comm Channel' : 'Crew channel'
+  input.placeholder = direct ? 'Order ' + direct + ' or type Close…' : 'Type an order…'
   commandHistory?.finish()
   commandHistory = commandsFor(run.active)
   target.clear()
   inspected = []
-  selected = 'S1'
+  selected = run.groups.get(direct)?.members[0] ?? (direct || 'S1')
   bindings.clear()
   cycle = []
   input.value = ''
@@ -99,6 +105,7 @@ function renderChat(latest = false) {
   chat.replaceChildren()
   const crew = run.crew
   for (const item of crew.history) {
+    if (direct && !inChannel(item, direct)) continue
     const card = chatCard(
       item,
       (ref) => {
@@ -116,7 +123,7 @@ function renderChat(latest = false) {
   if (bottom || latest) chat.scrollTop = chat.scrollHeight
 }
 function hexesVisible() {
-  return showHexes || preview.overlay || hexPrefix.test(input.value)
+  return showHexes || preview.overlay || (!direct && hexPrefix.test(input.value))
 }
 const kavics = el('kavics')
 let portraitIndex = 0
@@ -146,12 +153,16 @@ function paint() {
     portrait?.image.naturalWidth ? portrait : undefined,
   )
 }
+function readCommand(value: string) {
+  return direct ? directPreview(run, direct, value) : parse(run, value)
+}
 function interpret() {
   const atBottom = chat.scrollHeight - chat.clientHeight - chat.scrollTop < 10
-  const playerInput = playerPrefix.test(input.value) || contactPrefix.test(input.value)
+  const draft = direct ? addressed(input.value, direct) : input.value
+  const playerInput = playerPrefix.test(draft) || contactPrefix.test(draft)
   const commands = playerInput
     ? []
-    : splitOrders(input.value, run.groups).map((value) =>
+    : splitOrders(draft, run.groups).map((value) =>
         expandCommand(shipAddress(groupAddress(value, run.groups).command, shipNames(run)).command),
       )
   // Only bind alert addresses. Names may contain text such as A1.
@@ -171,7 +182,7 @@ function interpret() {
       }
     : [...bindings.values()].some((r) => !r || r.answered)
       ? { text: 'Alert expired. Clear this draft and review the current request.' }
-      : parse(run, input.value)
+      : readCommand(input.value)
   paintInput(
     preview.switchId
       ? run.players.find((p) => p.id === preview.switchId)?.color
@@ -184,7 +195,8 @@ function interpret() {
     : (commands.at(-1) ?? input.value)
   const alertId = /^\s*(A\d+)\b/i.exec(expanded)?.[1].toUpperCase()
   const alert = alertId && bindings.get(alertId)
-  if (alert && !alert.answered && !alert.members) preview.alertSender = alert.ship
+  if (alert && !alert.answered && !alert.members && (!direct || alert.ship.id === direct))
+    preview.alertSender = alert.ship
   if (input.value) inspected = []
   mapped =
     preview.u && preview.queueIndex !== undefined
@@ -199,6 +211,7 @@ function interpret() {
   paint()
 }
 function refresh() {
+  if (direct && !channelSender(run, direct)) resetInput()
   updateShipColors(run)
   showRoster(run)
   const latest = run.events.length > 0
@@ -260,14 +273,34 @@ document.addEventListener('keydown', (e) => {
 function submit(value: string, clicked = false) {
   input.focus()
   cycle = []
-  if (value.trim().toLowerCase() === 'h') {
+  if (!direct && value.trim().toLowerCase() === 'h') {
     commandHistory.record(value.trim())
     input.value = ''
     toggleHexes()
     interpret()
     return
   }
-  const cmd = clicked ? parse(run, value) : preview
+  const cmd = clicked ? readCommand(value) : preview
+  if (cmd.comm) {
+    const closing = cmd.comm === 'close'
+    const recipient = closing ? direct : cmd.comm
+    const sender = channelSender(run, recipient)
+    if (!sender) return
+    run.crew.history.push(
+      { command: value.trim(), recipient },
+      {
+        sender,
+        ack: closing
+          ? 'Captain, I’ve closed our direct channel. You’re back on the crew channel.'
+          : 'Captain, our direct channel is open. I’ll receive your orders here. Type Close to return to the crew channel.',
+      },
+    )
+    resetInput(closing ? '' : recipient)
+    refresh()
+    saveProgress(run, add)
+    chat.scrollTop = chat.scrollHeight
+    return
+  }
   if (cmd.contactName && cmd.completion) {
     input.value = cmd.completion
     interpret()
@@ -275,8 +308,12 @@ function submit(value: string, clicked = false) {
   }
   if (cmd.execute || cmd.commit) {
     const command = value.trim()
-    run.crew.history.push({ command, switchId: cmd.switchId })
-    commandHistory.record(command)
+    const orders = cmd.batch ?? [cmd]
+    const first = recipientOf(cmd)
+    const recipient = direct || (orders.every((order) => recipientOf(order) === first) ? first : undefined)
+    const full = direct ? addressed(command, direct) : command
+    run.crew.history.push({ command: full, recipient, switchId: cmd.switchId })
+    commandHistory.record(full)
   }
   if (cmd.switchId !== undefined) {
     changePlayer(cmd.switchId)
@@ -298,14 +335,15 @@ function submit(value: string, clicked = false) {
   if (!cmd.commit) {
     if (clicked) add(cmd.text)
     else {
-      input.value = value.replace(hexPrefix, '')
+      input.value = direct ? value : value.replace(hexPrefix, '')
       interpret()
     }
     return
   }
   for (const order of cmd.batch ?? [cmd]) {
     const ack = order.commit!()
-    if (order.sender) run.crew.history.push({ sender: order.sender, ack, guide: order.guide })
+    const sender = order.sender ?? order.report?.order.groupSender
+    if (sender) run.crew.history.push({ sender, ack, guide: order.guide })
     else
       run.crew.history.push(
         order.u ? { sender: bridge(order.u), ack: ack.replace(/^S\d+ (?:· )?/, '') } : ack,
@@ -329,7 +367,7 @@ function submit(value: string, clicked = false) {
 input.oninput = (event) => {
   commandHistory.finish()
   // Select only on entry into rename mode. Deletion and cursor edits stay native.
-  const tail = splitOrders(input.value, run.groups).at(-1)!
+  const tail = splitOrders(direct ? addressed(input.value, direct) : input.value, run.groups).at(-1)!
   const resolved = shipAddress(groupAddress(tail, run.groups).command, shipNames(run)).command
   const prefix = /^([sg]\d+)[ -]*m(?:anagement)?[ -]*n(?:ame)?[ -]*$/i.exec(resolved)
   if (prefix?.[0] === resolved && event instanceof InputEvent && event.inputType === 'insertText') {
@@ -364,11 +402,14 @@ input.onkeydown = (e) => {
     if (result !== undefined) {
       commandHistory.finish()
       if (result) showHint(el('hint'), run, { ...preview, note: result }, input.value)
-      else interpret()
+      else {
+        if (direct) input.value = withoutAddress(input.value)
+        interpret()
+      }
       return
     }
   }
-  if (recall) {
+  if (recall && !direct) {
     const command = commandHistory.recall(input.value, e.key === 'ArrowUp' ? -1 : 1)
     if (command !== undefined) {
       e.preventDefault()
@@ -396,12 +437,14 @@ input.onkeydown = (e) => {
     e.preventDefault()
     if (e.repeat) return
     if (!cycle.length) {
-      const tail = splitOrders(input.value, run.groups).at(-1)!.trimStart()
+      const tail = direct
+        ? withoutAddress(splitOrders(addressed(input.value, direct)).at(-1)!.trimStart())
+        : splitOrders(input.value, run.groups).at(-1)!.trimStart()
       const prefix = input.value
         .slice(0, input.value.length - tail.length)
         .replace(hexPrefix, (match) => match.toUpperCase())
       // Finish the address before cycling actions for a matched name.
-      if (preview.resolvedCommand && /^[GS]\d+\s*$/.test(preview.resolvedCommand)) {
+      if (!direct && preview.resolvedCommand && /^[GS]\d+\s*$/.test(preview.resolvedCommand)) {
         input.value = prefix + preview.resolvedCommand.trim() + ' '
         input.dispatchEvent(new Event('input'))
         return
@@ -412,10 +455,12 @@ input.onkeydown = (e) => {
         options.push({ label: commandCase(preview.completion), value: commandCase(preview.completion) })
       cycle = options.map((option) => {
         const compactStatus = /^s\d+s$/i.test(tail) && option.label === 'Status'
-        return {
-          ...option,
-          value: prefix + (compactStatus ? tail.slice(0, -1).toUpperCase() + 'Status ' : option.value),
-        }
+        const value = direct
+          ? withoutAddress(option.value)
+          : compactStatus
+            ? tail.slice(0, -1).toUpperCase() + 'Status '
+            : option.value
+        return { ...option, value: prefix + value }
       })
       index = e.shiftKey ? cycle.length - 1 : 0
     } else index = (index + (e.shiftKey ? -1 : 1) + cycle.length) % cycle.length

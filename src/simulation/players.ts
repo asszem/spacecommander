@@ -8,7 +8,7 @@ export type Roster = { active: number; next: number; players: Player[] }
 export type Message =
   | string
   | Report
-  | { command: string; switchId?: number }
+  | { command: string; recipient?: string; switchId?: number }
   | (BridgeMessage & { guide?: { heading: string; rows: string[] }[]; playerName?: string })
 export class Crew {
   groups = new Map<string, { name: string; members: string[]; alwaysRecharge?: boolean }>()

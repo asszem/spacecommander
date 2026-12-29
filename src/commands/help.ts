@@ -159,6 +159,7 @@ export function commandGuide(paused: boolean, topic = '', multiplayer = false): 
     ])
   add('Ship', 'Ship orders', [
     ...orders('S1', actionOrder(false)),
+    'S1 [C]omm · Open a direct channel. Type Close to return to the crew channel.',
     'SFalcon · Use four or more letters of a unique ship name. Tab suggests IDs after three.',
     'S1S2 [N]avigation [T]ravel NE 3 · Order both ships once.',
     'S1NTH50 · Choose [A]fter group orders (default), [N]ow, then rejoin or [L]eave group.',
@@ -168,6 +169,7 @@ export function commandGuide(paused: boolean, topic = '', multiplayer = false): 
   add('Group', 'Groups', [
     '[G] [L]ist · List groups and their members.',
     ...orders('G1', actionOrder(true), 'S3'),
+    'G1 [C]omm · Open a direct channel with the group commander. Type Close to return.',
     'G1G2G3MC or G1MCG2G3 · Combine G2 and G3 into G1. Append ! to cancel all orders.',
     'GWing · Use four or more letters of a unique name. Tab suggests IDs after three.',
     'G1![N]avigation [T]ravel NE 3 · Clear every member’s queue before moving.',
@@ -206,6 +208,7 @@ export function selectionHelp(run: Run, id: string, ships: Pilot[]): Guide {
   const target = run.fleet.find((u) => !ships.includes(u))?.id ?? run.contacts[0] ?? run.objects[0]
   const actions = availableActions(ships, group).filter((action) => !action.startsWith('follow') || target)
   const rows = orders(id, actions, target ?? 'E')
+  rows.push(id + ' [C]omm · Open a direct channel. Type Close to return to the crew channel.')
   if (group) return [{ heading: 'Groups', rows }]
   const ship = ships[0]
   if ([...run.groups.values()].some((record) => record.members.includes(id))) {

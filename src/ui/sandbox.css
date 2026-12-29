@@ -134,6 +134,10 @@ i {
   border-radius: 50%;
   box-shadow: 0 0 10px #59edbe80;
 }
+#chat.direct {
+  background: color-mix(in srgb, #23153a 78%, var(--crew-color));
+  box-shadow: inset 3px 0 var(--crew-color);
+}
 #chat {
   background: color-mix(in srgb, #080e19 85%, var(--crew-color));
   overflow: auto;

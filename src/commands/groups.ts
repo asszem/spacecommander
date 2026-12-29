@@ -17,7 +17,7 @@ function idList(ids: string[]) {
   return ids.length < 2 ? ids.join('') : ids.slice(0, -1).join(', ') + ' and ' + ids.at(-1)
 }
 
-function commander(id: string, name?: string) {
+export function commander(id: string, name?: string) {
   return name ? `${id} '${name}' commander` : `${id} commander`
 }
 
