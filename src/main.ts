@@ -1,3 +1,4 @@
+import { portraits } from './rendering/kavics'
 import { contactPrefix, playerPrefix } from './commands/player'
 import { commandInk } from './ui/tint'
 import { identity } from './simulation/players'
@@ -14,7 +15,7 @@ import { showShip } from './ui/shipStatus'
 import { Target } from './ui/target'
 import { showHint } from './ui/commandHint'
 import './ui/sandbox.css'
-import { load, loadProgress, save, saveProgress, hexNumbers } from './ui/layout'
+import { load, loadProgress, save, saveProgress, hexNumbers, shipModel } from './ui/layout'
 import { match, defaults } from './config'
 import { Run, describe, fresh, type Layout, type Report } from './simulation/sandbox'
 import { parse, splitOrders, type Preview } from './commands/sandbox'
@@ -106,8 +107,28 @@ function renderChat(latest = false) {
 function hexesVisible() {
   return showHexes || preview.overlay || hexPrefix.test(input.value)
 }
+const kavics = el('kavics')
+let portraitIndex = 0
+function selectModel(index: number) {
+  portraitIndex = index
+  const portrait = portraits[portraitIndex - 1]
+  kavics.textContent = portrait ? 'Kavics ' + portraitIndex : 'Kavics'
+  kavics.setAttribute('aria-pressed', String(Boolean(portrait)))
+  if (portrait && !portrait.image.src) {
+    portrait.image.onload = paint
+    portrait.image.src = portrait.url
+  }
+}
+kavics.onclick = () => {
+  selectModel((portraitIndex + 1) % (portraits.length + 1))
+  shipModel(add, portraitIndex)
+  paint()
+  input.focus()
+}
 function paint() {
-  draw(run, hexesVisible() ? { ...preview, overlay: true } : preview, hover, mapped)
+  const portrait = portraits[portraitIndex - 1]
+  draw(run, hexesVisible() ? { ...preview, overlay: true } : preview, hover, mapped,
+    portrait?.image.naturalWidth ? portrait : undefined)
 }
 function interpret() {
   const atBottom = chat.scrollHeight - chat.clientHeight - chat.scrollTop < 10
@@ -383,6 +404,8 @@ el('new').onclick = () => {
 el('reset').onclick = () => {
   if (confirm('Remove this sandbox, all players, private channels, saved settings and command histories?')) {
     if (showHexes) toggleHexes()
+    selectModel(0)
+    shipModel(add, 0)
     for (const p of run.players) commandsFor(p.id).clear()
     histories.clear()
     restart(fresh())
@@ -513,6 +536,8 @@ function frame(now: number) {
 const warnings: string[] = []
 let showHexes = hexNumbers((message) => warnings.push(message))
 hexButton.setAttribute('aria-pressed', String(showHexes))
+const savedModel = shipModel((message) => warnings.push(message))
+selectModel(portraits[savedModel - 1] ? savedModel : 0)
 const initialLayout = load((message) => warnings.push(message))
 restart(initialLayout, loadProgress(initialLayout, (message) => warnings.push(message)))
 warnings.forEach(add)

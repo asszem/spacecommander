@@ -14,7 +14,9 @@ const server = createServer(async (req, res) => {
     const data = await readFile('dist/' + file)
     res.setHeader(
       'content-type',
-      file.endsWith('html') ? 'text/html' : file.endsWith('css') ? 'text/css' : 'text/javascript',
+      file.endsWith('avif') ? 'image/avif' :
+      file.endsWith('webp') ? 'image/webp' :
+      file.endsWith('jpg') ? 'image/jpeg' : file.endsWith('html') ? 'text/html' : file.endsWith('css') ? 'text/css' : 'text/javascript',
     )
     res.end(data)
   } catch {
@@ -105,6 +107,30 @@ try {
     await page.innerText('#chat article:first-child'),
     /All systems are nominal.*ready to go.*XO Help/s,
   )
+  const mapImage = () => page.locator('canvas').evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL())
+  const ships = await mapImage()
+  const models = new Set([ships])
+  let previous = ships
+  for (const id of [1, 2, 3, 4]) {
+    const loaded = page.waitForResponse((response) => response.url().includes('/pig' + id + '-'))
+    await click('kavics')
+    await loaded
+    assert.equal(await page.getAttribute('#kavics', 'aria-pressed'), 'true')
+    assert.equal(await page.textContent('#kavics'), 'Kavics ' + id)
+    await page.waitForFunction((before) => document.querySelector('canvas')!.toDataURL() !== before, previous)
+    previous = await mapImage()
+    assert.ok(!models.has(previous))
+    models.add(previous)
+    const box = (await page.locator('canvas').boundingBox())!
+    await page.screenshot({ path: '/tmp/space-kavics-' + id + '.png',
+      clip: { x: box.x + box.width / 2 - 80, y: box.y + box.height / 2 - 80, width: 160, height: 160 } })
+  }
+  await click('kavics')
+  assert.equal(await page.getAttribute('#kavics', 'aria-pressed'), 'false')
+  assert.equal(await page.textContent('#kavics'), 'Kavics')
+  assert.ok(await mapImage() === ships)
+  const savedModel = () => page.evaluate(() => localStorage.getItem('space-commander.ship-model.v1'))
+  assert.equal(await savedModel(), null)
   const start = (await ship()).i
   async function tab(value: string, expected: string) {
     await input.fill(value)
@@ -189,7 +215,7 @@ try {
   assert.equal(await input.inputValue(), 'S1 Move East ')
   await input.press('Shift+Tab')
   assert.equal(await input.inputValue(), 'S1 Move H')
-  assert.equal(await page.locator('header button').count(), 6)
+  assert.equal(await page.locator('header button').count(), 7)
   assert.equal(await page.locator('footer button').count(), 0)
   await tab('Ship1 m', 'Ship1 Move East ')
   await tab('Ship1 move n', 'Ship1 Move N 1 hex ')
@@ -311,7 +337,6 @@ try {
   await advance(2700)
   assert.equal((await ship()).i, start + 2)
   assert.equal((await ship()).e, 398)
-  const mapImage = () => page.locator('canvas').evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL())
   const ref = (await ship()).report
   assert.equal(ref, 'A1')
   const alert = page.locator('#chat article.alert:not(.done)').last()
@@ -953,8 +978,16 @@ try {
   await groupAlert.getByRole('button', { name: 'Always recharge', exact: true }).click()
   assert.match(await latest.innerText(), /G1 commander.*recharge.*S2.*S3/s)
   assert.equal(await groupAlert.count(), 0)
+  await click('kavics')
+  await click('kavics')
+  assert.equal(await savedModel(), '2')
+  await page.reload()
+  assert.equal(await page.textContent('#kavics'), 'Kavics 2')
+  assert.equal(await page.getAttribute('#kavics', 'aria-pressed'), 'true')
   page.once('dialog', (d) => d.accept())
   await click('reset')
+  assert.equal(await savedModel(), null)
+  assert.equal(await page.textContent('#kavics'), 'Kavics')
   assert.equal(await page.inputValue('#ms'), '900')
   assert.equal((await ship()).e, 400)
   assert.equal(await page.evaluate(() => localStorage.getItem('hex.practice')), 'untouched')

@@ -78,3 +78,15 @@ export function hexNumbers(warn: (s: string) => void, enabled?: boolean) {
   }
   return enabled ?? false
 }
+
+export function shipModel(warn: (s: string) => void, index?: number) {
+  const key = 'space-commander.ship-model.v1'
+  try {
+    if (index === undefined) return Number(localStorage.getItem(key))
+    if (index === 0) localStorage.removeItem(key)
+    else localStorage.setItem(key, String(index))
+  } catch {
+    warn('Your ship model selection is only available on this page.')
+  }
+  return index ?? 0
+}

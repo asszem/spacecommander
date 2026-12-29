@@ -1,3 +1,4 @@
+import { drawPortrait, type Portrait } from './kavics'
 import { aim,lane } from '../simulation/lasers'
 import { drawBeams,drawCharge } from './laser'
 import { movementProgress } from './movement'
@@ -8,7 +9,7 @@ import { backdrop, base, color as shipColor, ctx as c, dot, line, playerColor, s
 import { trace, type Run } from '../simulation/sandbox'
 import type { Preview } from '../commands/sandbox'
 const hull = new Path2D(silhouettes[0])
-export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrder[] = []) {
+export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrder[] = [], pig?: Portrait) {
   base([], [])
   const progress = movementProgress(run)
   if (hover) dot(hover.x, hover.y, 0.78, '#78d8ff25')
@@ -153,13 +154,18 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
     c.stroke()
     if(own)drawCharge(u)
     c.save()
-    c.rotate(Math.PI/2 - Math.PI*u.facing/(3*run.laser.rotation))
-    c.scale(0.008, 0.008)
-    c.strokeStyle = backdrop(ink)
-    c.lineWidth = 5
-    c.stroke(hull)
-    c.fillStyle = ink
-    c.fill(hull)
+    const heading = Math.PI * u.facing / (3 * run.laser.rotation)
+    if (pig) {
+      drawPortrait(c, pig, heading, ink)
+    } else {
+      c.rotate(Math.PI / 2 - heading)
+      c.scale(0.008, 0.008)
+      c.strokeStyle = backdrop(ink)
+      c.lineWidth = 5
+      c.stroke(hull)
+      c.fillStyle = ink
+      c.fill(hull)
+    }
     c.restore()
     c.textAlign = 'center'
     c.textBaseline = 'middle'
@@ -172,7 +178,15 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
     c.fillText(id, 0, -0.58, 1.22)
     c.font = 'bold .4px system-ui'
     c.fillStyle = u.e <= 5 ? '#ff9672' : '#edf6ff'
-    if (own) c.fillText(u.weapons.length?u.e+' | '+u.charge:String(u.e), 0, 0.56, 1.32)
+    if (own) {
+      const energy = u.weapons.length ? u.e + ' | ' + u.charge : String(u.e)
+      const energyY = pig ? 0.73 : 0.56
+      if (pig) {
+        c.strokeStyle = '#08182d'
+        c.strokeText(energy, 0, energyY, 1.32)
+      }
+      c.fillText(energy, 0, energyY, 1.32)
+    }
     c.restore()
   }
 

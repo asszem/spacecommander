@@ -77,7 +77,7 @@ button:disabled {
   opacity: 0.55;
   cursor: default;
 }
-#hex-ids[aria-pressed="true"] {
+header button[aria-pressed="true"] {
   background: var(--cyan);
   border-color: var(--cyan);
   color: #091322;
