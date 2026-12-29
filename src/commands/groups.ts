@@ -117,13 +117,7 @@ export function groupCommand(
     const goal = first?.entityId ? undefined : first?.goal
     const urgent = body.endsWith('!') && !!first
     const shared = goal && orders.length > 1
-    const formation = shared ? { claimed: false } : undefined
-    for (const preview of orders) {
-      for (const order of preview.issuedOrders ?? []) {
-        order.groupSender = sender
-        if (formation) order.formation = formation
-      }
-    }
+    linkGroupOrders(orders, sender)
     return {
       sender,
       ...map,
@@ -142,6 +136,22 @@ export function groupCommand(
           )
         return cleared + replies.map((reply, i) => members[i] + ' Bridge\n' + reply).join('\n')
       },
+    }
+  }
+}
+
+export function linkGroupOrders(orders: Preview[], sender?: string) {
+  // Each leg has its own identity, even when the same group repeats an order.
+  const members = orders.map((preview) => preview.u!.id)
+  const formations = orders.length > 1
+    ? orders[0].issuedOrders?.map((order) =>
+        order.follow || order.entityId ? undefined : { claimed: false, members: order.goal ? members : undefined },
+      )
+    : undefined
+  for (const preview of orders) {
+    for (const [index, order] of (preview.issuedOrders ?? []).entries()) {
+      if (sender) order.groupSender = sender
+      order.formation = formations?.[index]
     }
   }
 }

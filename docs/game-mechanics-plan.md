@@ -125,6 +125,12 @@ S1 was ordered east four hexes. After two successful steps an asteroid blocks th
 
 Accept `A3 wait` directly as well. Clicking a suggested response uses the same interpretation and acknowledgement. Support the equivalent `S1 wait`, `S1 stop` and `S1 navigate` when S1 has a suspended order.
 
+### Group traffic
+
+Ships on the same group move or patrol can follow into vacated hexes, exchange places simultaneously or detour around each other. Each successful step costs one energy. Patrols retain their ordered waypoints. A shared destination still accommodates one ship in the center and up to six neighbors.
+
+In `configuration/match.json`, `groupWaitTicks` sets how long ships retry an unresolved group blockage before requesting orders. It defaults to 30 simulation ticks and must be a whole number at least as large as `obstacleWaitTicks`. Ordinary obstacles keep their shorter timeout. Low-energy alerts still take priority.
+
 ### Trial meanings of the three replies
 
 | Reply | Outcome |

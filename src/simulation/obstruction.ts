@@ -10,7 +10,7 @@ export function accountWait(ships: Pilot[], delta: number, msPerTick: number) {
   }
 }
 
-export function retryObstacle(ship: Pilot, now: number, searching = false) {
+export function retryObstacle(ship: Pilot, now: number, searching = false, groupConflict = false) {
   const prior = ship.action?.kind === 'retry' ? ship.action : undefined
   // Explicit Wait stays active until clearance, even after the initial alert timeout.
   if (prior?.reportEveryMs !== undefined) {
@@ -18,7 +18,8 @@ export function retryObstacle(ship: Pilot, now: number, searching = false) {
     return true
   }
   const start = prior?.start ?? now
-  if (now - start >= match.obstacleWaitTicks * tick) return false
+  const limit = groupConflict ? match.groupWaitTicks : match.obstacleWaitTicks
+  if (now - start >= limit * tick) return false
   ship.heading = undefined
   ship.action = { kind: 'retry', searching, start, at: now + tick, elapsedMs: prior?.elapsedMs ?? 0 }
   return true

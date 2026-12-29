@@ -6,6 +6,7 @@ test('geometry, components, capacity and settings', () => {
   validateConfig()
   assert.throws(() => validateConfig({ ...match, recoveryReserve: 1 }))
   for (const obstacleWaitTicks of [-1, 1.5]) assert.throws(() => validateConfig({ ...match, obstacleWaitTicks }))
+  for (const groupWaitTicks of [-1, 1.5]) assert.throws(() => validateConfig({ ...match, groupWaitTicks }))
   assert.throws(() => validateConfig({ ...match, reportCooldown: 0 }))
   assert.throws(() => validateConfig({ ...match, rows: 0 }), /match.json.*rows/)
   for (const p of cells) {

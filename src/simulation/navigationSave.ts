@@ -22,8 +22,9 @@ export function encodeRun(run: Run) {
   const formations = new Map<NonNullable<Order['formation']>, number>()
   return JSON.stringify(data, (key, value) => {
     if (key === 'formation' && value) {
-      if (!formations.has(value)) formations.set(value, formations.size)
-      return { id: formations.get(value), claimed: value.claimed }
+      const first = !formations.has(value)
+      if (first) formations.set(value, formations.size)
+      return { id: formations.get(value), claimed: value.claimed, members: first ? value.members : undefined }
     }
     return value && Number.isInteger(value.i) && cells[value.i] === value ? { cellIndex: value.i } : value
   })
@@ -54,7 +55,9 @@ export function decodeRun(raw: string, layout: Layout) {
   const data = JSON.parse(raw, (key, value) => {
     if (key === 'formation') {
       check(time(value.id) && typeof value.claimed === 'boolean')
-      if (!formations.has(value.id)) formations.set(value.id, { claimed: value.claimed })
+      if (value.members !== undefined)
+        check(Array.isArray(value.members) && value.members.every((id: unknown) => typeof id === 'string' && /^S\d+$/.test(id)))
+      if (!formations.has(value.id)) formations.set(value.id, { claimed: value.claimed, members: value.members })
       return formations.get(value.id)
     }
     if (value && typeof value === 'object' && 'cellIndex' in value) {
@@ -98,10 +101,10 @@ export function decodeRun(raw: string, layout: Layout) {
       if (action.searching !== undefined) check(action.kind === 'retry' && typeof action.searching === 'boolean')
       if (action.kind === 'retry')
         check(ship.queue.length && action.start <= run.now && Number.isFinite(action.elapsedMs) && action.elapsedMs! >= 0)
+      if (action.to !== undefined) check(onBoard(action.to))
       if (action.kind === 'move') {
         check(ship.queue.length && action.move && action.move.members[0] === ship.id)
         check(Number.isInteger(action.move.d) && action.move.d >= 0 && action.move.d < 6)
-        if (action.to !== undefined) check(onBoard(action.to))
       } else check(!action.move)
     }
   }

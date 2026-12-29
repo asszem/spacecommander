@@ -1,7 +1,7 @@
 import { replyLabel, replyCommand, replyTitle, tokenizeReply } from './replies'
 import { intervalLabel } from '../simulation/obstruction'
 import { groupAddress } from './groupAddress'
-import { groupAdd, groupCommand } from './groups'
+import { groupAdd, groupCommand, linkGroupOrders } from './groups'
 import { alertTitle, inquiry } from './status'
 import { expandCommand, hexPrefix, namedAddition, namePrefix, separateTokens, shipSelection, shortcuts } from './spacing'
 import { location, projected } from './location'
@@ -123,6 +123,7 @@ export function parse(run: Run, input: string): Preview {
     if (unavailable) return { text: unavailable + ' is unavailable.', groupMembers: ids }
     const orders = ids.map((id) => single(run, urgent + id + ' ' + body))
     const invalid = orders.findIndex((order, i) => !order.commit || order.u?.id !== ids[i])
+    if (combined && invalid < 0) linkGroupOrders(orders)
     const first = orders[0]
     const result = invalid < 0 ? first : orders[invalid]
     return {

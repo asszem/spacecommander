@@ -1,9 +1,10 @@
 import { cells, width, height, step, neighbors, type Cell } from '../board'
 import { defaults, match } from '../config'
 import { accountWait, duration, intervalLabel, reportWait, retryObstacle, type BridgeMessage } from './obstruction'
+import { applyDetour } from './detour'
 import { resolveMoves } from './arrivals'
 import type { Arrival } from '../combat/motion'
-import { reserveApproaches } from './formation'
+import { coordinateCrossings, reserveApproaches } from './formation'
 import type { Ship } from './state'
 
 export const headings = [
@@ -24,7 +25,7 @@ export type Order = {
   path?: Cell[]
   entityId?: string
   goal?: Cell
-  formation?: { claimed: boolean }
+  formation?: { claimed: boolean; members?: string[] }
   follow?: string
   tracked?: Cell
   patrol?: Cell[]
@@ -169,7 +170,11 @@ export class Run {
   obstacle(p: Cell, u: Pilot) {
     return this.layout.rocks.includes(p.i) ? 'Asteroid' : this.ships.find((v) => v !== u && v.p === p)?.id
   }
-  search(u: Pilot, start: Cell, end: Cell, adjacent = false) {
+  teammate(u: Pilot, p: Cell) {
+    const formation = u.queue[0]?.formation
+    return formation && this.ships.find((v) => v !== u && v.p === p && v.queue[0]?.formation === formation)
+  }
+  search(u: Pilot, start: Cell, end: Cell, adjacent = false, throughTeam = false) {
     const previous = new Map([[start, start]])
     for (const [p] of previous) {
       if (adjacent ? neighbors[end.i].includes(p) : p === end) {
@@ -177,7 +182,8 @@ export class Run {
         for (let a = p; a !== start; a = previous.get(a)!) path.unshift(a)
         return path
       }
-      for (const a of neighbors[p.i]) if (!previous.has(a) && !this.obstacle(a, u)) previous.set(a, p)
+      for (const a of neighbors[p.i])
+        if (!previous.has(a) && (!this.obstacle(a, u) || (throughTeam && this.teammate(u, a)))) previous.set(a, p)
     }
   }
   // Also used on a disposable order for previews.
@@ -187,7 +193,7 @@ export class Run {
       const marks: boolean[] = []
       let from = start
       for (const [i, end] of o.patrol.entries()) {
-        const leg = this.search(u, from, end)
+        const leg = this.search(u, from, end) ?? (o.formation && this.search(u, from, end, false, true))
         if (!leg) return this.problem(u, end)
         path.push(...leg)
         marks.push(...leg.map((_, j) => j === leg.length - 1))
@@ -204,7 +210,7 @@ export class Run {
       if (!end) return 'We have lost contact with the target.'
       const surround = o.formation && start !== end && (o.formation.claimed || !!this.obstacle(end, u))
       const adjacent = surround || !!o.follow || (!!o.entityId && this.entity(o.entityId) === end)
-      const leg = this.search(u, start, end, adjacent)
+      const leg = this.search(u, start, end, adjacent) ?? (o.formation && this.search(u, start, end, adjacent, true))
       if (!leg && o.formation) return 'We cannot reach a free hex next to ' + hex(end) + '.'
       if (!leg) return o.follow ? 'We cannot reach a hex next to the target.' : this.problem(u, end)
       o.tracked = end
@@ -242,8 +248,14 @@ export class Run {
     this.released.set(u.report.ref, this.now + match.reportCooldown)
     u.report = undefined
   }
-  private obstructed(u: Pilot, reason: string) {
-    if (!retryObstacle(u, this.now)) this.block(u, reason)
+  private obstructed(u: Pilot, reason: string, to?: Cell) {
+    const peer = to && this.teammate(u, to)
+    // A member parked on the perimeter may already have finished its order.
+    const { goal, formation } = u.queue[0]
+    const crowded = !to && goal && formation?.members && this.ships.some((v) =>
+      v !== u && formation.members!.includes(v.id) && neighbors[goal.i].includes(v.p))
+    if (!retryObstacle(u, this.now, false, !!(peer || crowded))) this.block(u, reason)
+    else if (u.action?.kind === 'retry') u.action.to = peer?.p
   }
   private block(u: Pilot, reason: string, low = false, choices?: string[]) {
     let i = 1
@@ -269,25 +281,9 @@ export class Run {
     this.events.push(u.report)
   }
   private findWay(u: Pilot) {
-    const o = u.queue[0]
-    const path = this.detour(u)
-    if (!path) {
-      if (!retryObstacle(u, this.now, true)) this.block(u, 'We searched for another route, but the way is still blocked.')
-      return false
-    }
-    u.action = undefined
-    if (o.patrol && o.path) {
-      // Keep the untouched suffix and its waypoint flags by index.
-      let skip = 1
-      while (skip < o.path.length && !o.marks![skip - 1] && !this.search(u, u.p, o.path[skip - 1])?.length)
-        skip++
-      const count = path.length - o.path.length + skip
-      o.marks!.splice(0, skip, ...Array<boolean>(count - 1).fill(false), o.marks![skip - 1])
-      if (o.approach) o.approach += count - skip
-      o.path = path
-      o.left = path.length
-    } else if (!o.patrol && !o.follow && !o.goal) u.queue[0] = { d: 8, left: path.length, path, groupSender: o.groupSender }
-    return true
+    if (applyDetour(this, u)) return true
+    if (!retryObstacle(u, this.now, true)) this.block(u, 'We searched for another route, but the way is still blocked.')
+    return false
   }
   answer(r: Report, reply: string, reportEveryMs = 0) {
     const u = r.ship,
@@ -405,14 +401,15 @@ export class Run {
     return { kind: 'brake', start: this.now, at: this.now + rules.brake }
   }
   schedule(edited = false) {
-    for (const u of this.ships) {
-      const waiting = u.action?.reportEveryMs !== undefined
-      this.prepare(u, edited)
-      if (waiting && u.action?.reportEveryMs === undefined && !u.report)
+    const waiting = this.ships.filter((u) => u.action?.reportEveryMs !== undefined)
+    for (const u of this.ships) this.prepare(u, edited)
+    coordinateCrossings(this.ships, this.layout.rocks, (u) => this.startMove(u))
+    reserveApproaches(this.ships, this.now)
+    for (const u of waiting) {
+      if (u.action?.reportEveryMs === undefined && !u.report)
         this.events.push({ sender: u.id + ' Bridge', ack: "Captain, the route is clear. I'm resuming my original order." })
       reportWait(u, this.events)
     }
-    reserveApproaches(this.ships, this.now)
   }
   private prepare(u: Pilot, edited = false): void {
     if (u.report || u.action?.kind === 'brake' || u.interrupt) return
@@ -430,7 +427,8 @@ export class Run {
     // A faster member can finish while this ship is already on its final approach.
     const claimed = o.formation?.claimed && o.path?.at(-1) === o.goal
     const changed = claimed || (o.follow && this.entity(o.follow) !== o.tracked)
-    const obstructed = (o.goal || o.patrol || o.follow) && a?.to && this.obstacle(a.to, u)
+    const obstructed = (o.goal || o.patrol || o.follow) && a?.to && this.obstacle(a.to, u) &&
+      !this.teammate(u, a.to)?.action?.move
     if (a?.move && !(claimed && a.to === o.goal)) {
       if (!changed && !obstructed) return
       if (!edited && this.now > a.start && !this.layout.rocks.includes(a.to?.i ?? -1)) return
@@ -477,6 +475,18 @@ export class Run {
       }
       if (persistent(o) && u.e <= 1) return this.block(u, 'We need more energy to continue safely.', true)
     }
+    const to = step(u.p, direction(u, o, 0))
+    if (!to && a?.reportEveryMs !== undefined) return this.obstructed(u, 'We have reached the edge of the board.')
+    if (to && (o.patrol || a?.kind === 'retry' || this.teammate(u, to)) && this.obstacle(to, u)) {
+      // Give a moving peer one tick to vacate before changing the route.
+      if (a?.kind === 'retry' && a.reportEveryMs === undefined && this.teammate(u, to) &&
+          !o.goal && applyDetour(this, u, true)) return this.prepare(u)
+      return this.obstructed(u, this.problem(u, to), to)
+    }
+    this.startMove(u)
+  }
+  private startMove(u: Pilot) {
+    const o = u.queue[0]
     const d = direction(u, o, 0),
       cruise = o.left > 1
     const prep =
@@ -488,9 +498,6 @@ export class Run {
     const start = this.now + prep,
       at = start + rules.travel + (cruise ? 0 : rules.decelerate)
     const to = step(u.p, d)
-    if (!to && a?.reportEveryMs !== undefined) return this.obstructed(u, 'We have reached the edge of the board.')
-    if (to && (o.patrol || a?.kind === 'retry') && this.obstacle(to, u))
-      return this.obstructed(u, this.problem(u, to))
     u.action = {
       kind: 'move',
       start,
@@ -563,7 +570,7 @@ export class Run {
           u.heading = undefined
           if (!u.interrupt) {
             if (o.goal || o.follow) o.path = undefined
-            else if (a.to) this.obstructed(u, this.problem(u, a.to))
+            else if (a.to) this.obstructed(u, this.problem(u, a.to), a.to)
             else this.block(u, 'We have reached the edge of the board.')
           }
         }

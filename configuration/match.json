@@ -10,6 +10,7 @@
   "tickMs": 900,
   "recoveryReserve": 12,
   "obstacleWaitTicks": 3,
+  "groupWaitTicks": 30,
   "reportCooldown": 2000,
-  "$comments": { "obstacleWaitTicks": "Whole ticks to retry an obstructed route before alerting (0 disables retries)", "limit": "Ticks before a stalemate draw", "tickMs": "Milliseconds at normal speed" }
+  "$comments": { "groupWaitTicks": "Ticks to resolve a group traffic conflict before alerting", "obstacleWaitTicks": "Whole ticks to retry an obstructed route before alerting (0 disables retries)", "limit": "Ticks before a stalemate draw", "tickMs": "Milliseconds at normal speed" }
 }
