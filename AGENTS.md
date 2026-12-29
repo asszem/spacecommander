@@ -6,3 +6,5 @@ In chat, group commanders and ship captains speak in plain, natural English. Ack
 Root configuration/ contains human-edited JSON. match sets board, setup and tick defaults, combat sets surplus, ai defines available strategies and weights, controls maps keys and aliases, presentation sets branding, colors, sound and motion. Update src/config.ts validation and tests with any schema change. $comments is metadata. No environment overrides or secrets. Snapshot settings at launch and bump the rules version on incompatible changes.
 
 Use npm ci, npm run dev, npm run typecheck, npm run lint, npm test and npm run build. Run npm run browser on the build for interface changes. For balance work use npm run simulate and npm run compare. Keep tests in tests/, experiment drivers in scripts/, decisions and measurements in docs/. Verify real victories, reproducible events, integer energy accounting and keyboard-only play before release.
+
+Keep [docs/commands.md](docs/commands.md) updated whenever commands, shortcuts, alert replies, autocomplete behavior or ambiguities change.

@@ -23,7 +23,7 @@ export function groupCommand(
   input: string,
   shipCommand: (value: string) => Preview,
 ): Preview {
-  if (/^g (l|list)$/i.test(input)) {
+  if (/^g (l|li|lis|list)$/i.test(input)) {
     const lines = Array.from(groups, ([id, { name, members }]) => {
       const label = name ? `${id} '${name}'` : id
       const ships = liveMembers(run, members)
@@ -85,7 +85,7 @@ export function groupCommand(
       return update(members, named?.name ?? group?.name ?? '', named ? reply + ` We'll go by '${named.name}'.` : reply)
     }
     if (!group) return { text: 'Create ' + id + ' with ' + id + ' add S1 or ' + id + ' add all.' }
-    if (/^(d|disband|delete)$/i.test(body)) {
+    if ('disband'.startsWith(body.toLowerCase()) || /^delete$/i.test(body)) {
       groups.delete(id)
       return {
         sender,

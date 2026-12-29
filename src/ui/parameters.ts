@@ -1,4 +1,4 @@
-import { replyLabel } from '../commands/replies'
+import { matchingReplies, replyLabel } from '../commands/replies'
 import { helpTopics } from '../commands/help'
 import { cells } from '../board'
 import { headings, hex, type Run } from '../simulation/sandbox'
@@ -51,19 +51,18 @@ export function parameters(run: Run, input: string, preview: Preview) {
       if (!topics.some((topic) => topic.toUpperCase() === prefix)) return hint('XO help', ...topics)
       return
     }
-    if (!preview.commit) return hint(id, ...['Help', 'Status'].filter((v) => v.startsWith(verb[0])))
+    if (!values.length) return hint(id, ...['Help', 'Status'].filter((v) => v.length > verb.length && v.toUpperCase().startsWith(verb)))
     return
   }
   if (/^(HELP|STATUS)$/.test(id) && !verb) return hint(id, 'Ship', 'XO')
   if (/^A\d+$/.test(id)) {
     const report = run.reports.find((r) => r.ref === id)
-    if (report && (!preview.commit || (report.choices.includes('Remain') && /^[SR]$/.test(args.at(-1) ?? '')))) {
+    if (report) {
       const attached = verb === report.ship.id
       const prefix = args.slice(attached ? 1 : 0).join(' ').replaceAll('_', ' ')
-      return hint(
-        attached ? id + ' ' + verb : id,
-        ...report.choices.filter((c) => replyLabel(c).toUpperCase().startsWith(prefix)),
-      )
+      const matches = matchingReplies(report.choices, prefix)
+      if (!matches.some((choice) => replyLabel(choice).toUpperCase() === prefix))
+        return hint(attached ? id + ' ' + verb : id, ...matches)
     }
     return
   }
@@ -145,8 +144,8 @@ export function parameters(run: Run, input: string, preview: Preview) {
     const replies = ships[0].report.choices.filter((choice) => replyLabel(choice).toUpperCase().startsWith(prefix))
     if (replies.length) return hint(address, ...replies)
   }
-  if (!preview.commit && !values.length) {
-    const matches = options.filter((v) => v.startsWith(verb.toLowerCase()))
+  if (!values.length && (!preview.commit || verb.length > 1)) {
+    const matches = options.filter((v) => v.length > verb.length && v.startsWith(verb.toLowerCase()))
     if (matches.length) return hint(address, ...matches)
   }
 }

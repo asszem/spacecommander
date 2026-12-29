@@ -268,3 +268,18 @@ test('urgent group commands clear mixed queues and preserve orders submitted aft
     ])
   }
 })
+
+test('unique command prefixes can be submitted without Tab', () => {
+  const run = fleet()
+  parse(run, 'g1as1s2').commit!()
+  for (const [partial, full] of [
+    ['s1sta', 'S1 status'], ['s1he', 'S1 help'], ['s1movne3', 'S1 move NE 3'],
+    ['s1pa12', 'S1 patrol H12'], ['s1fos2', 'S1 follow S2'], ['s1mwe3', 'S1 move west 3'],
+    ['g1di', 'G1 disband'], ['gli', 'G list'], ['xohg', 'XO help group'],
+  ]) {
+    const draft = parse(run, partial)
+    assert.ok(draft.commit, partial)
+    assert.equal(draft.text, parse(run, full).text, partial)
+  }
+  assert.equal(parse(run, 'S1st').commit, undefined)
+})

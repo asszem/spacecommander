@@ -520,3 +520,32 @@ test('energy alerts accept Stay at position and the S shortcut without cancellin
     assert.equal(ship.queue[0], order)
   }
 })
+
+test('every displayed alert reply accepts all prefixes without Tab in its own context', () => {
+  const layout = fresh()
+  layout.ships[0].id = 'S5'
+  layout.rocks.push(88)
+  const run = new Run(layout)
+  send(run, 'S5 E')
+  run.advance(4000)
+  const report = run.reports[0]
+  for (const [choices, labels] of [
+    [['Wait', 'Navigate', 'Cancel'], ['Wait', 'Find way', 'Cancel order']],
+    [['Recharge', 'Remain', 'Cancel'], ['Recharge and resume', 'Stay at position', 'Cancel order']],
+    [['Follow', 'Move', 'Stop'], ['Follow', 'Move', 'Stop']],
+  ]) {
+    report.choices = choices
+    for (const label of labels) {
+      const expected = parse(run, 'A1 ' + label)
+      assert.ok(expected.commit, label)
+      for (let n = 1; n <= label.length; n++) {
+        for (const address of ['A1', 'S5A1', 'A1 S5 ']) {
+          const input = address + label.slice(0, n)
+          const reply = parse(run, input)
+          assert.ok(reply.commit, input)
+          assert.equal(reply.text, expected.text, input)
+        }
+      }
+    }
+  }
+})

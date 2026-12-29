@@ -9,6 +9,15 @@ export function replyLabel(command: string) {
   return labels.get(command.toLowerCase()) ?? command
 }
 
+// Resolve only replies offered by this alert. F and S change meaning by alert type.
+export function matchingReplies(choices: string[], input: string) {
+  const prefix = input.toLowerCase().replace(/[\s_]+/g, '')
+  return choices.filter((choice) =>
+    replyLabel(choice).toLowerCase().replaceAll(' ', '').startsWith(prefix) ||
+    (choice === 'Navigate' && 'navigate'.startsWith(prefix)),
+  )
+}
+
 const commands = new Map(
   [...labels].map(([command, label]) => [label.toLowerCase().replaceAll(' ', '_'), command]),
 )

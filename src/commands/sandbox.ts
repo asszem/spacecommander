@@ -195,21 +195,21 @@ function single(run: Run, input: string): Preview {
   const result = interpret(run, input)
   if (/^\s*xo\s+help\b/i.test(input)) return result
   result.overlay = /\b(m|move|p|patrol|h\d*)\b/i.test(input)
-  result.follow = /\b(f|follow)\b/i.test(input)
+  result.follow = !result.report && /\b(f|follow)\b/i.test(input)
   result.match = input.toUpperCase().match(/\b[HSO]\d*(?=!?$)/)?.[0]
   return result
 }
 function interpret(run: Run, input: string): Preview {
   const normalized = input.trim().toLowerCase()
-  const timed = /^((?:a\d+(?:\s+s\d+)?|s(?:hip)?\d+)\s+)(wait|w)\s*(\d+)\s*(s|sec|m|min)$/.exec(normalized)
+  const timed = /^((?:a\d+(?:\s+s\d+)?|s(?:hip)?\d+)\s+)(wait|wai|wa|w)\s*(\d+)\s*(s|sec|m|min)$/.exec(normalized)
   if (timed && timed[1].startsWith('s') && timed[2] === 'w')
     return { text: 'Use wait for clearance or W followed by a distance to move west.' }
   const interval = timed ? Number(timed[3]) * (timed[4].startsWith('m') ? 60000 : 1000) : 0
   if (timed && (!interval || !Number.isSafeInteger(interval)))
     return { text: 'Use a positive whole interval, such as A1w5sec or A1w2min.' }
-  const alertId = /^(a\d+)\b/.exec(normalized)?.[1].toUpperCase()
-  const choices = alertId ? run.reports.find((report) => report.ref === alertId)?.choices : undefined
-  const raw = tokenizeReply(shortcuts(timed ? timed[1] + timed[2] : normalized, choices))
+  const alertId = /^([as]\d+)\b/.exec(normalized)?.[1].toUpperCase()
+  const choices = alertId ? run.reports.find((report) => report.ref === alertId || report.ship.id === alertId)?.choices : undefined
+  const raw = tokenizeReply(shortcuts(timed ? timed[1] + 'wait' : normalized, choices))
   if (/help|status|^xo$/.test(raw)) return inquiry(run, raw)
   if (raw === 'e' || raw === 'execute')
     return {
