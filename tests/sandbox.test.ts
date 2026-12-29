@@ -55,6 +55,7 @@ test('obstructions preserve diagonal, cost and endpoint', () => {
   layout.rocks.push(route[1].i)
   next(run)
   next(run)
+  run.advance(3000)
   const report = u.report
   assert.ok(report)
   assert.deepEqual(trace(u, u.queue).route, route.slice(1))
@@ -189,6 +190,7 @@ test('return blockage preserves patrol, authorized detour retraces on next lap',
   for (let i = 0; i < 4; i++) next(r)
   r.layout.rocks.push(89)
   next(r)
+  r.advance(3000)
   assert.ok(u.report)
   assert.equal(u.e, 395)
   send(r, 'A1 navigate')
@@ -373,7 +375,7 @@ test('status reports live positions and pending instructions without advancing o
   const r = new Run(l)
   send(r, 'S1 E 3')
   send(r, 'S1 W')
-  r.advance(2000)
+  r.advance(5000)
   const snapshot = JSON.stringify([r.now, r.ships[0].queue, r.ships[0].e])
   assert.match(send(r, 's1status'), /H89.*399 energy.*A1.*queued.*west/)
   assert.equal(send(r, 'status xo'), send(r, 'XO status'))
@@ -389,7 +391,7 @@ test('help reflects available replies and held queues without changing orders', 
   assert.doesNotMatch(send(r, 'S1 help'), /S1 stop/)
   send(r, 'S1 E')
   send(r, 'S1 W')
-  r.advance(1000)
+  r.advance(4000)
   assert.match(send(r, 'help S1'), /A1.*Wait, Stop, Navigate/)
   send(r, 'A1 stop')
   assert.match(send(r, 's1help'), /S1 resume/)
@@ -416,4 +418,24 @@ test('leading H leaves commands, help and destination IDs intact', () => {
   assert.equal(send(run, 'H help S1'), send(run, 'help S1'))
   send(run, 'h g1as1, g1 e')
   assert.equal(run.ships[0].queue.length, 1)
+})
+
+test('blocked moves resume when another ship clears the route, without losing the queue', () => {
+  for (const command of ['S1 E', 'S1 m H89', 'S1 p H89']) {
+    const layout = fresh()
+    layout.ships.push({ id: 'S2', i: 88, e: 400 })
+    const run = new Run(layout)
+    const ship = run.ships[0]
+    send(run, command)
+    send(run, 'S1 W')
+    run.advance(900)
+    assert.equal(ship.action?.kind, 'retry')
+    assert.match(send(run, 'S1 status'), /waiting for the route/)
+    send(run, 'S2 E')
+    run.advance(2000)
+    assert.equal(ship.p.i, 88)
+    assert.equal(ship.e, 399)
+    assert.equal(ship.queue.at(-1)?.d, 3)
+    assert.equal(run.events.length, 0)
+  }
 })

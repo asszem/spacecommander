@@ -54,3 +54,6 @@ M1 · 006 Phase A
 - Urgent orders now clear earlier queued orders for each addressed ship while preserving any committed step and subsequent commands. Verified build, lint, 75 tests and Chromium checks.
 - Navigation now previews scheduled arrivals before drawing movement. Verified contested moves and coordinated translations, 75 tests, typecheck, lint, build and Chromium checks.
 - Released empty stop holds on new orders and kept patrol legs visible through incomplete waypoint input. Verified 76 tests, build, lint and Chromium including the plotted approach.
+- Hid routes and destination markers for unselected ships. Verified with canvas comparisons for patrol and move orders, Chromium navigation checks, build and lint.
+- Bare ship and group IDs now submit status requests. Verified alias equivalence, map inspection and keyboard completion with 76 tests, build, lint and Chromium checks.
+- Added configurable obstacle retries (three ticks), automatic recovery, active real-time wait durations and saved retry state. Verified 78 tests, build, lint and Chromium navigation checks.

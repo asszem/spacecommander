@@ -135,7 +135,15 @@ test('commanders explain group changes and acknowledge shared orders once', () =
   assert.match(send('g2as3'), /added S3 to G2/)
   assert.match(send('g2as3'), /S3 already belongs to G2/)
   assert.match(send('g2n Wing'), /G2 is now called 'Wing'/)
-  assert.match(send('g2'), /I have S1, S2 and S3 under my command/)
+  for (const id of ['s2', 'g2']) {
+    const status = parse(run, id + ' status')
+    for (const alias of [id, id + 's']) {
+      const request = parse(run, alias)
+      assert.equal(request.sender, status.sender)
+      assert.deepEqual(request.statusIds, status.statusIds)
+      assert.equal(request.commit!(), status.commit!())
+    }
+  }
   assert.equal(send('g2e').match(/move 1 hex east/g)?.length, 1)
   assert.match(send('g2d'), /disbanded G2.*keep their existing orders/)
   assert.ok(run.ships.every((u) => u.queue.length === 1))

@@ -1,5 +1,6 @@
 import { cells, width, height, step, neighbors, type Cell } from '../board'
 import { defaults, match } from '../config'
+import { accountWait, duration, retryObstacle } from './obstruction'
 import { resolveMoves } from './arrivals'
 import type { Arrival } from '../combat/motion'
 import { reserveApproaches } from './formation'
@@ -37,7 +38,8 @@ export type Order = {
 export type Pilot = Ship & {
   queue: Order[]
   action?: {
-    kind: 'move' | 'brake' | 'rest' | 'yield'
+    kind: 'move' | 'brake' | 'rest' | 'yield' | 'retry'
+    elapsedMs?: number
     start: number
     at: number
     move?: Arrival
@@ -238,16 +240,22 @@ export class Run {
     this.released.set(u.report.ref, this.now + match.reportCooldown)
     u.report = undefined
   }
+  private obstructed(u: Pilot, reason: string) {
+    if (!retryObstacle(u, this.now)) this.block(u, reason)
+  }
   private block(u: Pilot, reason: string, low = false, choices?: string[]) {
     let i = 1
     while (this.reports.some((r) => r.ref === 'A' + i) || (this.released.get('A' + i) ?? 0) > this.now) i++
     const order = u.queue[0]
     u.heading = undefined
-    u.action = undefined
+    const opening = u.action?.kind === 'retry'
+      ? `Captain, we have been waiting for ${duration(u.action.elapsedMs!)} at ${hex(u.p)}.`
+      : `Captain, we have stopped at ${hex(u.p)}.`
     const text =
-      `Captain, we have stopped at ${hex(u.p)}. ${reason} We have ${u.e} energy left. ` +
+      `${opening} ${reason} We have ${u.e} energy left. ` +
       `Our current order is “${describe(order)}”. ` +
       (low ? `Shall we recharge to ${match.recoveryReserve} energy and resume?` : 'How should we proceed?')
+    u.action = undefined
     u.report = {
       ship: u,
       order,
@@ -388,6 +396,7 @@ export class Run {
     }
     if (!o || u.held || u.rest || u.recover) return rest()
     const a = u.action
+    if (a?.kind === 'retry' && a.at > this.now) return
     if (a?.kind === 'yield' && !o.path && !o.formation?.claimed) return
     // A faster member can finish while this ship is already on its final approach.
     const claimed = o.formation?.claimed && o.path?.at(-1) === o.goal
@@ -400,19 +409,15 @@ export class Run {
     if (o.goal || o.follow || o.patrol) {
       if (!o.path || changed || (!o.patrol && o.path[0] && this.obstacle(o.path[0], u))) {
         const error = this.plan(u, o)
-        // A full ring can open up when its first member steps into the center.
-        // Allow one movement interval for that step before raising an alert.
-        if (error && o.formation && !o.formation.claimed && !o.tracked && !this.obstacle(o.goal!, u)) {
-          o.tracked = o.goal
-          u.action = { kind: 'yield', start: this.now, at: this.now + rules.tick }
-          return
+        if (error) {
+          if (o.follow && !this.entity(o.follow)) return this.block(u, error)
+          return this.obstructed(u, error)
         }
-        if (error) return this.block(u, error)
       }
       if (!o.left && o.entityId && this.entity(o.entityId) !== o.goal) {
         if (u.p !== o.goal) {
           const error = this.plan(u, o)
-          if (error) return this.block(u, error)
+          if (error) return this.obstructed(u, error)
         } else {
           const current = this.entity(o.entityId)
           return this.block(
@@ -442,7 +447,6 @@ export class Run {
         return this.prepare(u)
       }
       if (persistent(o) && u.e <= 1) return this.block(u, 'We need more energy to continue safely.', true)
-      if (o.patrol && this.obstacle(o.path![0], u)) return this.block(u, this.problem(u, o.path![0]))
     }
     const d = direction(u, o, 0),
       cruise = o.left > 1
@@ -455,6 +459,8 @@ export class Run {
     const start = this.now + prep,
       at = start + rules.travel + (cruise ? 0 : rules.decelerate)
     const to = step(u.p, d)
+    if (to && (o.patrol || a?.kind === 'retry') && this.obstacle(to, u))
+      return this.obstructed(u, this.problem(u, to))
     u.action = {
       kind: 'move',
       start,
@@ -495,11 +501,14 @@ export class Run {
     while (true) {
       const next = Math.min(...this.ships.map((u) => u.action?.at ?? Infinity))
       if (next > end) break
+      accountWait(this.ships, next - this.now, this.layout.ms)
       this.now = next
       const due = this.ships.filter((u) => u.action?.at === next)
       const results = resolveMoves(this.ships, this.layout, next)
       for (const u of due) {
         const a = u.action!
+        // Recheck after every simultaneous arrival has updated the board.
+        if (a.kind === 'retry') continue
         u.action = undefined
         if (a.kind === 'rest') {
           u.e++
@@ -520,7 +529,8 @@ export class Run {
           u.heading = undefined
           if (!u.interrupt) {
             if (o.goal || o.follow) o.path = undefined
-            else this.block(u, a.to ? this.problem(u, a.to) : 'We have reached the edge of the board.')
+            else if (a.to) this.obstructed(u, this.problem(u, a.to))
+            else this.block(u, 'We have reached the edge of the board.')
           }
         }
         if (u.interrupt) {
@@ -534,6 +544,7 @@ export class Run {
       this.ships = this.ships.filter((u) => u.e)
       this.schedule()
     }
+    accountWait(this.ships, end - this.now, this.layout.ms)
     this.now = end
   }
 }

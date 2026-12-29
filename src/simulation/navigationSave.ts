@@ -89,7 +89,9 @@ export function decodeRun(raw: string, layout: Layout) {
       report.order = ship.queue[0]
     } else {
       check(action && time(action.at) && action.at > run.now && time(action.start))
-      check(['move', 'rest', 'brake', 'yield'].includes(action.kind))
+      check(['move', 'rest', 'brake', 'yield', 'retry'].includes(action.kind))
+      if (action.kind === 'retry')
+        check(ship.queue.length && action.start <= run.now && Number.isFinite(action.elapsedMs) && action.elapsedMs! >= 0)
       if (action.kind === 'move') {
         check(ship.queue.length && action.move && action.move.members[0] === ship.id)
         check(Number.isInteger(action.move.d) && action.move.d >= 0 && action.move.d < 6)

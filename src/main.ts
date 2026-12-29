@@ -420,7 +420,8 @@ function advance(delta: number) {
   const due = run.ships.some((u) => u.action && u.action.at <= run.now + n)
   const completed = run.completedOrders
   run.advance(n)
-  if (run.completedOrders !== completed || run.events.length) saveProgress(run, add)
+  const waiting = due && run.ships.some((u) => u.action?.kind === 'retry')
+  if (waiting || run.completedOrders !== completed || run.events.length) saveProgress(run, add)
   if (run.events.length) refresh()
   else if (due) interpret()
   else if (run.ships.some((u) => u.action?.move)) paint()

@@ -30,7 +30,7 @@ test('restored reports retain active queue references and cooldowns', () => {
   layout.rocks.push(layout.ships[0].i + 1)
   const run = new Run(layout)
   parse(run, 'S1 E').commit!()
-  run.advance(2000)
+  run.advance(4000)
   const saved = restore(run)
   const report = saved.reports[0]
   assert.equal(report.ship, saved.ships[0])
@@ -53,7 +53,7 @@ test('legacy notifications and reuse timers load as alerts', () => {
   layout.rocks.push(layout.ships[0].i + 1)
   const run = new Run(layout)
   parse(run, 'S1 E').commit!()
-  run.advance(2000)
+  run.advance(4000)
   const data = JSON.parse(encodeRun(run))
   data.ships[0].report.ref = 'N1'
   data.released = [['N2', 4000]]
@@ -62,4 +62,23 @@ test('legacy notifications and reuse timers load as alerts', () => {
   assert.equal(saved.released.get('A2'), 4000)
   parse(saved, 'a1w').commit!()
   assert.equal(saved.reports.length, 0)
+})
+
+test('obstacle alerts count running time across speed changes, pauses and saves', () => {
+  const layout = fresh()
+  layout.rocks.push(88)
+  layout.ms = 1000
+  const run = new Run(layout)
+  parse(run, 'S1 E').commit!()
+  run.advance(1900)
+  run.paused = true
+  run.advance(60000)
+  const saved = restore(run)
+  saved.paused = false
+  saved.layout.ms = 1500
+  saved.advance(1999)
+  assert.equal(saved.reports.length, 0)
+  saved.advance(1)
+  assert.match(saved.reports[0].text, /waiting for 4 sec at H88.*asteroid.*H89/)
+  assert.equal(saved.ships[0].e, 400)
 })

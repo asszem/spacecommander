@@ -94,6 +94,7 @@ export function validateConfig(m = match, a = ai, c = controls, v = view) {
   )
   for (const key of ['watch', 'command'] as const) check('presentation', key, v[key] >= 0.25 && v[key] <= 4)
   check('match', 'recoveryReserve', Number.isSafeInteger(m.recoveryReserve) && m.recoveryReserve >= 2)
+  check('match', 'obstacleWaitTicks', Number.isSafeInteger(m.obstacleWaitTicks) && m.obstacleWaitTicks >= 0)
   check('match', 'reportCooldown', Number.isSafeInteger(m.reportCooldown) && m.reportCooldown > 0)
   for (const k of ['columns', 'rows', 'tickMs'] as const)
     check('match', k, Number.isInteger(m[k]) && m[k] >= (k === 'tickMs' ? 200 : 10))

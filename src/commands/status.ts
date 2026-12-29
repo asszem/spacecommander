@@ -22,7 +22,7 @@ export function shipDetails(u: Pilot, paused: boolean) {
             ? 'On hold'
             : u.recover
               ? 'Recharging to ' + match.recoveryReserve
-              : u.rest
+              : u.rest || u.action?.kind === 'retry'
                 ? 'Waiting'
                 : u.action?.kind === 'rest'
                   ? active?.follow
@@ -50,6 +50,7 @@ function summary(u: Pilot, run: Run) {
   else if (u.action?.kind === 'brake') lines.push('We are braking.')
   else if (u.held) lines.push('We are holding position until you tell us to resume.')
   else if (u.recover) lines.push(`We are recharging to ${match.recoveryReserve} energy.`)
+  else if (u.action?.kind === 'retry') lines.push('We are waiting for the route to clear.')
   else if (u.rest) lines.push('We are waiting before trying again.')
   else if (u.action?.kind === 'rest')
     lines.push(

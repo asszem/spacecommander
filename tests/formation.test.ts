@@ -50,6 +50,8 @@ test('later arrivals stay adjacent even after the first ship moves on', () => {
 
 test('an unreachable perimeter raises an alert and preserves the order', () => {
   const run = move([87, 80], neighbors[87].map((p) => p.i))
+  assert.equal(run.reports.length, 0)
+  run.advance(3000)
   assert.match(run.ships[1].report!.text, /free hex next to H88/)
   assert.equal(run.ships[1].queue[0].goal, cells[87])
 })

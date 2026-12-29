@@ -25,7 +25,7 @@ const guide = [
       'G1 [a]dd [a]ll · Include every live ship.',
       'G1 [n]ame Red Wing · Up to 20 characters.',
       'Gwing [s]tatus · Use four or more letters of a group name. Tab completes the ID after three.',
-      'G1 · List members. Use G1 in place of S1 for orders.',
+      'G1 · Show status for every member. Use G1 in place of S1 for orders.',
       'G1 [m]ove NE 3 · Order every member together.',
       'G1 [m]ove H12 · The first ship takes H12. The others stop on free neighboring hexes.',
       'G1 [d]isband · Remove the group.',
@@ -44,7 +44,7 @@ const guide = [
   [
     'Alert', 'Alert replies',
     [
-      'A1 [w]ait / [s]top / [n]avigate · Blocked route.',
+      'A1 [w]ait / [s]top / [n]avigate · Blocked ships retry once per tick before sending an alert.',
       'A1 [r]echarge / [rem]ain / [c]ancel · Low energy.',
       'A1 [f]ollow / [m]ove / [s]top · Target moved.',
     ],
@@ -105,7 +105,7 @@ export function help(run: Run, ship: Pilot) {
     id + ' m H12 · Navigate to a hex. Use a ship or asteroid ID for its current location.',
     id + ' patrol H12 H34 · Repeat between waypoints. One waypoint returns to the start.',
     target ? id + ' follow ' + target + ' · Stay beside a ship or asteroid.' : '',
-    id + ' status · Position, energy and orders.',
+    id + ' or ' + id + ' status · Position, energy and orders.',
     id + ' help · Available ship commands.',
     'Use m, p or f for short. Add ! to replace the active order and clear the queue.',
     ship.queue.length ? id + ' stop · End the order and hold the queue.' : '',

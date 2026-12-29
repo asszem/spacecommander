@@ -41,7 +41,7 @@ export function groupCommand(
   const id = address[1].toUpperCase()
   const group = groups.get(id)
   const sender = commander(id, group?.name)
-  const body = address[2]
+  const body = address[2] || 'status'
   const update = (members: string[], name: string, reply: string): Preview => {
     const next = { members, name }
     groups.set(id, next)
@@ -102,13 +102,10 @@ export function groupCommand(
       return update(group.members, name, `Captain, ${id} is now called '${name}'.`)
     }
     const members = liveMembers(run, group.members)
-    if (!body) {
-      const text = members.length
-        ? `Captain, I have ${shipList(members)} under my command.`
-        : `Captain, I have no ships left in ${id}.`
-      return { sender, text: sender + ' · ' + text, commit: () => text }
+    if (!members.length) {
+      const text = 'Captain, I have no ships left in ' + id + '.'
+      return /^(s|status)$/i.test(body) ? { sender, text, commit: () => text } : { text: sender + ' has no live ships.' }
     }
-    if (!members.length) return { text: sender + ' has no live ships.' }
     const orders = members.map((ship) => shipCommand(ship + ' ' + body))
     const { overlay, match, follow } = orders[0]
     const map = { overlay, match, follow }

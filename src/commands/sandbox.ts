@@ -89,7 +89,12 @@ export function parse(run: Run, input: string): Preview {
       if (/^g\d+\s*$/i.test(target.command) && target.command !== body)
         return { text: 'Add selected ships', resolvedCommand: prefix + target.command, groupMembers: ids }
     }
-    if (!multiple) return single(run, command)
+    if (!multiple) {
+      const draft = single(run, command)
+      // Keep directional targeting and Tab completion until the address is submitted.
+      if (!urgent && !body && draft.u) return { ...draft, ...inquiry(run, draft.u.id.toLowerCase() + ' status') }
+      return draft
+    }
 
     const unavailable = ids.find((id) => !run.ships.some((ship) => ship.id === id))
     if (unavailable) return { text: unavailable + ' is unavailable.', groupMembers: ids }
