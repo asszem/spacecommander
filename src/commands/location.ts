@@ -1,3 +1,4 @@
+import { movingShips } from '../simulation/arrivals'
 import { cells } from '../board'
 import { describe, hex, persistent, trace, type Run, type Pilot, type Order } from '../simulation/sandbox'
 import type { Preview } from './sandbox'
@@ -101,7 +102,7 @@ export function location(run: Run, raw: string, urgent: boolean): Preview {
 export function projected(run: Run, u: Pilot, urgent: boolean) {
   const a = u.action
   const committed: Order[] =
-    a?.move && run.now > a.start && a.to && !run.obstacle(a.to, u)
+    a?.move && run.now > a.start && a.to && movingShips(run.ships, run.layout).has(u.id)
       ? [{ d: u.queue[0].d, left: 1, path: [a.to] }]
       : []
   if (urgent) return committed

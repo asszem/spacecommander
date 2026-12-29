@@ -1,6 +1,7 @@
 import { cells, width, height, step, neighbors, type Cell } from '../board'
 import { defaults, match } from '../config'
-import { arrivals, type Arrival } from '../combat/motion'
+import { resolveMoves } from './arrivals'
+import type { Arrival } from '../combat/motion'
 import { reserveApproaches } from './formation'
 import type { Ship } from './state'
 
@@ -492,16 +493,7 @@ export class Run {
       if (next > end) break
       this.now = next
       const due = this.ships.filter((u) => u.action?.at === next)
-      const batch = due.flatMap((u) =>
-        u.action?.move && !this.layout.rocks.includes(u.action.to?.i ?? -1) ? [u.action.move] : [],
-      )
-      const results = arrivals(
-        batch,
-        new Map(this.ships.map((u) => [u.id, u])),
-        { ...defaults, seed: this.layout.seed },
-        next,
-        next,
-      )
+      const results = resolveMoves(this.ships, this.layout, next)
       for (const u of due) {
         const a = u.action!
         u.action = undefined

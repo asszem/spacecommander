@@ -1,3 +1,4 @@
+import { movingShips } from '../src/simulation/arrivals'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { fresh, Run, trace } from '../src/simulation/sandbox'
@@ -103,7 +104,13 @@ test('contested arrivals independent of order and compatible translations succee
     if (reverse) layout.ships.reverse()
     const run = new Run(layout)
     for (const u of run.ships) send(run, u.id + ' ' + (u.id === 'S1' ? 'E' : dir))
+    const origins = new Map(run.ships.map((u) => [u.id, u.p]))
+    const before = JSON.stringify(run.ships)
+    const moving = movingShips(run.ships, run.layout)
+    assert.equal(moving.size, dir === 'W' ? 1 : 2)
+    assert.equal(JSON.stringify(run.ships), before)
     next(run)
+    for (const u of run.ships) assert.equal(moving.has(u.id), u.p !== origins.get(u.id))
     return run.ships.map((u) => [u.id, u.e, u.p.i, u.wait?.bonus]).sort()
   }
   assert.deepEqual(race(false, 'W'), race(true, 'W'))
@@ -228,7 +235,8 @@ test('persistent safety, recovery, cancellation and expired references', () => {
       assert.match(send(r, 'S1 W'), /behind/)
       send(r, 'S1 W!')
       r.advance(1800)
-      assert.equal(u.p.i, 91)
+      assert.equal(u.p.i, 92)
+      assert.equal(u.queue.length, 0)
     } else {
       assert.equal(u.report?.ref, 'A1')
       assert.match(stale.commit!(), /expired/)

@@ -1,3 +1,4 @@
+import { movingShips } from '../simulation/arrivals'
 import { drawOrderLabels, drawOrderRoutes } from './orderMap'
 import type { MappedOrder } from '../commands/orderMap'
 import { cells, random, type Cell } from '../board'
@@ -7,6 +8,7 @@ import type { Preview } from '../commands/sandbox'
 const hull = new Path2D(silhouettes[0])
 export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrder[] = []) {
   base([], [])
+  const moving = movingShips(run.ships, run.layout)
   if (hover) dot(hover.x, hover.y, 0.78, '#78d8ff25')
   const inspected = new Set(mapped.map((order) => order.ship))
   for (const u of run.ships) {
@@ -52,7 +54,7 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
     for (const ship of run.ships) {
       occupied.add(ship.p.i)
       const action = ship.action
-      if (action?.to && run.now > action.start) occupied.add(action.to.i)
+      if (action?.to && moving.has(ship.id) && run.now > action.start) occupied.add(action.to.i)
     }
     c.strokeStyle = '#091528'
     c.lineWidth = 2
@@ -99,7 +101,7 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
   for (const u of run.ships) {
     let { x, y } = u.p
     const m = u.action
-    if (m?.move && m.to && !run.obstacle(m.to, u)) {
+    if (m?.move && m.to && moving.has(u.id)) {
       let f = Math.max(0, (run.now - m.start) / (m.at - m.start))
       const brake = !m.move.cruise
       if (u.heading === undefined) f = brake ? f * f * (3 - 2 * f) : f * f
