@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "pace": "node --import tsx scripts/pace.ts",
-    "dev": "vite",
+    "dev": "vite --host 127.0.0.1",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "build": "npm run typecheck && vite build --base=./",

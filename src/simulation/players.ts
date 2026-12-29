@@ -14,6 +14,7 @@ export class Crew {
   groups = new Map<string, { name: string; members: string[]; alwaysRecharge?: boolean }>()
   operations = new Map<string, Operation>()
   released = new Map<string, number>()
+  weaponAlerts: Report[] = []
   events: (Report | string | BridgeMessage)[] = []
   history: Message[] = []
   unread = new Set<Report>()
@@ -139,7 +140,7 @@ export class Players {
     return this.alerts(this.active)
   }
   alerts(owner: number) {
-    return [...new Set(this.ships.flatMap((u) => (u.owner === owner && u.report ? [u.report] : [])))]
+    return [...this.crews.get(owner)!.weaponAlerts, ...new Set(this.ships.flatMap((u) => (u.owner === owner && u.report ? [u.report] : [])))]
   }
   label(ship: Pilot, observer = this.active) {
     if (ship.owner === observer) return ship.id

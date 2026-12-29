@@ -44,7 +44,7 @@ export function chatCard(
   } else {
     card.className = 'alert'
     chatText(title, alertTitle(item))
-    if (item.members) card.classList.add('group-alert')
+    if (item.members || item.order.groupSender) card.classList.add('group-alert')
     chatMessage(card, item.text)
     if (item.answered) {
       card.classList.add('done')
@@ -55,7 +55,7 @@ export function chatCard(
       select.append(...title.childNodes)
       select.title = item.members ? 'Highlight affected group members' : 'Select this alert and highlight the sending ship'
       select.onclick = () => {
-        if (item.ship.report !== item) return
+        if (!item.weapon && item.ship.report !== item) return
         selectAlert(item.ref)
       }
       title.replaceChildren(select)
@@ -64,7 +64,7 @@ export function chatCard(
         const button = document.createElement('button')
         button.textContent = replyLabel(reply)
         button.onclick = () => {
-          if (item.ship.report === item) answer(item.ref + ' ' + replyLabel(reply))
+          if (item.weapon || item.ship.report === item) answer(item.ref + ' ' + replyLabel(reply))
         }
         card.append(button)
       }

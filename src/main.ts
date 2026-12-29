@@ -453,9 +453,9 @@ canvas.onclick = (e) => {
   const p = at(e)
   if (!p) return
   const ship = run.ships.find((u) => u.p === p)
-  const rock = run.layout.rocks.indexOf(p.i)
+  const rock = run.rocks.indexOf(p.i)
   const label = ship && run.label(ship)
-  const entity = label ?? (rock >= 0 ? run.layout.objectIds![rock] : undefined)
+  const entity = label ?? (rock >= 0 ? run.objects[rock] : undefined)
   const id =
     entity &&
     (preview.u || preview.memberPreviews) &&
@@ -464,7 +464,7 @@ canvas.onclick = (e) => {
       ? entity
       : preview.overlay
         ? 'H' + (p.i + 1)
-        : (label ?? (preview.follow && rock >= 0 ? run.layout.objectIds![rock] : undefined))
+        : (label ?? (preview.follow && rock >= 0 ? run.objects[rock] : undefined))
   if (!id) return
   const pos = input.selectionStart ?? 0
   const before = input.value.slice(0, pos)
@@ -490,14 +490,16 @@ function advance(delta: number) {
   const due = run.ships.some((u) => u.action && u.action.at <= run.now + n)
   const revision = run.alertRevision
   const completed = run.completedOrders
+  const effects=run.beams.length>0||run.ships.some(u=>u.rotation||u.weapons.length)
+  const charge=run.fleet.find(u=>u.id===selected)?.charge
   run.advance(n)
   const waiting = due && run.ships.some((u) => u.action?.kind === 'retry')
   const alertsChanged = revision !== run.alertRevision
   const pending = [...run.crews.values()].some(crew => crew.events.length)
   if (alertsChanged || waiting || run.completedOrders !== completed || pending) saveProgress(run, add)
   if (alertsChanged || pending) refresh()
-  else if (due) interpret()
-  else if (run.ships.some((u) => u.action?.move)) paint()
+  else if (due || (effects && (input.value||charge!==run.fleet.find(u=>u.id===selected)?.charge))) interpret()
+  else if (effects||run.ships.some((u) => u.action?.move)) paint()
 }
 document.onvisibilitychange = () => {
   previous = performance.now()
@@ -529,14 +531,16 @@ Object.assign(window, {
       player: run.player.name,
       players: run.players.map(p => ({name: p.name, color: p.color, unread: run.crews.get(p.id)!.unread.size})),
       groups: Object.fromEntries(run.groups),
-      objects: run.layout.objectIds,
-      rocks: run.layout.rocks,
+      objects: run.objects,
+      asteroidEnergy:run.rocks.map(i=>run.rockEnergy(i)),
+      beams:run.beams.length,
+      rocks: run.rocks,
       ships: run.ships.map((u) => u.owner !== run.active ? {id: run.label(u), i: u.p.i} : ({
         id: u.id,
         i: u.p.i,
-        e: u.e,
+        e: u.e, charge:u.charge, facing:u.facing/run.laser.rotation, weapons:u.weapons,
         queue: (u.interrupt ? [...u.interrupt, ...u.queue.slice(1)] : u.queue).map(describe),
-        report: u.report?.ref,
+        report: u.report?.ref??run.crew.weaponAlerts.find(r=>r.weapon?.amounts[u.id])?.ref,
         held: u.held,
       })),
       cursor: preview.cursor?.i,

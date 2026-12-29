@@ -1,3 +1,4 @@
+import { cancelWeapons } from '../simulation/weaponOrders'
 import { describe, type Run } from '../simulation/sandbox'
 import { resetDuty } from '../simulation/groupOperations'
 import type { Preview } from './sandbox'
@@ -15,6 +16,7 @@ export function groupQueue(run: Run, id: string, body: string): Preview | undefi
   if (body === '!') return {
     text: 'Cancel all group orders for ' + id,
     commit: () => {
+      cancelWeapons(run,run.fleet,id)
       run.operations.delete(id)
       run.schedule()
       return `I will cancel all group orders for ${id}. The ships will resume their individual queues.`

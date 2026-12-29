@@ -5,6 +5,9 @@
     "charge": 8,
     "floor": 3,
     "launch": 80,
+    "rotation": 200,
+    "reserve": 10,
+    "asteroid": 100,
     "interval": 20,
     "travel": 600,
     "accelerate": 150,
@@ -19,6 +22,7 @@
   },
   "$comments": {
     "surplus": "pierce or refund, locked at launch",
+    "laser": "Sandbox rotation per 60 degrees, reserve for PM and initial asteroid energy. Charge and launch use continuous clock units. Interval applies only to legacy beams.",
     "rules": "Durations in integer subticks. Charge is per point, launch follows preparation, interval is per beam point.",
     "xpScale": "XP at half maximum charge improvement and lottery bonus",
     "waitCap": "Maximum additional lottery weight for repeated losses at one destination",

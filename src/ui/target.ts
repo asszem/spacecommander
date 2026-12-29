@@ -53,7 +53,7 @@ export class Target {
       p.note = first.note
       return
     }
-    if (!p.u) return
+    if (!p.u || p.aim || p.follow && !p.route) return
     if (/\b(p|patrol)\b/i.test(value)) {
       const points = Array.from(value.matchAll(/\bh(\d+)\b/gi), (m) => cells[+m[1] - 1]).filter(Boolean)
       p.waypoints = points

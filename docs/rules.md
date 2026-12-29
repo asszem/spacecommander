@@ -1,4 +1,6 @@
-# Rules and decision log · v4
+# Historical battle rules and decision log · v4
+
+For the active sandbox, see [continuous laser combat](game-mechanics-plan.md#7-laser-combat-in-the-continuous-sandbox).
 
 The board uses axial q east and r southeast, with odd rows offset right. Deployment grows connected groups near perimeter anchors with a seeded rotation. Simulation state owns logical cells, integer available energy, stored charge and launched energy. The renderer interpolates separately.
 

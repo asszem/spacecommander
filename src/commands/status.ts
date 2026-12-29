@@ -1,3 +1,5 @@
+import { busy } from '../simulation/lasers'
+import { weaponStatus } from '../simulation/weaponOrders'
 import { commandGuide, guideText, selectionHelp, helpTopics } from './help'
 import { intervalLabel } from '../simulation/obstruction'
 import { match } from '../config'
@@ -36,10 +38,11 @@ export function shipDetails(u: Pilot, paused: boolean) {
                   : 'In progress'
   const items = [
     u.e + ' energy',
+    u.weapons.length ? weaponStatus(u) : '',
     u.duty === 'now' ? 'Individual assignment' : u.duty ? u.duty + (active ? ' order' : ' · Waiting for group') : '',
     ...(u.personal?.queue ?? []).map((order, i) => 'Individual Q' + (i + 1) + ' · ' + describe(order)),
     active ? 'Q1 · ' + describe(active) : '',
-    (paused ? 'Paused · ' : '') + state,
+    (paused ? 'Paused · ' : '') + (busy(u)&&u.action?.kind==='rest'?'Stationary':state),
     ...[...(u.interrupt ?? []), ...queue].map((order, i) => 'Q' + (i + 2) + ' · ' + describe(order)),
   ]
   return items.filter(Boolean)
@@ -48,6 +51,11 @@ export function shipDetails(u: Pilot, paused: boolean) {
 function summary(u: Pilot, run: Run) {
   const [active, ...remaining] = orderMap(run, u)
   const lines = [`We are at ${hex(u.p)} with ${u.e} energy remaining.`]
+  if (u.weapons.length) {
+    lines.push('Here is our weapon queue.\n' + u.weapons.map((s, i) =>
+      'QW' + (i + 1) + ' · ' + (i ? 'Fire ' + s.target + ' P' + s.power : weaponStatus(u))).join('\n'))
+  }
+  for(const r of run.crew.weaponAlerts) if(r.weapon?.amounts[u.id]) lines.push('We need your reply to '+r.ref+'.')
   const group = [...run.groups].filter(([, g]) => g.members.includes(u.id)).map(([id]) => id).join(', ')
   if (group) lines.push(u.duty === 'now' ? `We will rejoin ${group} after this assignment.` :
     u.duty && !active ? `We are waiting for the rest of ${u.duty}.` : `We belong to ${group}.`)
@@ -59,6 +67,7 @@ function summary(u: Pilot, run: Run) {
   else if (u.action?.kind === 'yield') lines.push('We are waiting for another ship to take position.')
   else if (u.action?.kind === 'brake') lines.push('We are braking.')
   else if (u.held) lines.push('We are holding position until you tell us to resume.')
+  else if (busy(u) && u.action?.kind === 'rest') lines.push('We are stationary while we prepare to fire.')
   else if (u.recover) lines.push(`We are recharging to ${match.recoveryReserve} energy.`)
   else if (u.action?.kind === 'retry') {
     lines.push('We are waiting for the route to clear.')
@@ -74,7 +83,7 @@ function summary(u: Pilot, run: Run) {
   if (u.interrupt) lines.push(u.interrupt.length ? 'We will switch orders after this step.' : 'We will stop after this step.')
   if (remaining.length)
     lines.push('We have queued these orders.\n' + remaining.map((o) => 'Q' + (o.index + 1) + ' · ' + o.description).join('\n'))
-  else lines.push('No further orders are queued.')
+  else if (!u.weapons.length) lines.push('No further orders are queued.')
   return lines.join(' ')
 }
 

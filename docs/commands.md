@@ -19,7 +19,7 @@ Each crew has its own S, G and A numbers, named ships and groups, history and al
 
 Type **Contact** or **C** to list other players by name. A unique prefix such as `cand` immediately shows András’s contact IDs. Enter expands it to `Contact András`. If several names match, choose one with Tab and Space. For example, `Contact András` might suggest `C1` and `C3`. This lookup issues no orders.
 
-Foreign ships appear as stable contacts in their owner's color. A ship you see as C1 could be its owner's S1. Only Move and Follow offer contacts as targets. `S1 m C1` records the contact’s current hex. `G1 f C1` tracks it as it moves. Use `S1FC12` for compact entry. You cannot command a contact, inspect its private status or add it to a group. A lost contact’s number stays reserved until New sandbox.
+Foreign ships appear as stable contacts in their owner's color. A ship you see as C1 could be its owner's S1. Move, Follow, Fire and Follow and Fire accept contacts. `S1 m C1` records the contact’s current hex. `G1 f C1` tracks it as it moves. Use `S1FC12` for compact entry. You cannot command a contact, inspect its private status or add it to a group. A lost contact’s number stays reserved until New sandbox.
 
 ## Command Panel terminology
 
@@ -68,6 +68,30 @@ Start with a ship or group ID. Suggestions omit unavailable actions.
 | <kbd>Sto</kbd>p | Stop a ship or pause the group queue, including its current order. | `G1Sto` |
 | <kbd>R</kbd>esume | Continue a held ship or group queue. | `S1R`, `G1R` |
 
+### Lasers and the weapon queue
+
+Type `S1F` to see **F**ollow, **Fi**re and **FF** Follow and Fire. The same shortcuts work with a group. Enter the action before the target. `S1FC3P30` is invalid because Follow takes no power. Use `S1FiC3P30` to shoot or `S1FFC3P30` to pursue and shoot. Each Fire order releases **one shot**.
+
+| Input | Effect |
+| --- | --- |
+| `S1FiC3PM` | Fire at C3 using Maximum Firepower. Leave a reserve of 10 at the start of charging. |
+| `S1 Fire C3 P 50%` | Spend half the free energy when charging begins, rounded down. Use 1–100%. |
+| `S1FiC3P30` | Spend exactly 30 energy. Zero, fractional and unaffordable shots are rejected. |
+| `S1FFC3P30` | Issue Follow and Fire together. The queues start independently. Continue following after the shot. |
+| `G1FiO2P50` | Each member independently fires at O2. Members without alignment wait silently. |
+| `S1FiS2P10` | Fire at a friendly ship. Friendly fire causes damage. |
+| `S1FiNEP30`, `S1FiH42P30` | Aim northeast or along the ray through H42. Only E, NE, NW, W, SW and SE are straight rays. |
+| `S1QW`, `G1QW` | Inspect Queue Weapon. QW1 is the first order. Tab cycles through choices. |
+| `S1QW2`, `S1QW2E`, `S1QW2D` | Execute the second shot early or delete it with D. Removing the active shot refunds its charge and advances the queue. |
+| `S1QWN` | Advance or resume a held weapon queue. |
+| `S1Di`, `G1Di` | Discharge immediately, even while paused. Return stored energy, cancel the current shot and hold remaining shots. **G1D** still disbands the group. |
+
+Fire tracks a ship, contact or asteroid. A hex or direction stays fixed. FF only accepts Follow targets. The ship turns while moving and charging. It must face the target along a straight ray to fire. Leaving the ray during final preparation preserves charge and resets the firing delay. The first object on the ray takes the entire hit, even if it is friendly. An empty ray wastes the shot.
+
+On an angle alert, **A1F** starts pursuit where possible, **A1W** keeps the current course and **A1C** cancels the shot. Charging continues while you decide. If an explicit shot would consume all energy, **A1Y** authorizes the displayed sacrifice and **A1C** declines. Use the actual alert ID. Maximum Firepower never authorizes a sacrifice.
+
+Q, Stop and Resume control navigation. QW controls shots. Group shots take priority over personal shots, returning charge before suspending a personal request. Each member serves overlapping groups in order. A leading or trailing `!` replaces the addressed queue, or both for FF. Bare `S1!` and `G1!` clear both kinds of orders in their respective scope.
+
 ### Queue actions after S1Q
 
 | Next level | Effect | Shortcut |
@@ -78,7 +102,7 @@ Start with a ship or group ID. Suggestions omit unavailable actions.
 
 ### Group priority and individual assignments
 
-Each group has its own queue. Group orders suspend individual queues until all group orders finish. A ship that finishes early waits for the remaining participants. A blocked ship can hold up the group until the commander’s alert is resolved. Patrol and follow orders continue until interrupted.
+Each group has its own navigation queue. Group navigation orders suspend individual navigation queues until all group orders finish. A ship that finishes early waits for the remaining participants. A blocked ship can hold up the group until the commander’s alert is resolved. Patrol and follow orders continue until interrupted.
 
 | Order for a grouped ship | Optional choice | Effect |
 | --- | --- | --- |

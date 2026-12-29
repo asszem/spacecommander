@@ -14,6 +14,10 @@ const examples: Record<string, string[]> = {
   ],
   patrol: ['[P]atrol H12 H34 · Repeat a route. With one waypoint, return to the start.'],
   follow: ['[F]ollow S2 · Stay beside a ship or asteroid.'],
+  fire: ['[Fi]re C1 [P] 30 · Fire once without changing course. PM leaves 10 energy. P50% uses half. Lethal shots need confirmation.'],
+  'follow and fire': ['[FF] Follow and Fire C1 P30 · Pursue and shoot once. Keep following.'],
+  discharge: ['[Di]scharge · Return charge immediately and hold remaining shots.'],
+  'queue weapon': ['[QW] Queue Weapon · Inspect shots. QW2 executes, QW2D deletes and QWN advances or resumes.'],
   queue: [
     '[Q]ueue · Inspect orders by position.',
     '[Q]ueue [N]ext · Start the next order or resume a held queue.',
@@ -56,7 +60,7 @@ export function rootCommands(paused: boolean, alerts: boolean, hexPrefix = false
 }
 
 const sections = ['Ship', 'Group', 'XO', 'Alert', 'Typing']
-const topics = [...sections, 'Status', 'Help', 'Move', 'Patrol', 'Follow', 'Queue', 'Stop', 'Resume', 'Add', 'Name', 'Disband', 'Execute']
+const topics = [...sections, 'Status', 'Help', 'Move', 'Patrol', 'Follow', 'Fire', 'Discharge', 'Queue', 'Stop', 'Resume', 'Add', 'Name', 'Disband', 'Execute']
 
 export function helpTopics(paused: boolean) {
   return topics.filter((topic) => paused || topic !== 'Execute')
@@ -122,6 +126,8 @@ export function commandGuide(paused: boolean, topic = '', multiplayer = false): 
     ...(paused && topic ? ['[E]xecute · Resume the simulation.'] : []),
   ])
   add('Alert', 'Alert replies', [
+    'A1 [F]ollow / [W]ait / [C]ancel · Pursue, keep your current course or cancel a shot.',
+    'A1 [Y]es / [C]ancel · Approve or decline a sacrificial shot.',
     'A1 [W]ait / [F]ind way / [C]ancel · Wait for clearance, detour or cancel a blocked order.',
     'A1 [W]ait 5s · Optionally report every 5 seconds. Use m for minutes.',
     'A1 [R]echarge / [S]tay at position / [C]ancel · Respond to low energy.',
@@ -144,8 +150,8 @@ export function guideText(sections: Guide) {
 
 export function selectionHelp(run: Run, id: string, ships: Pilot[]): Guide {
   const group = id.startsWith('G')
-  const target = run.fleet.find((u) => !ships.includes(u))?.id ?? run.contacts[0] ?? run.layout.objectIds?.[0]
-  const actions = availableActions(ships, group).filter((action) => action !== 'follow' || target)
+  const target = run.fleet.find((u) => !ships.includes(u))?.id ?? run.contacts[0] ?? run.objects[0]
+  const actions = availableActions(ships, group).filter((action) => !action.startsWith('follow') || target)
   const rows = orders(id, actions, target)
   if (group) return [{ heading: 'Groups', rows }]
   const ship = ships[0]

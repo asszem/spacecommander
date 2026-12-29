@@ -1,11 +1,20 @@
 import { identity, initialRoster, type Crew, type Message } from './players'
 import { attachReport } from './groupAlerts'
 import { cells, type Cell } from '../board'
-import { match } from '../config'
+import { match, defaults, validate } from '../config'
 import { Run, type Layout, type Order, type Pilot } from './sandbox'
 
 function encodeCrew(crew: Crew) {
   return {
+    weaponAlerts: crew.weaponAlerts.map(({ ship, ref, at, text, choices, order, weapon }) => ({
+      shipId: ship.id,
+      ref,
+      at,
+      text,
+      choices,
+      order,
+      weapon,
+    })),
     groups: [...crew.groups],
     operations: [...crew.operations],
     released: [...crew.released],
@@ -76,6 +85,10 @@ export function encodeRun(run: Run) {
   }))
   const data = {
     rules: match.version,
+    laser: run.laser,
+    asteroids: run.asteroids,
+    nextShot: run.nextShot,
+    beams: run.beams,
     layout: run.layout,
     now: run.now,
     paused: run.paused,
@@ -159,17 +172,73 @@ export function decodeRun(raw: string, layout: Layout) {
   const legacy = data.rules === 2
   if (legacy) data.operations = []
   check(
-    (legacy || data.rules === 3 || data.rules === 4 || data.rules === match.version) &&
+    (legacy || data.rules === 3 || data.rules === 4 || data.rules === 5 || data.rules === match.version) &&
       JSON.stringify(data.layout) === JSON.stringify(layout),
   )
   check(time(data.now) && typeof data.paused === 'boolean' && Array.isArray(data.ships))
   run.now = data.now
   run.paused = data.paused
   const ids = new Set(layout.ships.map(identity))
-  const occupied = new Set(layout.rocks)
+  if (data.rules === match.version) {
+    validate({ ...defaults, rules: data.laser })
+    run.laser = data.laser
+    check(time(data.nextShot) && data.nextShot > 0)
+    run.nextShot = data.nextShot
+    check(Array.isArray(data.beams) && data.beams.length <= 256)
+    run.beams = data.beams
+    for (const beam of run.beams) {
+      check(
+        time(beam.at) &&
+          beam.at <= run.now &&
+          time(beam.d) &&
+          beam.d < 6 &&
+          time(beam.power) &&
+          time(beam.damage),
+      )
+      for (const point of [beam.from, beam.to])
+        check(cells[point.i] && Number.isFinite(point.x) && Number.isFinite(point.y))
+    }
+    for (const [key, n] of Object.entries(data.asteroids)) {
+      check(layout.rocks.includes(Number(key)) && typeof n === 'number' && time(n) && n <= run.laser.asteroid)
+      run.asteroids[Number(key)] = n
+    }
+  }
+  const occupied = new Set(run.rocks)
   const reports = new Map(run.players.map((p) => [p.id, [] as Run['reports']]))
   for (const ship of data.ships as Pilot[]) {
     ship.owner ??= 1
+    if (data.rules !== match.version) Object.assign(ship, { weapons: [], facing: 0, rotation: 0, charge: 0 })
+    check(
+      time(ship.charge) &&
+        time(ship.facing) &&
+        ship.facing < 6 * run.laser.rotation &&
+        Number.isInteger(ship.rotation) &&
+        Math.abs(ship.rotation) <= 3 * run.laser.rotation &&
+        Array.isArray(ship.weapons),
+    )
+    check(!ship.charge || (ship.weapons[0]?.amount ?? 0) >= ship.charge)
+    check(new Set(ship.weapons.map((s) => s.id)).size === ship.weapons.length)
+    for (const [i, s] of ship.weapons.entries()) {
+      check(time(s.id) && s.id > 0 && s.id < run.nextShot && /^(M|[1-9]\d*%?)$/.test(s.power))
+      check(
+        s.key
+          ? run.targetKey(s.target, ship.owner) === s.key
+          : /^(E|W|NE|NW|SE|SW)$/.test(s.target) ||
+              (/^H\d+$/.test(s.target) && cells[Number(s.target.slice(1)) - 1]),
+      )
+      if (s.power.endsWith('%')) check(parseInt(s.power) <= 100)
+      if (s.amount !== undefined) check(!i && time(s.amount) && s.amount > 0)
+      for (const flag of [s.tracking, s.approved, s.ready])
+        if (flag !== undefined) check(typeof flag === 'boolean')
+      check(!s.approved || s.power !== 'M')
+      if (i || ship.weaponHeld)
+        check(s.amount === undefined && !s.ready && !s.approved && !s.chargeAt && !s.fireAt)
+      if (s.chargeAt) check(!s.ready && s.amount && s.amount > ship.charge)
+      for (const deadline of [s.chargeAt, s.fireAt])
+        if (deadline !== undefined) check(!i && time(deadline) && deadline > run.now)
+      if (s.fireAt) check(s.ready && !s.chargeAt)
+      if (s.ready) check(s.amount === ship.charge || (s.approved && s.amount === ship.charge + 1))
+    }
     const active = reports.get(ship.owner)
     check(active && ids.delete(identity(ship)) && onBoard(ship.p) && !occupied.has(ship.p.i))
     if (ship.alwaysRecharge !== undefined) check(typeof ship.alwaysRecharge === 'boolean')
@@ -233,8 +302,34 @@ export function decodeRun(raw: string, layout: Layout) {
   for (const [owner, crew] of run.crews) {
     const state = saved.get(owner)
     check(state)
+    for (const { shipId, ...card } of state.weaponAlerts ?? []) {
+      const ship = run.ships.find((u) => u.owner === owner && u.id === shipId)
+      check(ship && card.weapon && card.weapon.id === ship.weapons[0]?.id && /^A\d+$/.test(card.ref))
+      check(
+        time(card.at) && card.at <= run.now && typeof card.text === 'string' && Array.isArray(card.choices),
+      )
+      check(
+        card.choices.join() ===
+          (card.weapon.lethal ? 'Yes,Cancel' : ship.weapons[0].key ? 'Follow,Wait,Cancel' : 'Wait,Cancel'),
+      )
+      check(!reports.get(owner)!.some((r) => r.ref === card.ref))
+      for (const [id, n] of Object.entries(card.weapon.amounts))
+        check(
+          time(n) &&
+            run.ships.some((u) => u.owner === owner && u.id === id && u.weapons[0]?.id === card.weapon!.id),
+        )
+      const report = { ...card, ship }
+      crew.weaponAlerts.push(report)
+      reports.get(owner)!.push(report)
+    }
     restoreMessages(crew, reports.get(owner)!, state)
     restoreGroups(run, owner, crew, state, legacy)
+    for (const u of run.ships.filter((u) => u.owner === owner)) {
+      for (const s of u.weapons) {
+        if (s.group) check(crew.groups.get(s.group)?.members.includes(u.id))
+        if (s.key) check(run.entity(s.target, owner, s.key) && s.key !== identity(u))
+      }
+    }
   }
   return run
 }

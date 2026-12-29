@@ -34,8 +34,8 @@ export function parameters(run: Run, input: string, preview: Preview) {
   if (/^(HELP|STATUS)$/.test(id) && verb === 'S') return hint(id, ...live)
   if (id === 'S' || id === 'SHIP') return hint('Ship', ...live)
   if (id === 'A') return hint(id, ...run.reports.map((r) => r.ref))
-  if (id === 'O') return hint(id, ...(run.layout.objectIds ?? []))
-  if (id === 'H') return hint(id, ...cells.filter((p) => !run.layout.rocks.includes(p.i)).map(hex))
+  if (id === 'O') return hint(id, ...run.objects)
+  if (id === 'H') return hint(id, ...cells.filter((p) => !run.rocks.includes(p.i)).map(hex))
   if (!verb && !/^(XO|GROUP|G|HELP|STATUS)$/.test(id) && /^[A-Z]+$/.test(id)) {
     const matches = root.filter((option) => option.toUpperCase().startsWith(id))
     if (matches.length) return hint('', ...matches)
@@ -105,9 +105,10 @@ export function parameters(run: Run, input: string, preview: Preview) {
     if (namePrefix.test(clean)) return
   }
   if (!group && !ships.length) return
-  const targets = [...live.filter((s) => !memberIds?.includes(s)), ...run.contacts, ...(run.layout.objectIds ?? [])]
+  if(verb==='F'&&!values.length&&!input.endsWith(' '))return hint(selection?.ids.join(' ')??id,'Follow','Fire','Follow and Fire')
+  const targets = [...live.filter((s) => !memberIds?.includes(s)), ...run.contacts, ...run.objects]
   const options = availableActions(ships, group).filter((action) =>
-    action === 'combine' ? groups.length > 1 : action !== 'follow' || targets.length,
+    action === 'combine' ? groups.length > 1 : !action.startsWith('follow') || targets.length,
   )
   const address = selection && selection.ids.length > 1
     ? selection.ids.join(' ')
@@ -142,7 +143,7 @@ export function parameters(run: Run, input: string, preview: Preview) {
     return hint(
       clean.slice(0, destination.index).trimEnd(),
       ...cells
-        .filter((p) => !run.layout.rocks.includes(p.i))
+        .filter((p) => !run.rocks.includes(p.i))
         .map(hex)
         .filter((t) => t.startsWith(prefix)),
     )

@@ -1,3 +1,5 @@
+import { weaponCommand } from './weapon'
+import { cancelWeapons } from '../simulation/weaponOrders'
 import { contactCommand, playerCommand } from './player'
 import { individual } from './individual'
 import { enqueueGroup } from '../simulation/groupOperations'
@@ -25,6 +27,7 @@ export const short = ['e', 'ne', 'nw', 'w', 'sw', 'se', 'n', 's']
 const aliases = new Map([...short, ...headings.slice(0, 8)].map((s, i) => [s, i % 8]))
 aliases.set('right', 0).set('left', 3).set('up', 6).set('down', 7)
 export type Preview = {
+  aim?: {target:string;key?:string}
   switchId?: number
   contactName?: string
   contactChoices?: Preview['playerChoices']
@@ -96,9 +99,11 @@ function parseOrders(run: Run, input: string): Preview {
     command = command.replace(/^\s*((?:g(?:roup)?\s*\d+\s*)+)![ \t]*(?=\S)/i, '!$1 ')
     const urgentGroup = /^\s*!\s*g/i.test(command)
     const address = groupAddress(urgentGroup ? command.replace(/^\s*!\s*/, '') : command, groups)
+    const weapon = weaponCommand(run,(urgentGroup?'!':'')+address.command,groups)
+    if(weapon)return weapon
     const spaced = separateTokens(address.command).trim()
     if (/^!?\s*c\d|^g\d+\s+(?:add|a|remove)\s+.*\bc\d/i.test(spaced) && !namedAddition(spaced))
-      return { text: 'A contact belongs to another player. Use it as a Move or Follow target.' }
+      return { text: 'A contact belongs to another player. Use it as a Move, Follow or Fire target.' }
     const combine = combineGroups(run, groups, spaced, urgentGroup)
     if (combine) return combine
     // Joint moves enqueue one operation per selected group.
@@ -286,6 +291,7 @@ function interpret(run: Run, input: string): Preview {
     return {
       u, text, recognized: id + ' cancel all orders',
       commit: () => {
+        cancelWeapons(run,[u])
         if (u.personal) u.personal.queue.length = 0
         run.issue(u, [], 'replaceAll')
         return id + ' · Yes, Captain. We will cancel all orders and stop after any step already underway.'

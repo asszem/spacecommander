@@ -68,6 +68,10 @@ function markShortcut(span: HTMLElement, display: string, choice: Choice, paused
   if (idNumber) key = idNumber
   else if (topic) key = topicKey(label, paused)
   else if (word === 'stop' && !reply) key = label.slice(0, 3)
+  else if (word === 'fire') key='Fi'
+  else if (word === 'follow and fire') key='FF'
+  else if (word === 'queue weapon') key='QW'
+  else if (word === 'discharge') key='Di'
   else if (word === 'recalculate route') key = 'Rc'
   else if (word === 'xo' || short.includes(word)) key = label
   else if (word.startsWith('next h')) key = 'H'
@@ -122,11 +126,11 @@ export function showHint(
     target.append(span)
     if (kind !== 'note' || !preview.statusIds) return
     const members = preview.statusIds
-    for (const { ref, ship, members: affected } of run.reports) {
-      if (!members.includes(ship.id) && !affected?.some((m) => members.includes(m.ship.id))) continue
+    for (const { ref, ship, members: affected, weapon, order } of run.reports) {
+      if (!members.includes(ship.id) && !members.some(id => weapon?.amounts[id]) && !affected?.some((m) => members.includes(m.ship.id))) continue
       const badge = document.createElement('span')
       badge.className = 'active-alert'
-      badge.textContent = 'Alert ' + ref + (affected ? ' · ' + ship.duty : members.length > 1 ? ' · ' + ship.id : '')
+      badge.textContent = 'Alert ' + ref + (order.groupSender ? ' · ' + order.groupSender.split(' ')[0] : members.length > 1 ? ' · ' + ship.id : '')
       tintIds(badge)
       span.append(' ', badge)
     }
@@ -154,7 +158,7 @@ export function showHint(
           : direction >= 0 ? commandCase(headings[direction]) : longForm(label)
         part('recognized', display, choice)
       } else part('missing', label, choice)
-      if (label.toLowerCase() === 'wait') part('suggestion', waitHint)
+      if (!preview.report?.weapon && label.toLowerCase() === 'wait') part('suggestion', waitHint)
     })
     if (cycle.length) part('suggestion', 'Tab / ⇧ Tab · Space to accept')
     else if (preview.playerChoices || preview.commit || preview.sender || preview.report || preview.text.includes('unavailable'))

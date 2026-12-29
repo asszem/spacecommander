@@ -1,6 +1,6 @@
 # Space Commander
 
-M1 navigation sandbox with [007 Phase A](prompts/007-players-and-ownership.md) local players and [006 Phase A](prompts/006-continuous-navigation-and-persistent-orders.md) superseding the timing and order rules in [mechanics 0.1.1](docs/game-mechanics-plan.md). Use Node 26 and npm (tested with 26.15 and 12.2).
+[008 Phase A](prompts/008-fire.md) laser combat sandbox with [007 Phase A](prompts/007-players-and-ownership.md) local players and [006 Phase A](prompts/006-continuous-navigation-and-persistent-orders.md) superseding the timing and order rules in [mechanics 0.1.2](docs/game-mechanics-plan.md). Use Node 26 and npm (tested with 26.15 and 12.2).
 
 ```sh
 npm ci
@@ -14,6 +14,12 @@ Open **Players** to pause and manage human players. Give each a distinct name an
 Each player sees their own S1 and other players’ ships as numbered contacts. Colors follow owners. Try `S1 f C1`, switch using the **Crew channel** selector or `Player Anna`, then move Anna’s S1. Both crews continue operating on one shared clock. With multiple players, `Player Anna Maria rename` changes the active player’s name to Anna Maria. See the [command reference](docs/commands.md) for matching, privacy and shortcuts.
 
 Reload restores the active player and private channels. Restart keeps the roster, starting ships and contact numbers. New sandbox keeps the players and gives the active player one centered S1 with fresh numbering. Reset local storage returns to a single Captain. Existing single-player saves belong to Captain.
+
+## Fire!
+
+Place an asteroid to the east of S1 on the same row. Try `S1FiO1P60` and `S1FiO1P40` and resume with `E`. The two hits destroy a fresh asteroid. Restart restores it. Use `S1QW` to inspect shots and `S1Di` to return stored energy immediately.
+
+Try `S1FFC1P30` with a second player. Your ship follows C1, turns its nose while moving and fires once when aligned. Free energy and stored charge appear below the hull, separated by a vertical bar. Only free energy absorbs hits. Follow continues until interrupted or the target is destroyed. See [lasers and the weapon queue](docs/commands.md#lasers-and-the-weapon-queue).
 
 ## Navigation
 

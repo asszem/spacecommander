@@ -1,3 +1,5 @@
+import { aim,lane } from '../simulation/lasers'
+import { drawBeams,drawCharge } from './laser'
 import { movementProgress } from './movement'
 import { drawOrderLabels, drawOrderRoutes, patrolArrow } from './orderMap'
 import type { MappedOrder } from '../commands/orderMap'
@@ -47,13 +49,26 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
     c.globalAlpha = 1
   }
   drawOrderRoutes(mapped)
+  for(const u of run.fleet){
+    if(preview.u!==u&&!preview.groupMembers?.includes(u.id)&&!inspected.has(u.id))continue
+    const shot=preview.aim??u.weapons[0]
+    if(!shot)continue
+    const {d}=aim(run,u,shot)
+    if(d<0)continue
+    const {p,id}=lane(run,u,d)
+    c.save()
+    c.setLineDash([.18,.12])
+    line(u.p,p,'#ffb25b',.06)
+    if(id)dot(p.x,p.y,.85,'#ff814744')
+    c.restore()
+  }
   if (preview.overlay) {
     // Use whole font sizes so small labels survive browser font rounding.
     c.save()
     c.scale(1 / 32, 1 / 32)
     c.textAlign = 'center'
     c.textBaseline = 'middle'
-    const occupied = new Set(run.layout.rocks)
+    const occupied = new Set(run.rocks)
     if (preview.waypoints || preview.memberPreviews) {
       for (const draft of preview.memberPreviews ?? [preview])
         for (const point of draft.route ?? []) occupied.add(point.i)
@@ -77,7 +92,7 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
     }
     c.restore()
   }
-  for (const i of run.layout.rocks) {
+  for (const i of run.rocks) {
     const { x, y } = cells[i]
     c.save()
     if (preview.overlay) {
@@ -102,7 +117,9 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
     c.textAlign = 'center'
     c.font = 'bold .48px system-ui'
     c.fillStyle = preview.follow ? '#fff39c' : 'white'
-    c.fillText(run.layout.objectIds![run.layout.rocks.indexOf(i)], x, y + 0.14, 1.1)
+    c.fillText(run.objects[run.rocks.indexOf(i)], x, y + 0.07, 1.1)
+    c.font='bold .35px system-ui'
+    c.fillText(String(run.rockEnergy(i)),x,y+.47,1)
     c.restore()
   }
   for (const u of run.ships) {
@@ -134,9 +151,9 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
     c.strokeStyle = sender ? '#ffe378' : own && u.report ? '#ff9672' : preview.u === u || preview.follow ? '#ffe09b' : ink
     c.lineWidth = 0.05
     c.stroke()
-    const next = own ? trace(u, u.queue.slice(0, 1)).route[0] : m?.move && m.to
+    if(own)drawCharge(u)
     c.save()
-    if (next) c.rotate(Math.atan2(next.y - u.p.y, next.x - u.p.x) + Math.PI / 2)
+    c.rotate(Math.PI/2 - Math.PI*u.facing/(3*run.laser.rotation))
     c.scale(0.008, 0.008)
     c.strokeStyle = backdrop(ink)
     c.lineWidth = 5
@@ -155,10 +172,11 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
     c.fillText(id, 0, -0.58, 1.22)
     c.font = 'bold .4px system-ui'
     c.fillStyle = u.e <= 5 ? '#ff9672' : '#edf6ff'
-    if (own) c.fillText(String(u.e), 0, 0.56, 1.2)
+    if (own) c.fillText(u.weapons.length?u.e+' | '+u.charge:String(u.e), 0, 0.56, 1.32)
     c.restore()
   }
 
+  drawBeams(run)
   drawOrderLabels(mapped)
   for (const point of preview.waypoints ?? []) {
     dot(point.x, point.y, 0.39, '#ffe09b33')

@@ -1,3 +1,4 @@
+import { laserBrowser } from './laser-browser'
 import { playersBrowser } from './players-browser'
 import { chromium } from 'playwright'
 import { createServer } from 'node:http'
@@ -165,8 +166,8 @@ try {
     assert.equal(await recognized.textContent(), 'Ship1 Move')
   }
   await input.fill('S1')
-  assert.deepEqual(await options.allTextContents(), ['Status', 'Help', 'Move', 'Patrol', 'Queue', 'Name'])
-  assert.deepEqual(await options.locator('kbd').allTextContents(), ['S', 'H', 'M', 'P', 'Q', 'N'])
+  assert.deepEqual(await options.allTextContents(), ['Status', 'Help', 'Move', 'Patrol', 'Fire', 'Discharge', 'QW Queue weapon', 'Queue', 'Name'])
+  assert.deepEqual(await options.locator('kbd').allTextContents(), ['S', 'H', 'M', 'P', 'Fi', 'Di', 'QW', 'Q', 'N'])
   assert.equal(await options.locator('kbd').first().evaluate(node => getComputedStyle(node).backgroundColor), 'rgb(0, 0, 0)')
   await tab('S1', 'S1 Status ')
   await tab('S1 Mo', 'S1 Move ')
@@ -548,7 +549,7 @@ try {
   assert.equal(await page.locator('#chat article:last-child b').innerText(), "G1 'Blue Fleet' commander")
   assert.equal(await page.locator('#chat article:last-child b .chat-name').textContent(), "'Blue Fleet'")
   await input.fill('G1')
-  for (const value of ['Status', 'Help', 'Move', 'Patrol', 'Add', 'Name', 'Disband']) {
+  for (const value of ['Status', 'Help', 'Move', 'Patrol', 'Fire', 'Discharge', 'Queue weapon', 'Add', 'Name', 'Disband']) {
     await input.press('Tab')
     assert.equal(await input.inputValue(), 'G1 ' + value + ' ')
   }
@@ -1037,6 +1038,7 @@ try {
   await click('restart')
   assert.equal(await progress(), null)
   await playersBrowser(page)
+  await laserBrowser(page)
   assert.deepEqual(errors, [])
   console.log('Navigation browser checks passed')
 } finally {

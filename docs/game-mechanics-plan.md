@@ -1,6 +1,6 @@
 # Space Commander · Game mechanics plan
 
-**Version 0.1.1 · 29 December 2026 · Design record**
+**Version 0.1.2 · 29 December 2026 · Design record**
 
 The first playable experiment asks whether commanding one ship feels satisfying. The player plots a burn, sees the ship execute it, hears from the crew when something changes and issues the next order. The same loop should work with several ships without forcing the player to monitor each one continuously.
 
@@ -19,7 +19,7 @@ This is a rulebook and design record. It makes no claim that any rule has been i
 | M3 · Formations | Connect ships and coordinate movement and energy | Does grouping reduce micromanagement and create tactical choices? |
 | Later | Introduce competing players, crew progression and autonomous strategies | Which choices are worth delegating? |
 
-Only M1 is active. No teams, autonomous ship decisions, training, combat, victory checks or connected formations. A ship follows explicit orders. Deterministic route finding runs only on a Navigate instruction. Keep the large battlefield, keyboard input, crew channel and essential playback controls. Defer the tactical tabs, subtick timeline and tutorial. The game still resolves timing internally.
+The active sandbox covers continuous navigation, local human players and the single-shot portion of M2. No teams, autonomous ship decisions, training, healing, victory checks or connected formations. A ship follows explicit orders. Deterministic route finding runs only on a Navigate instruction. Keep the large battlefield, keyboard input, crew channel and essential playback controls. Defer the tactical tabs, subtick timeline and tutorial. The game still resolves timing internally.
 
 ## 2. Setting up the board
 
@@ -150,9 +150,17 @@ If no reply arrives, keep the blocked order suspended. **Trial.** Grant no recha
 - If a timer expires while an A3 reply is being typed, preserve the draft and flag it for review. Never redirect it to a different ship just because A3 has been reused. Restarting clears all old references.
 - Use alert IDs for actionable items. Keep simple acknowledgements short and unnumbered. A report should reduce the number of commands and facts the player must remember.
 
-## 7. Preserved rules for later stages
+## 7. Laser combat in the continuous sandbox
 
-These decisions remain part of the full game design. They are outside M1.
+[008 Phase A](../prompts/008-fire.md) supersedes the older combat design below. Navigation, turning and charging run concurrently. Each ship has an independent weapon queue. See the [command reference](commands.md#lasers-and-the-weapon-queue) for targeting, power and replies.
+
+In configuration/combat.json, rules.charge costs 8 simulation units per energy point, rules.rotation costs 200 per 60° and rules.launch takes 80 after charge and aim are ready together. These settings and rules.reserve (10 for PM) and rules.asteroid (100 starting energy) are integers from 1 through 10000. Changes apply to new runs. The historical interval and surplus settings do not affect sandbox shots.
+
+Movement settles before firing at equal timestamps. All eligible shots launch together, then damage applies instantly to first contacts. Zero free energy destroys the object. Stored charge cannot absorb damage. A surviving emitter gets its store back on cancellation. A stationary ship may regenerate while holding a completed charge. Each approved sacrificial shot pays its final point at launch. No autonomous pursuit or repeat fire.
+
+### Historical battle design
+
+The following subsections record the earlier phased simulator and deferred ideas.
 
 ### Timing and combat
 
@@ -189,3 +197,5 @@ For each trial, record the plan version, setup, exact orders, expected outcome, 
 **0.1.0** · Established the navigation sandbox, short ship and alert IDs, conversational orders and the distinction between current trials and deferred game rules. No manual validation recorded yet.
 
 **0.1.1** · Removed head-on exchanges. Patrols use a passing route or wait for clearance.
+
+**0.1.2** · Recorded the continuous sandbox’s concurrent navigation, turning and single-shot laser rules.

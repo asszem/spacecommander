@@ -15,7 +15,7 @@ function uniquePrefix(prefix: string, words: readonly string[]) {
 
 export function actionOrder(group: boolean) {
   return [
-    'status', 'help', 'move', 'patrol', 'follow',
+    'status', 'help', 'move', 'patrol', 'follow', 'fire', 'follow and fire', 'discharge', 'queue weapon',
     ...(group ? [] : ['queue']),
     'stop', 'resume',
     ...(group ? ['add', 'name', 'disband', 'recalculate route', 'combine', 'queue', 'remove'] : ['name']),
@@ -36,6 +36,7 @@ export function groupVerb(body: string, ships: Pilot[]) {
   const prefix = body.toLowerCase()
   const options = availableActions(ships, true)
   // Preserve explicit shortcuts and the status/stop ambiguity.
+  if (prefix === 'd') return 'disband'
   if (prefix === 'rc') return 'recalculate route'
   if (['r', 're'].includes(prefix) && options.includes('resume')) return 'resume'
   if (['s', 'st', 'n', 'a', 'm', 'p', 'f'].includes(prefix)) return body
