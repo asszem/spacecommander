@@ -89,6 +89,14 @@ export function parse(run: Run, input: string): Preview {
     const selection = shipSelection(spaced)
     if (!selection) return single(run, command)
     const { ids, multiple, urgent, body } = selection
+    const alertId = /^(a\d+)\b/i.exec(body)?.[1].toUpperCase()
+    if (!urgent && !multiple && alertId) {
+      const report = run.reports.find((r) => r.ref === alertId)
+      if (!report) return { text: 'No active alert with that number.' }
+      if (report.ship.id !== ids[0]) return { text: 'Alert belongs to ' + report.ship.id }
+      const resolvedCommand = alertId + body.slice(alertId.length)
+      return { ...single(run, resolvedCommand), resolvedCommand }
+    }
     if (!urgent && /^g/i.test(body)) {
       const target = groupAddress(body, groups)
       const prefix = ids.join(' ') + ' '
@@ -196,7 +204,9 @@ function interpret(run: Run, input: string): Preview {
   const interval = timed ? Number(timed[3]) * (timed[4].startsWith('m') ? 60000 : 1000) : 0
   if (timed && (!interval || !Number.isSafeInteger(interval)))
     return { text: 'Use a positive whole interval, such as A1w5sec or A1w2min.' }
-  const raw = tokenizeReply(shortcuts(timed ? timed[1] + timed[2] : normalized))
+  const alertId = /^(a\d+)\b/.exec(normalized)?.[1].toUpperCase()
+  const choices = alertId ? run.reports.find((report) => report.ref === alertId)?.choices : undefined
+  const raw = tokenizeReply(shortcuts(timed ? timed[1] + timed[2] : normalized, choices))
   if (/help|status|^xo$/.test(raw)) return inquiry(run, raw)
   if (raw === 'e' || raw === 'execute')
     return {

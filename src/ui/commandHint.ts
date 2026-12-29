@@ -76,6 +76,15 @@ export function showHint(
     span.className = kind
     span.textContent = text
     target.append(span)
+    if (kind !== 'note' || !preview.statusIds) return
+    const members = preview.statusIds
+    for (const { ref, ship } of run.reports) {
+      if (!members.includes(ship.id)) continue
+      const badge = document.createElement('span')
+      badge.className = 'active-alert'
+      badge.textContent = 'Alert ' + ref + (members.length > 1 ? ' · ' + ship.id : '')
+      span.append(' ', badge)
+    }
   }
   const next = cycle.length ? { accepted: '', options: cycle } : choices(run, input, preview)
   if (next.options.length) {

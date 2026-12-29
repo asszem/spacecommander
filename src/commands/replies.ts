@@ -1,6 +1,6 @@
 const labels = new Map([
   ['recharge', 'Recharge and resume'],
-  ['remain', 'Remain at position'],
+  ['remain', 'Stay at position'],
   ['cancel', 'Cancel order'],
   ['navigate', 'Find way'],
 ])
@@ -16,6 +16,10 @@ const commands = new Map(
 export function replyTitle(command: string) {
   return replyLabel(command).replace(/\b[a-z]/g, (letter) => letter.toUpperCase())
 }
+
+// Keep previous command history usable after the label change.
+commands.set('remain_at_position', 'remain')
+commands.set('stay', 'remain')
 
 // Join only known reply phrases, leaving native input editing and other commands untouched.
 export function tokenizeReply(input: string) {

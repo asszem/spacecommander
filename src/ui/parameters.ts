@@ -57,12 +57,12 @@ export function parameters(run: Run, input: string, preview: Preview) {
   if (/^(HELP|STATUS)$/.test(id) && !verb) return hint(id, 'Ship', 'XO')
   if (/^A\d+$/.test(id)) {
     const report = run.reports.find((r) => r.ref === id)
-    if (report && !preview.commit) {
+    if (report && (!preview.commit || (report.choices.includes('Remain') && /^[SR]$/.test(args.at(-1) ?? '')))) {
       const attached = verb === report.ship.id
       const prefix = args.slice(attached ? 1 : 0).join(' ').replaceAll('_', ' ')
       return hint(
         attached ? id + ' ' + verb : id,
-        ...report.choices.filter((c) => c.toUpperCase().startsWith(prefix) || replyLabel(c).toUpperCase().startsWith(prefix)),
+        ...report.choices.filter((c) => replyLabel(c).toUpperCase().startsWith(prefix)),
       )
     }
     return
@@ -93,6 +93,8 @@ export function parameters(run: Run, input: string, preview: Preview) {
   const address = selection?.multiple
     ? selection.ids.join(' ')
     : input.trim().replace(/^!\s*/, '').split(/\s+/)[0].replace(/!$/, '')
+  if (selection && !selection.multiple && verb === 'A' && !values.length && ships[0].report)
+    return hint('A', ships[0].report.ref)
   if (selection && /^(G|GROUP)$/.test(verb)) return hint(address, 'Group number', ...groups)
   if (selection && /^G\d+$/.test(verb) && !values.length) return hint(address + ' ' + verb, 'Add')
   if (selection && /^G\d+$/.test(verb) && /^(A|ADD)$/.test(values.join(' ')))

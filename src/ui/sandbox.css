@@ -328,6 +328,11 @@ article.outgoing {
   border-radius: 4px;
 }
 
+#hint .active-alert {
+  display: inline-block;
+  margin-top: 3px;
+}
+#hint .active-alert,
 #chat .chat-alert-id {
   background: #ffe378;
   color: #302509;

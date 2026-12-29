@@ -52,7 +52,7 @@ export function expandCommand(input: string) {
 }
 
 // Only expand a shortcut in a position where it has one meaning.
-export function shortcuts(input: string) {
+export function shortcuts(input: string, alertChoices?: string[]) {
   const request = /^(s(?:hip)?\d+|g\d+|xo)\s+(h|s|r|sto)$/.exec(input)
   if (request) {
     const verbs: Record<string, string> = {
@@ -67,7 +67,7 @@ export function shortcuts(input: string) {
   if (!reply) return input
   const verbs: Record<string, string> = {
     w: 'wait',
-    s: 'stop',
+    s: alertChoices?.includes('Remain') ? 'remain' : 'stop',
     n: 'navigate',
     r: 'recharge',
     rem: 'remain',

@@ -322,13 +322,13 @@ export class Run {
     } else if (reply === 'remain') u.held = true
     else if (reply === 'recharge') u.recover = true
     else return 'That reply is unavailable, Captain.'
-    this.resolve(u, reply)
+    this.resolve(u, reply === 'remain' ? 'Stay at position' : reply)
     this.schedule()
     return (
       u.id +
       ' · ' +
       (reply === 'remain'
-        ? 'We will hold position. Use ' + u.id + ' resume or stop.'
+        ? 'We will stay at our current position. Use ' + u.id + ' resume or stop.'
         : 'We will recharge to ' + match.recoveryReserve + ' energy and resume.')
     )
   }

@@ -482,3 +482,41 @@ test('Find way retries detours and reports a persistent blockage once', () => {
   assert.equal(run.ships[0].p.i, 89)
   assert.equal(run.reports.length, 0)
 })
+
+test('ship-first alert addresses resolve only for the reporting ship', () => {
+  const layout = fresh()
+  layout.rocks.push(88)
+  layout.ships.push({ id: 'S2', i: 20, e: 100 })
+  const run = new Run(layout)
+  send(run, 'S1 E')
+  run.advance(4000)
+  for (const address of ['s1a1', 'Ship1 A1', 'S1 A1']) {
+    assert.equal(parse(run, address).report, run.reports[0])
+    for (const suffix of ['w', 'w5sec', 'n', ' Find way', 'c']) {
+      const reply = parse(run, address + suffix)
+      assert.ok(reply.commit)
+      assert.equal(reply.text, parse(run, 'A1' + suffix).text)
+    }
+  }
+  assert.equal(parse(run, 'S2A1c').commit, undefined)
+  assert.equal(parse(run, 'S1A2w').commit, undefined)
+  send(run, 'S1A1w5sec')
+  assert.equal(run.ships[0].action?.reportEveryMs, 5000)
+  assert.equal(parse(run, 'S1A1c').commit, undefined)
+})
+
+test('energy alerts accept Stay at position and the S shortcut without cancelling the queue', () => {
+  for (const reply of ['A1s', 'A1 stay', 'A1 Stay at position', 'S1A1s', 'A1 remain at position']) {
+    const layout = fresh()
+    layout.ships[0].e = 2
+    const run = new Run(layout)
+    send(run, 'S1 p H94')
+    run.advance(5000)
+    const ship = run.ships[0]
+    const order = ship.queue[0]
+    assert.match(send(run, reply), /stay at our current position/)
+    assert.equal(ship.held, true)
+    assert.equal(ship.report, undefined)
+    assert.equal(ship.queue[0], order)
+  }
+})
