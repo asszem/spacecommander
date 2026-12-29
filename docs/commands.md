@@ -126,6 +126,8 @@ Ship status and map labels use current queue positions, starting with Q1 for the
 | `S1!` | Cancel all active and queued orders for S1 |
 | `S1E3!` | Ship1 Clear the queue and move east 3 hexes |
 
+Patrol arrows show the direction of travel along the plotted route. They reverse when the ship starts the return leg.
+
 Directions are `E`, `NE`, `N`, `NW`, `W`, `SW`, `S` and `SE`. A number after a direction is a distance. A number immediately after Move is a hex ID. Use `S1 M S 3` or `S1MSouth3` for three hexes south.
 
 ## Group commands

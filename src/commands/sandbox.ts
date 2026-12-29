@@ -39,6 +39,7 @@ export type Preview = {
   batch?: Preview[]
   memberPreviews?: Preview[]
   approach?: number
+  patrolStart?: number
   overlay?: boolean
   follow?: boolean
   match?: string

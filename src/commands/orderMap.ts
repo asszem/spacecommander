@@ -9,6 +9,7 @@ export type MappedOrder = {
   targets: Cell[]
   description: string
   label: string
+  patrol: boolean
   blocked: boolean
 }
 
@@ -53,6 +54,7 @@ export function orderMap(run: Run, ship: Pilot): MappedOrder[] {
       targets,
       start: trail ? trail[0] : start,
       route: trail ? [...trail.slice(1), start, ...route] : route,
+      patrol: !!order.patrol,
       blocked: blocked || edge,
     }
   })

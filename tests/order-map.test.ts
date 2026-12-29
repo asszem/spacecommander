@@ -32,3 +32,17 @@ test('group move shows hex IDs while drafting and filters the destination', () =
   assert.equal(parse(run, 'g1m92').match, 'H92')
   assert.equal(parse(run, 'g1n Move').overlay, undefined)
 })
+
+test('patrol markers skip prior moves and reverse with the patrol', () => {
+  const run = new Run(fresh())
+  const ship = run.ships[0]
+  parse(run, 'S1 E 2').commit!()
+  const draft = parse(run, 'S1 Patrol H93')
+  assert.equal(draft.patrolStart, 2)
+  draft.commit!()
+  assert.deepEqual(orderMap(run, ship).map(order => order.patrol), [false, true])
+  run.advance(run.layout.ms * 4)
+  const [back] = orderMap(run, ship)
+  assert.ok(back.patrol)
+  assert.deepEqual([back.start, ...back.route].map(point => point.i), [92, 91, 90, 89])
+})

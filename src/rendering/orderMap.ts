@@ -1,9 +1,26 @@
-import { width, height } from '../board'
+import { width, height, type Cell } from '../board'
 import type { MappedOrder } from '../commands/orderMap'
 import { ctx as c, dot, line } from './arena'
 
 function color(order: MappedOrder) {
   return order.blocked ? '#ff9672' : order.index ? '#a8caff' : '#ffe09b'
+}
+
+// Place the tip inside the receiving hex, clear of the departing ship.
+export function patrolArrow(from: Cell, to: Cell, ink: string) {
+  if (from.i === to.i) return
+  c.save()
+  c.translate(to.x, to.y)
+  c.rotate(Math.atan2(to.y - from.y, to.x - from.x))
+  c.beginPath()
+  c.moveTo(-0.2, 0)
+  c.lineTo(-0.65, -0.22)
+  c.lineTo(-0.55, 0)
+  c.lineTo(-0.65, 0.22)
+  c.closePath()
+  c.fillStyle = ink
+  c.fill()
+  c.restore()
 }
 
 export function drawOrderRoutes(orders: MappedOrder[]) {
@@ -14,6 +31,7 @@ export function drawOrderRoutes(orders: MappedOrder[]) {
     c.setLineDash(order.index ? [0.19, 0.13] : [])
     for (const point of order.route) {
       line(last, point, ink, 0.08)
+      if (order.patrol) patrolArrow(last, point, ink)
       last = point
     }
     for (const target of order.targets) {

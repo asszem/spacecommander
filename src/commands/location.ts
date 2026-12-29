@@ -90,6 +90,7 @@ export function location(run: Run, raw: string, urgent: boolean): Preview {
     text: text + note,
     recognized: text,
     note,
+    patrolStart: patrol ? ahead.length : undefined,
     route: [...ahead, ...(copy.path ?? [])],
     approach: copy.approach ? ahead.length + copy.approach : 0,
     danger: u.e,

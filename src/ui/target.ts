@@ -60,6 +60,7 @@ export class Target {
       // Keep completed legs visible while the next waypoint is incomplete or unreachable.
       if (!p.route?.length || (points.length && p.route.at(-1) !== points.at(-1))) {
         const route = trace(p.u, projected(run, p.u, value.includes('!'))).route
+        p.patrolStart = route.length
         for (const [i, point] of points.entries()) {
           const leg = run.search(p.u, route.at(-1) ?? p.u.p, point)
           if (!leg) break

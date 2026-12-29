@@ -1,5 +1,5 @@
 import { movingShips } from '../simulation/arrivals'
-import { drawOrderLabels, drawOrderRoutes } from './orderMap'
+import { drawOrderLabels, drawOrderRoutes, patrolArrow } from './orderMap'
 import type { MappedOrder } from '../commands/orderMap'
 import { cells, random, type Cell } from '../board'
 import { base, color as shipColor, ctx as c, dot, line, silhouettes } from './arena'
@@ -17,6 +17,7 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
     const order = member ? (preview.memberPreviews ?? preview.batch)?.findLast((item) => item.u === u) : undefined
     const draft = order?.route ?? (preview.u === u && preview.route)
     const { route, edge } = draft ? { route: draft, edge: false } : trace(u, u.queue.slice(0, 1))
+    const patrolStart = draft ? (order ?? preview).patrolStart : u.queue[0]?.patrol ? 0 : undefined
     let last = u.p,
       blocked = false
     for (const [i, p] of route.entries()) {
@@ -31,7 +32,8 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
               : shipColor(u.id)
       c.globalAlpha = blocked ? 0.45 : 1
       line(last, p, color, 0.055)
-      dot(p.x, p.y, 0.1, color)
+      if (patrolStart !== undefined && i >= patrolStart) patrolArrow(last, p, color)
+      else dot(p.x, p.y, 0.1, color)
       if (obstacle || i === route.length - 1 || i + 1 === u.e) {
         dot(p.x, p.y, 0.7, color + '20')
         c.strokeStyle = color
