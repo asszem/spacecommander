@@ -115,6 +115,7 @@ export function groupCommand(
     }
     const first = orders[0].issuedOrders?.[0]
     const goal = first?.entityId ? undefined : first?.goal
+    const urgent = body.endsWith('!') && !!first
     const shared = goal && orders.length > 1
     const formation = shared ? { claimed: false } : undefined
     for (const preview of orders) {
@@ -128,16 +129,18 @@ export function groupCommand(
       ...map,
       cursor: goal,
       statusIds: orders[0].statusIds && members,
-      text: sender + ' · ' + body + ' · ' + members.join(', '),
+      text: sender + ' · ' + body + ' · ' + members.join(', ') +
+        (urgent ? ' · Clears all group and individual orders for these ships.' : ''),
       commit: () => {
         const replies = orders.map((order) => order.commit!().replace(/^S\d+ · /, ''))
+        const cleared = urgent ? "I've cleared all group and individual orders for " + shipList(members) + '. ' : ''
         if (shared)
-          return `Captain, the first ship to reach ${hex(goal)} will take that hex. The others will take free neighboring hexes.`
+          return cleared + `Captain, the first ship to reach ${hex(goal)} will take that hex. The others will take free neighboring hexes.`
         if (!orders[0].sender && replies.every((reply) => reply === replies[0]))
           return (
-            `I've passed your order to ${shipList(members)}. ` + replies[0].replace(/^Yes, Captain\. /, '')
+            cleared + `I've passed your order to ${shipList(members)}. ` + replies[0].replace(/^Yes, Captain\. /, '')
           )
-        return replies.map((reply, i) => members[i] + ' Bridge\n' + reply).join('\n')
+        return cleared + replies.map((reply, i) => members[i] + ' Bridge\n' + reply).join('\n')
       },
     }
   }

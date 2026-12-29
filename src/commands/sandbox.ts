@@ -56,6 +56,8 @@ export function parse(run: Run, input: string): Preview {
   const groups = new Map(run.groups)
   const group = (value: string) => groupCommand(run, groups, value, (order) => single(run, order))
   const batch = commands.map((command): Preview => {
+    // Accept the priority marker immediately after the selected group IDs too.
+    command = command.replace(/^\s*((?:g(?:roup)?\s*\d+\s*)+)![ \t]*/i, '!$1 ')
     const urgentGroup = /^\s*!\s*g/i.test(command)
     const address = groupAddress(urgentGroup ? command.replace(/^\s*!\s*/, '') : command, groups)
     let spaced = separateTokens(address.command).trim()
@@ -78,7 +80,7 @@ export function parse(run: Run, input: string): Preview {
       }
       if (!/^g\d+\s+/i.test(spaced) || groupAdd.test(spaced) || namePrefix.test(spaced))
         return { text: 'Use ! with a movement order.' }
-      return group(spaced + '!')
+      return { ...group(spaced + '!'), resolvedCommand: '!' + spaced }
     }
     if (address.matches) return { text: 'Choose a group with Tab.', groupChoices: address.matches }
     if (/^g/i.test(spaced)) {

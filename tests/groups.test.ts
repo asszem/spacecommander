@@ -253,3 +253,18 @@ test('selected ships can name a group and move with compact distances or destina
     assert.equal(ship.queue[0].left, 3)
   }
 })
+
+test('urgent group commands clear mixed queues and preserve orders submitted afterwards', () => {
+  for (const command of ['G1!mn3', 'G1 ! move N 3', 'g1mn3!', '!g1mn3']) {
+    const run = fleet()
+    parse(run, 'g1as1s2, g2as2s3, S1 E, G1 W, G2 NE, S2 NW').commit!()
+    const draft = parse(run, command)
+    assert.deepEqual(run.ships.map((ship) => ship.queue.length), [2, 3, 1])
+    assert.match(draft.text, /Clears all group and individual orders/)
+    assert.match(draft.commit!(), /cleared all group and individual orders for S1 and S2/)
+    parse(run, 'S1 E').commit!()
+    assert.deepEqual(run.ships.map((ship) => ship.queue.map(({ d, left }) => [d, left])), [
+      [[6, 3], [0, 1]], [[6, 3]], [[1, 1]],
+    ])
+  }
+})

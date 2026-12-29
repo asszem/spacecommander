@@ -86,6 +86,7 @@ export function showHint(
       span.append(' ', badge)
     }
   }
+  const waitHint = 'Optional report interval (e.g. 5s or 2m)'
   const next = cycle.length ? { accepted: '', options: cycle } : choices(run, input, preview)
   if (next.options.length) {
     part('recognized', next.accepted ? recognizedLabel(next.accepted) : '')
@@ -100,6 +101,7 @@ export function showHint(
           : direction >= 0 ? headings[direction] : longForm(label)
         part('recognized', display)
       } else part('missing', label)
+      if (label.toLowerCase() === 'wait') part('suggestion', waitHint)
     })
     if (cycle.length) part('suggestion', 'Tab / ⇧ Tab · Space to accept')
     else if (preview.commit || preview.sender || preview.report || preview.text.includes('unavailable'))
@@ -123,6 +125,8 @@ export function showHint(
         : 'Move · Patrol · Follow · Status · Help'
       : preview.missing,
   )
+  if (preview.report?.choices.includes('Wait') && /\b(?:w|wait)\s*$/i.test(input))
+    part('suggestion', waitHint)
   if (preview.completion && !input.endsWith(' ')) part('suggestion', 'Tab ↹ ' + preview.completion.trim())
   if (preview.waypoints && !preview.commit) part('note', preview.text + ' · ' + preview.note)
   else if (preview.report || preview.commit || preview.execute || preview.invalidTarget)

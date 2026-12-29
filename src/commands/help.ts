@@ -28,6 +28,7 @@ const guide = [
       'Gwing [s]tatus · Use four or more letters of a group name. Tab completes the ID after three.',
       'G1 · Show status for every member. Use G1 in place of S1 for orders.',
       'G1 [m]ove NE 3 · Order every member together.',
+      'G1!mNE3 · Clear every member’s group and individual orders, then move northeast three hexes.',
       'G1 [m]ove H12 · The first ship takes H12. The others stop on free neighboring hexes.',
       'G1 [d]isband · Remove the group.',
       'G [l]ist · Ask the XO for all groups and their ships.',
