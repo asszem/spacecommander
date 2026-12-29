@@ -82,6 +82,7 @@ export function decodeRun(raw: string, layout: Layout) {
   const active = [] as Run['reports']
   for (const ship of data.ships as Pilot[]) {
     check(ids.delete(ship.id) && onBoard(ship.p) && !occupied.has(ship.p.i))
+    if (ship.alwaysRecharge !== undefined) check(typeof ship.alwaysRecharge === 'boolean')
     if (ship.name !== undefined)
       check(typeof ship.name === 'string' && !!ship.name.trim() && [...ship.name].length <= 20)
     occupied.add(ship.p.i)
@@ -100,6 +101,7 @@ export function decodeRun(raw: string, layout: Layout) {
       check(!action && ship.queue.length && /^A\d+$/.test(report.ref))
       check(typeof report.text === 'string' && Array.isArray(report.choices))
       check(report.choices.every((choice) => typeof choice === 'string'))
+      if (report.choices.join() === 'Recharge,Remain,Cancel') report.choices.splice(1, 0, 'Always')
       if (report.choices.join() === 'Wait,Stop,Navigate') report.choices = ['Wait', 'Navigate', 'Cancel']
       report.ship = ship
       report.order = ship.queue[0]
@@ -130,6 +132,7 @@ export function decodeRun(raw: string, layout: Layout) {
     check(/^G\d+$/.test(id) && typeof group.name === 'string' && [...group.name].length <= 20)
     check(Array.isArray(group.members) && group.members.every((member: string) =>
       layout.ships.some((ship) => ship.id === member)))
+    if (group.alwaysRecharge !== undefined) check(typeof group.alwaysRecharge === 'boolean')
     check(!run.groups.has(id))
     if (legacy) group.members = group.members.filter((member: string) => !assigned.has(member))
     for (const member of group.members) {

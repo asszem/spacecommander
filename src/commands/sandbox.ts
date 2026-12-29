@@ -303,7 +303,7 @@ function interpret(run: Run, input: string): Preview {
     d: number | undefined,
     n: number | undefined,
     verb = ''
-  const reply = () => ['wait', 'stop', 'navigate', 'recharge', 'remain', 'cancel', 'resume'].includes(verb)
+  const reply = () => ['wait', 'stop', 'navigate', 'recharge', 'always', 'remain', 'cancel', 'resume'].includes(verb)
   const recognized = () =>
     [
       ref?.ref,
@@ -361,7 +361,7 @@ function interpret(run: Run, input: string): Preview {
     } else if ((token === 'hex' || token === 'hexes') && /^\d+$/.test(previous)) {
       if (token !== (n === 1 ? 'hex' : 'hexes')) return error('Use 1 hex or multiple hexes.')
     } else if (
-      ['move', 'm', 'wait', 'stop', 'navigate', 'recharge', 'remain', 'cancel', 'resume'].includes(token) &&
+      ['move', 'm', 'wait', 'stop', 'navigate', 'recharge', 'always', 'remain', 'cancel', 'resume'].includes(token) &&
       !verb
     )
       verb = token
@@ -477,7 +477,7 @@ function interpret(run: Run, input: string): Preview {
       sender: r.order.groupSender,
       groupMembers,
       recognized: recognized(),
-      note: searching ? 'Search for an open route' : verb === 'recharge' ? r.text : undefined,
+      note: searching ? 'Search for an open route' : verb === 'recharge' || verb === 'always' ? r.text : undefined,
       completion,
       text:
         (r.order.groupSender ?? ship.id) +

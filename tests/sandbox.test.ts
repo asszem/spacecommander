@@ -531,7 +531,7 @@ test('every displayed alert reply accepts all prefixes without Tab in its own co
   const report = run.reports[0]
   for (const [choices, labels] of [
     [['Wait', 'Navigate', 'Cancel'], ['Wait', 'Find way', 'Cancel order']],
-    [['Recharge', 'Remain', 'Cancel'], ['Recharge and resume', 'Stay at position', 'Cancel order']],
+    [['Recharge', 'Always', 'Remain', 'Cancel'], ['Recharge and resume', 'Always recharge', 'Stay at position', 'Cancel order']],
     [['Follow', 'Move', 'Stop'], ['Follow', 'Move', 'Stop']],
   ]) {
     report.choices = choices

@@ -56,6 +56,7 @@ export type Pilot = Ship & {
   }
   interrupt?: Order[]
   recover?: boolean
+  alwaysRecharge?: boolean
   vertical?: number
   next?: number
   held?: boolean
@@ -156,7 +157,7 @@ export const persistent = (o: Order) => !!(o.follow || o.patrol)
 const rules = defaults.rules
 export class Run {
   operations = new Map<string, Operation>()
-  groups = new Map<string, { name: string; members: string[] }>()
+  groups = new Map<string, { name: string; members: string[]; alwaysRecharge?: boolean }>()
   ships: Pilot[]
   now = 0
   paused = false
@@ -285,7 +286,7 @@ export class Run {
       text: order.groupSender ? `${hex(u.p)} · ${u.e} energy · ${describe(order)}. ${reason}` : text,
       ref: 'A' + i,
       at: this.now,
-      choices: choices ?? (low ? ['Recharge', 'Remain', 'Cancel'] : ['Wait', 'Navigate', 'Cancel']),
+      choices: choices ?? (low ? ['Recharge', 'Always', 'Remain', 'Cancel'] : ['Wait', 'Navigate', 'Cancel']),
     })
     this.alertRevision++
     if (!active.includes(card)) this.events.push(card)
@@ -297,6 +298,12 @@ export class Run {
   }
   answer(r: Report, reply: string, reportEveryMs = 0) {
     if (r.ship.report !== r || r.ship.queue[0] !== r.order) return 'That alert has expired, Captain.'
+    if (reply === 'always') {
+      if (!r.choices.includes('Always')) return 'That reply is unavailable, Captain.'
+      const owner = r.members ? this.groups.get(r.ship.duty!) : r.ship
+      if (!owner) return 'That alert has expired, Captain.'
+      owner.alwaysRecharge = true
+    }
     if (r.members) return groupReply(this, r, reply, reportEveryMs, (u) => this.answerOne(u, reply, reportEveryMs))
     return this.answerOne(r.ship, reply, reportEveryMs)
   }
@@ -329,10 +336,12 @@ export class Run {
         ? 'Yes, Captain. We found an open route and will continue the order.'
         : 'Yes, Captain. We will look for an open route and report back if the way stays blocked.')
     } else if (reply === 'remain') u.held = true
-    else if (reply === 'recharge') u.recover = true
+    else if (reply === 'recharge' || reply === 'always') u.recover = true
     else return 'That reply is unavailable, Captain.'
-    this.resolve(u, reply === 'remain' ? 'Stay at position' : reply)
+    this.resolve(u, reply === 'remain' ? 'Stay at position' : reply === 'always' ? 'Always recharge' : reply)
     this.schedule()
+    if (reply === 'always')
+      return `${u.id} · We will recharge to ${match.recoveryReserve} energy and resume now and whenever our energy runs low on personal orders.`
     return (
       u.id +
       ' · ' +
@@ -522,7 +531,13 @@ export class Run {
         u.queue.shift()
         return this.prepare(u)
       }
-      if (persistent(o) && u.e <= 1) return this.block(u, 'We need more energy to continue safely.', true)
+      if (persistent(o) && u.e <= 1) {
+        const owner = o.groupSender ? this.groups.get(u.duty!) : u
+        if (!owner?.alwaysRecharge) return this.block(u, 'We need more energy to continue safely.', true)
+        u.heading = undefined
+        u.recover = true
+        return rest()
+      }
     }
     const to = step(u.p, direction(u, o, 0))
     if (!to && a?.reportEveryMs !== undefined) return this.obstructed(u, 'We have reached the edge of the board.')

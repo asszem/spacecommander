@@ -70,3 +70,25 @@ test('different decisions stay separate and holding a group preserves its other 
   assert.ok(run.ships.every((u) => u.held))
   assert.deepEqual(run.reports, [route])
 })
+
+for (const group of [false, true]) {
+  test(`Always recharge repeats after reload for ${group ? 'group' : 'personal'} patrols only`, () => {
+    const run = new Run({ ...fresh(), ships: [{ id: 'S1', i: 82, e: 1 }] })
+    parse(run, group ? 'G1aa, G1 patrol H84 H85' : 'S1 patrol H84 H85').commit!()
+    parse(run, group ? 'A1A' : 'A1 Always recharge').commit!()
+    assert.ok(run.ships[0].recover)
+    const saved = decodeRun(encodeRun(run), run.layout)
+    const ship = saved.ships[0]
+    assert.equal(!!ship.alwaysRecharge, !group)
+    assert.equal(!!saved.groups.get('G1')?.alwaysRecharge, group)
+    saved.advance(11000)
+    assert.equal(ship.e, 12)
+    assert.ok(ship.action?.move)
+    saved.advance(11000)
+    assert.ok(ship.recover)
+    assert.equal(saved.reports.length, 0)
+    saved.advance(11000)
+    assert.ok(ship.action?.move)
+    assert.equal(saved.events.length, 0)
+  })
+}

@@ -205,11 +205,14 @@ The alert determines the meaning of each shortcut. Select a ship or group to see
 | Route blocked | `A1F` | Find way around the obstacle |
 | Route blocked | `A1C` | Cancel order |
 | Low energy | `A1R` | Recharge and resume |
+| Low energy | `A1A` | Always recharge |
 | Low energy | `A1S` | Stay at position |
 | Low energy | `A1C` | Cancel order |
 | Target moved | `A1F` | Follow the target |
 | Target moved | `A1M` | Move to the target’s new position |
 | Target moved or lost | `A1S` | Stop |
+
+**Always recharge** (`A1A` or `A1 Always recharge`) recharges now and remembers the choice for future low-energy stops on patrol and follow orders. The affected ships stop at 1 energy, recharge to the recovery reserve (12 by default), then resume. A group choice applies to group orders, including future members. A personal choice applies only to that ship’s individual orders. The choice survives reload until restart. **Recharge and resume** applies once.
 
 **Wait** keeps the original order and resumes automatically as soon as the route clears. An optional positive whole number with `s`, `sec`, `m` or `min` sets the reporting interval. For example, `A1W5sec` and `A1 Wait 5 sec` are equivalent. Reports repeat only while blocked, require no reply and pause with the simulation. Without an interval, the ship waits silently until clearance.
 

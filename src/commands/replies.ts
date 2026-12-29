@@ -1,5 +1,6 @@
 const labels = new Map([
   ['recharge', 'Recharge and resume'],
+  ['always', 'Always recharge'],
   ['remain', 'Stay at position'],
   ['cancel', 'Cancel order'],
   ['navigate', 'Find way'],

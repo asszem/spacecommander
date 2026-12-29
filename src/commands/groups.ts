@@ -46,7 +46,7 @@ export function combineGroups(run: Run, groups: Run['groups'], input: string, ur
   if (option && !retain && !clear)
     return { text: 'Choose Retain orders or Clear orders.', commandOptions }
   const members = [...new Set(ids.flatMap((id) => groups.get(id)!.members))]
-  const combined = { name: first.name, members }
+  const combined = { ...first, members }
   const live = liveMembers(run, members)
   groups.set(into, combined)
   for (const id of sources) groups.delete(id)
@@ -96,7 +96,7 @@ export function groupCommand(
   const sender = commander(id, group?.name)
   const body = address[2] || 'status'
   const update = (members: string[], name: string, reply: string): Preview => {
-    const next = { members, name }
+    const next = { ...group, members, name }
     groups.set(id, next)
     const label = commander(id, name)
     return {
