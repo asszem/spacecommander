@@ -28,7 +28,10 @@ export function arrivals(batch: Arrival[], units: Map<string, Ship>, s: Setup, t
       for (const [u, { a, p }] of moves) {
         if (blocked.has(a) || !p) continue
         const v = board.get(p.i)
-        if (v && (v.id[0] !== u.id[0] || !moves.has(v) || blocked.has(moves.get(v)!.a))) {
+        if (!v) continue
+        const departure = moves.get(v)
+        // Opposing steps share an edge even when their destinations are distinct.
+        if (v.id[0] !== u.id[0] || !departure || departure.p?.i === u.p.i || blocked.has(departure.a)) {
           blocked.add(a)
           changed = true
         }

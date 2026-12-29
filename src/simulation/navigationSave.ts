@@ -70,9 +70,9 @@ export function decodeRun(raw: string, layout: Layout) {
   const run = new Run(layout)
   // Earlier runs stored all orders on ships. Keep them there, and retain the
   // first listed membership when a ship used to belong to overlapping groups.
-  const legacy = data.rules === 2 && match.version === 3
+  const legacy = data.rules === 2
   if (legacy) data.operations = []
-  check((legacy || data.rules === match.version) && JSON.stringify(data.layout) === JSON.stringify(layout))
+  check((legacy || data.rules === 3 || data.rules === match.version) && JSON.stringify(data.layout) === JSON.stringify(layout))
   check(time(data.now) && typeof data.paused === 'boolean' && Array.isArray(data.ships))
   run.now = data.now
   run.paused = data.paused

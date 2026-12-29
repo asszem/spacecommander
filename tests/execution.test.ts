@@ -130,7 +130,7 @@ test('burn acceleration, cruise, stop, denied arrival and emergency brake', () =
   assert.equal(b.events.find((e) => e.kind === 'launch')?.at, 1150)
   assert.equal(b.ships[0].p.i, 0)
 })
-test('local weighted lottery, friendly swaps and hostile blocks', () => {
+test('local weighted lottery, friendly and hostile head-on blocks', () => {
   const other = { members: ['B1'], d: 3 }
   const wins = [0, 0, 0]
   for (let i = 0; i < 500; i++) {
@@ -158,7 +158,7 @@ test('local weighted lottery, friendly swaps and hostile blocks', () => {
   for (const id of ['A2', 'B1'])
     assert.deepEqual(
       resolve([unit(), unit(id, 5, 1)], [move, { members: [id], d: 3 }], defaults, 1).ships.map((u) => u.p.i),
-      id === 'A2' ? [1, 0] : [0, 1],
+      [0, 1],
     )
 })
 test('movement before transfer, simultaneous damage before healing', () => {

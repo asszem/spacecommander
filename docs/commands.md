@@ -167,7 +167,7 @@ Adding ships creates the group if needed. Names can contain 1–20 characters. U
 
 **Urgent orders** accept `G1!MN3`, `!G1MN3` or `G1MN3!`. Each member clears pending individual and group orders. A movement step already underway finishes safely. Ships outside the group keep their orders.
 
-On a shared destination, the first ship takes the center and others take free neighboring hexes. Group moves and patrols coordinate crossings and detours. See [group traffic and alert timing](game-mechanics-plan.md#group-traffic).
+On a shared destination, the first ship takes the center and others take free neighboring hexes. Ships can follow into vacated hexes. Head-on patrols detour or wait for clearance. See [group traffic and alert timing](game-mechanics-plan.md#group-traffic).
 
 ## Multiple selections and bridge commands
 

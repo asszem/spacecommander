@@ -2,7 +2,7 @@ import { synchronize, type Operation } from './groupOperations'
 import { cells, width, height, step, neighbors, type Cell } from '../board'
 import { defaults, match } from '../config'
 import { accountWait, duration, intervalLabel, reportWait, retryObstacle, type BridgeMessage } from './obstruction'
-import { applyDetour, recalculateRoute } from './detour'
+import { applyDetour, findPath, recalculateRoute } from './detour'
 import { resolveMoves } from './arrivals'
 import type { Arrival } from '../combat/motion'
 import { coordinateCrossings, reserveApproaches } from './formation'
@@ -32,7 +32,6 @@ export type Order = {
   patrol?: Cell[]
   approach?: number
   recalculate?: boolean
-  admitted?: boolean
   currentMark?: boolean
   origin?: Cell
   trail?: Cell[]
@@ -182,16 +181,11 @@ export class Run {
     return formation && this.ships.find((v) => v !== u && v.p === p && v.queue[0]?.formation === formation)
   }
   search(u: Pilot, start: Cell, end: Cell, adjacent = false, throughTeam = false) {
-    const previous = new Map([[start, start]])
-    for (const [p] of previous) {
-      if (adjacent ? neighbors[end.i].includes(p) : p === end) {
-        const path: Cell[] = []
-        for (let a = p; a !== start; a = previous.get(a)!) path.unshift(a)
-        return path
-      }
-      for (const a of neighbors[p.i])
-        if (!previous.has(a) && (!this.obstacle(a, u) || (throughTeam && this.teammate(u, a)))) previous.set(a, p)
-    }
+    return findPath(
+      start,
+      (p) => adjacent ? neighbors[end.i].includes(p) : p === end,
+      (p) => !this.obstacle(p, u) || (throughTeam && !!this.teammate(u, p)),
+    )
   }
   // Also used on a disposable order for previews.
   plan(u: Pilot, o: Order, start = u.p) {

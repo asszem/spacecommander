@@ -1,4 +1,5 @@
-import { neighbors } from '../board'
+import { findPath } from './detour'
+import { neighbors, type Cell } from '../board'
 import type { Order, Pilot } from './sandbox'
 
 // Compare actual final-step times, including turns and braking. On a tie
@@ -20,9 +21,17 @@ export function reserveApproaches(ships: Pilot[], now: number) {
   }
 }
 
-// A busy waypoint can stay occupied forever as the same patrols exchange
-// places. Insert a waiting neighbor into the rotation via one unmarked step.
-function admitWaitingShip(cycle: Pilot[], ships: Pilot[]) {
+function insertDetour(ship: Pilot, path: Cell[]) {
+  const order = ship.queue[0]
+  order.path!.unshift(...path)
+  order.marks!.unshift(...path.map(() => false))
+  order.left += path.length
+  if (order.approach) order.approach += path.length
+}
+
+// Give a waiting neighbor a turn at a busy waypoint by rotating through
+// its cell. Every edge in the resulting cycle must have only one direction.
+function planCrossing(cycle: Pilot[], ships: Pilot[], rocks: number[]) {
   const waiting = ships
     .filter(
       (u) =>
@@ -37,50 +46,34 @@ function admitWaitingShip(cycle: Pilot[], ships: Pilot[]) {
       (u) => u.action!.to === entrant.action!.to && neighbors[u.p.i].includes(entrant.p) && u.queue[0].patrol,
     )
     if (index < 0) continue
-    const order = cycle[index].queue[0]
-    order.path!.unshift(entrant.p)
-    order.marks!.unshift(false)
-    order.left++
-    if (order.approach) order.approach++
+    insertDetour(cycle[index], [entrant.p])
     cycle.splice(index + 1, 0, entrant)
-    return
+    return true
   }
+  if (cycle.length > 2) return true
 
-  // In a single-file passage there is no triangle to rotate through.
-  // Exchange with the oldest waiting ship and route the displaced pilot
-  // back through its original cell before continuing its patrol.
-  if (!cycle.every((u) => u.queue[0].marks?.[0])) return
-  // Let a newly admitted pilot cross before displacing another.
-  if (cycle.some((u) => u.queue[0].admitted)) {
-    for (const u of cycle) delete u.queue[0].admitted
-    return
+  // Two ships cannot rotate. Approach the occupied waypoint from
+  // another side, leaving the retry timers intact if no lane is open.
+  const blocked = new Set(rocks)
+  for (const u of ships) {
+    blocked.add(u.p.i)
+    if (u.action?.move && u.action.to) blocked.add(u.action.to.i)
   }
-  for (const entrant of waiting) {
-    const blocker = cycle.find((u) => u.p === entrant.action!.to)
-    const order = blocker?.queue[0]
-    if (!blocker || !order?.patrol || !entrant.queue[0].patrol || order.currentMark === false) continue
-    const line = [blocker, entrant]
-    let tail = entrant
-    while (true) {
-      const next = waiting.find((u) => u.action!.to === tail.p && u.queue[0].patrol && !line.includes(u))
-      if (!next) break
-      line.push(next)
-      tail = next
-    }
-    entrant.queue[0].admitted = true
-    const cells = line.map((u) => u.p)
-    const steps = [...cells.slice(1), ...cells.slice(0, -1).reverse()]
-    order.path!.unshift(...steps)
-    order.marks!.unshift(...steps.map(() => false))
-    order.left += steps.length
-    if (order.approach) order.approach += steps.length
-    cycle.splice(0, cycle.length, blocker, entrant)
-    return
+  for (const ship of cycle) {
+    if (!ship.queue[0].patrol) continue
+    const target = ship.action!.to!
+    const path = findPath(
+      ship.p,
+      (p) => p !== ship.p && neighbors[target.i].includes(p),
+      (p) => !blocked.has(p.i),
+    )
+    if (!path) continue
+    insertDetour(ship, path)
+    return true
   }
+  return false
 }
 
-// A closed chain can rotate in one atomic arrival. Never pull a resting,
-// held or unrelated ship into the exchange. Normal collision rules still apply.
 export function coordinateCrossings(ships: Pilot[], rocks: number[], startMove: (ship: Pilot) => void) {
   const waiting = new Map(
     ships
@@ -95,7 +88,7 @@ export function coordinateCrossings(ships: Pilot[], rocks: number[], startMove: 
       const index = chain.indexOf(current)
       if (index >= 0) {
         const cycle = chain.slice(index)
-        admitWaitingShip(cycle, ships)
+        if (!planCrossing(cycle, ships, rocks)) break
         for (const u of cycle) {
           waiting.delete(u.p)
           startMove(u)

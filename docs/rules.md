@@ -1,10 +1,10 @@
-# Rules and decision log · v2
+# Rules and decision log · v4
 
 The board uses axial q east and r southeast, with odd rows offset right. Deployment grows connected groups near perimeter anchors with a seeded rotation. Simulation state owns logical cells, integer available energy, stored charge and launched energy. The renderer interpolates separately.
 
 ## Command Phase
 
-One opening playback interval allows initial input. Subsequent decisions start immediately when running. The log captures owner, ordered IDs, field, canonical value, sequence and effective tick. Orders submitted during execution target the following tick. Recheck scope and surviving targets in sequence. A lost fleet or empty surviving selection skips the command. Leaving command keeps accepted orders. A checkpoint saves the last completed state, command log and optional locked playhead. Reconstruct the current frame once from the boundary. Rules v1 setups are rejected. Replays require the same build and AI configuration.
+One opening playback interval allows initial input. Subsequent decisions start immediately when running. The log captures owner, ordered IDs, field, canonical value, sequence and effective tick. Orders submitted during execution target the following tick. Recheck scope and surviving targets in sequence. A lost fleet or empty surviving selection skips the command. Leaving command keeps accepted orders. A checkpoint saves the last completed state, command log and optional locked playhead. Reconstruct the current frame once from the boundary. Combat checkpoints require rules v4. Navigation saves from v2 and v3 resume under the current collision rules. Replays require the same build and AI configuration.
 
 Commanders and ships see common positions and public charge. Doctrine dwell, learning, aggression and cohesion still bias scoring. Fleet focus favors an enemy ID or fleet. A tactic is a preference. Direct actions take priority over tactical scoring. An explicit course replaces the old course and unfinished weapon work. A weapon or recharge order suspends navigation. Standalone charge ends in a hold. Select Auto to release direct control and ship preferences. Fleet Auto clears fleet preferences only. Reset fleet also clears ship preferences. Neither clears learning or stored energy.
 
@@ -32,7 +32,7 @@ Charging to 120 from 123 finishes at 960 with 3 available. Starting at 300 finis
 
 Move can defer at one available point. Force move permits lethal travel. Approach, follow and align search open cells for a shortest route to adjacency, proximity within two cells or an unobstructed ray. Avoid increases minimum distance. Avoid LOS prioritizes leaving exposed lanes. Replan from observed cells only. Count successful requested steps. Failed moves clear momentum and neither debit nor recharge.
 
-For each contested destination use one draw keyed by seed, tick, offset, conflict type, cell and sorted IDs. Weight = 1 + consecutive contested losses at this cell (capped) + xpBonus × XP / (xpScale + XP). Success, abandonment and replacement clear the bonus. Friendly dependency chains and cycles can move together. Reject hostile occupancy and propagate failed dependencies before and after the draws. An atomic formation losing any claim stays put. No reroll if the provisional winner is blocked elsewhere.
+For each contested destination use one draw keyed by seed, tick, offset, conflict type, cell and sorted IDs. Weight = 1 + consecutive contested losses at this cell (capped) + xpBonus × XP / (xpScale + XP). Success, abandonment and replacement clear the bonus. Friendly dependency chains and cycles of at least three ships can move together. Reject head-on swaps before drawing winners. Reject hostile occupancy and propagate failed dependencies before and after the draws. An atomic formation losing any claim stays put. No reroll if the provisional winner is blocked elsewhere.
 
 ### Weapons
 

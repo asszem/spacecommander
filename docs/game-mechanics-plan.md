@@ -1,6 +1,6 @@
 # Space Commander · Game mechanics plan
 
-**Version 0.1.0 · 28 December 2026 · Design record**
+**Version 0.1.1 · 29 December 2026 · Design record**
 
 The first playable experiment asks whether commanding one ship feels satisfying. The player plots a burn, sees the ship execute it, hears from the crew when something changes and issues the next order. The same loop should work with several ships without forcing the player to monitor each one continuously.
 
@@ -127,9 +127,9 @@ Accept `A3 wait` directly as well. Clicking a suggested response uses the same i
 
 ### Group traffic
 
-Ships on the same group move or patrol can follow into vacated hexes, exchange places simultaneously or detour around each other. Each successful step costs one energy. Patrols retain their ordered waypoints. A shared destination still accommodates one ship in the center and up to six neighbors.
+Ships cannot pass through one another or swap hexes head-on. A column can follow its leader into vacated hexes. Three or more ships can rotate together if each ship has a distinct destination and uses a different edge. If one ship cannot depart, every ship depending on that departure waits. A shared destination still accommodates one ship in the center and up to six neighbors.
 
-Group patrols plan together. The ship with a clear step at the front of a column leads, and followers can enter vacated hexes as it moves. Head-on exchanges can start immediately. If a route stays blocked, patrols look for a detour. In a narrow passage where two ships keep exchanging waypoints, one can move back down the waiting line to let others through. These temporary steps cost energy and preserve the patrol waypoints.
+Head-on group patrols look for a free route around each other while keeping their ordered waypoints. Each successful step, including a detour, costs one energy. If there is no passing space, the ships wait and request orders when the group timeout expires.
 
 In `configuration/match.json`, `groupWaitTicks` sets how long ships retry an unresolved group blockage before requesting orders. It defaults to 30 simulation ticks and must be a whole number at least as large as `obstacleWaitTicks`. Ordinary obstacles keep their shorter timeout. Low-energy alerts still take priority.
 
@@ -187,3 +187,5 @@ For each trial, record the plan version, setup, exact orders, expected outcome, 
 ## Change history
 
 **0.1.0** · Established the navigation sandbox, short ship and alert IDs, conversational orders and the distinction between current trials and deferred game rules. No manual validation recorded yet.
+
+**0.1.1** · Removed head-on exchanges. Patrols use a passing route or wait for clearance.

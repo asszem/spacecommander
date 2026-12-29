@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { cells, neighbors } from '../src/board'
+import { movementProgress } from '../src/rendering/movement'
+import { movingShips } from '../src/simulation/arrivals'
 import { parse } from '../src/commands/sandbox'
 import { Run, fresh } from '../src/simulation/sandbox'
 import { encodeRun, decodeRun } from '../src/simulation/navigationSave'
@@ -63,18 +65,77 @@ function groupRoute(indices: number[], command: string, rocks: number[] = []) {
   return run
 }
 
-test('head-on group patrols exchange occupied waypoints atomically across reload', () => {
+function checkTraffic(run: Run) {
+  const progress = movementProgress(run)
+  const visible = new Set()
+  const destinations = new Set()
+  for (const ship of run.ships) {
+    const fraction = progress.get(ship)
+    const to = ship.action?.to
+    visible.add(to && (fraction ?? 0) >= 0.5 ? to : ship.p)
+    if (fraction === undefined || !to) continue
+    assert.ok(!destinations.has(to))
+    destinations.add(to)
+    const leader = run.ships.find((other) => other.p === to)
+    if (leader) {
+      assert.notEqual(leader.action?.to, ship.p)
+      assert.ok(fraction <= (progress.get(leader) ?? 0))
+    }
+  }
+  assert.equal(visible.size, run.ships.length)
+}
+
+test('head-on patrols pass through a free side hex and keep their waypoints across reload', () => {
   const run = groupRoute([86, 87], 'g1ph87h88')
   run.advance(500)
+  checkTraffic(run)
   const saved = decodeRun(encodeRun(run), run.layout)
   for (const game of [run, saved]) {
     game.advance(500)
-    assert.deepEqual(game.ships.map((u) => [u.p.i, u.e]), [[87, 99], [86, 99]])
-    game.advance(40000)
+    const side = game.ships[0].p
+    assert.ok(neighbors[86].includes(side) && neighbors[87].includes(side))
+    assert.equal(game.ships[1].p, cells[86])
+    assert.deepEqual(game.ships.map((u) => u.e), [99, 99])
+    const visited = game.ships.map(() => new Set<number>())
+    for (let i = 0; i < 400; i++) {
+      game.advance(100)
+      checkTraffic(game)
+      for (const [j, u] of game.ships.entries()) visited[j].add(u.p.i)
+    }
     assert.equal(game.events.length, 0)
-    assert.ok(game.ships.every((u) => u.e < 70))
+    assert.ok(visited.every((seen) => seen.has(86) && seen.has(87)))
   }
   assert.equal(encodeRun(saved), encodeRun(run))
+})
+
+test('patrols use a longer passing lane when both common neighbors are blocked', () => {
+  const rocks = neighbors[86].filter((p) => neighbors[87].includes(p)).map((p) => p.i)
+  const run = groupRoute([86, 87], 'g1ph87h88', rocks)
+  assert.ok(run.ships[0].queue[0].left > 2)
+  const visited = run.ships.map(() => new Set<number>())
+  for (let i = 0; i < 400; i++) {
+    run.advance(100)
+    checkTraffic(run)
+    for (const [j, u] of run.ships.entries()) {
+      assert.ok(!rocks.includes(u.p.i))
+      visited[j].add(u.p.i)
+    }
+  }
+  assert.ok(visited.every((seen) => seen.has(86) && seen.has(87)))
+  assert.equal(run.events.length, 0)
+})
+
+test('opposing individual moves block followers and remain stationary in a v3 save', () => {
+  const run = new Run({ ...fresh(), ships: [85, 86, 87].map((i, j) => ({ id: 'S' + (j + 1), i, e: 100 })) })
+  parse(run, 'S1 E, S2 E, S3 W').commit!()
+  run.advance(500)
+  const data = JSON.parse(encodeRun(run))
+  data.rules = 3
+  const restored = decodeRun(JSON.stringify(data), run.layout)
+  assert.equal(movingShips(restored.ships, restored.layout).size, 0)
+  restored.advance(500)
+  assert.deepEqual(restored.ships.map((u) => u.p.i), [85, 86, 87])
+  assert.ok(restored.ships.every((u) => u.e === 100 && u.action?.kind === 'retry'))
 })
 
 test('crowded group patrols keep visiting both waypoints without collisions or lost orders', () => {
@@ -82,6 +143,7 @@ test('crowded group patrols keep visiting both waypoints without collisions or l
   const visited = run.ships.map(() => new Set<number>())
   for (let i = 0; i < 600; i++) {
     run.advance(100)
+    checkTraffic(run)
     assert.equal(new Set(run.ships.map((u) => u.p)).size, 7)
     for (const [j, u] of run.ships.entries()) {
       if (i >= 300) visited[j].add(u.p.i)
@@ -142,21 +204,21 @@ test('the front patrol ship leads in either direction regardless of fleet order'
   }
 })
 
-test('a single-file patrol rotates the entire waiting line through adjacent waypoints', () => {
+test('a single-file patrol waits and reports a deadlock when there is no passing space', () => {
   const rocks = cells.filter((p) => p.i < 80 || p.i > 95).map((p) => p.i)
-  const run = groupRoute([82, 83, 84, 85, 86, 87, 88], 'g1ph87h88', rocks)
+  const indices = [82, 83, 84, 85, 86, 87, 88]
+  const run = groupRoute(indices, 'g1ph87h88', rocks)
   run.advance(500)
   const saved = decodeRun(encodeRun(run), run.layout)
-  const visited = run.ships.map(() => new Set<number>())
-  for (let i = 0; i < 350; i++) {
-    run.advance(200)
-    assert.equal(new Set(run.ships.map((u) => u.p)).size, 7)
-    for (const [j, u] of run.ships.entries()) visited[j].add(u.p.i)
-  }
-  saved.advance(70000)
+  run.advance(29499)
+  assert.equal(run.reports.length, 0)
+  assert.ok(run.ships.every((u) => u.action?.kind === 'retry'))
+  run.advance(1)
+  saved.advance(29500)
   assert.equal(encodeRun(saved), encodeRun(run))
-  assert.equal(run.events.length, 0)
-  assert.ok(visited.every((seen) => seen.has(86) && seen.has(87)))
+  assert.equal(run.reports.length, indices.length)
+  assert.deepEqual(run.ships.map((u) => u.p.i), indices)
+  assert.ok(run.ships.every((u) => u.e === 100 && u.queue[0].patrol))
 })
 
 test('a group patrol detours around an asteroid added to its route', () => {

@@ -1,4 +1,18 @@
+import { neighbors, type Cell } from '../board'
 import type { Pilot, Run } from './sandbox'
+
+export function findPath(start: Cell, reached: (p: Cell) => boolean, open: (p: Cell) => boolean) {
+  const previous = new Map([[start, start]])
+  for (const [p] of previous) {
+    if (reached(p)) {
+      const path: Cell[] = []
+      for (let a = p; a !== start; a = previous.get(a)!) path.unshift(a)
+      return path
+    }
+    for (const a of neighbors[p.i])
+      if (!previous.has(a) && open(a)) previous.set(a, p)
+  }
+}
 
 export function applyDetour(run: Run, u: Pilot, automatic = false) {
   const o = u.queue[0]
@@ -66,6 +80,5 @@ export function recalculateRoute(run: Run, u: Pilot) {
     from = waypoint
   }
   if (!path.length) return
-  delete o.admitted
   Object.assign(o, { path, marks, approach, left: path.length })
 }
