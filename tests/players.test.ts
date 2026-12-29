@@ -76,6 +76,8 @@ test('authority includes direct requests, stale commits, groups and atomic batch
   send(run, 'Player András')
   assert.deepEqual(run.groups.get('G1')?.members, ['S1'])
   assert.equal(run.operations.size, 0)
+  assert.deepEqual(choices(run, 'G1NTT', parse(run, 'G1NTT')).options.map((o) => o.label), ['C1'])
+  assert.ok(parse(run, 'G1NTTC1').commit)
   send(run, 'G1 NT C1')
   const copy = restore(run)
   assert.equal(copy.fleet[0].queue[0].goal, copy.ships[1].p)

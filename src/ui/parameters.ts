@@ -132,7 +132,9 @@ export function parameters(run: Run, input: string, preview: Preview) {
       ]),
     )
   if (/^(M|MOVE)$/.test(verb) && !values.length)
-    return hint(address + ' move', ...directions, 'H destination', ...targets)
+    return preview.path?.endsWith(' Direction')
+      ? hint(address + ' move', ...directions)
+      : hint(address + ' move', 'Direction', 'Hex', ...(targets.length ? ['Target'] : []))
   if (/^(P|PATROL)$/.test(verb) && (!values.length || preview.commit))
     return hint([address, 'patrol', ...values].join(' '), values.length ? 'Next H waypoint' : 'H waypoint')
   if (/^(F|FOLLOW)$/.test(verb) && !preview.commit && (!values.length || /^[SOC]$/.test(values[0])))

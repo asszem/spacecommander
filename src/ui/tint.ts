@@ -8,7 +8,7 @@ export function tint(element: HTMLElement, ink: string) {
 }
 
 // Preserve keyboard shortcut boxes and the enclosing hint's text and semantics.
-export function tintIds(element: HTMLElement) {
+export function tintIds(element: HTMLElement, confirmedPreview = false) {
   for (const node of Array.from(element.childNodes)) {
     if (node.nodeType !== Node.TEXT_NODE) continue
     const text = node.textContent!
@@ -17,7 +17,11 @@ export function tintIds(element: HTMLElement) {
     for (const match of text.matchAll(pattern)) {
       const span = document.createElement('span')
       span.textContent = match[0]
-      tint(span, color(match[0].toUpperCase().replace(/^CONTACT/, 'C')))
+      const ink = color(match[0].toUpperCase().replace(/^CONTACT/, 'C'))
+      const ship = /^s(?:hip)?\d/i.test(match[0])
+      const shipName = match[0].startsWith("'") && /\bS(?:hip)?\d+\s+$/i.test(text.slice(0, match.index))
+      if (confirmedPreview && (ship || shipName)) span.style.color = ink
+      else tint(span, ink)
       node.before(text.slice(start, match.index), span)
       start = match.index + match[0].length
     }

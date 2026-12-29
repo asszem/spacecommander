@@ -11,8 +11,9 @@ const examples: Record<string, string[]> = {
   help: ['[H]elp · Show commands for this selection.'],
   charge: ['[C]harge P100 · Store 100 energy without firing.'],
   move: [
-    '[T]ravel [NE] 3 · Travel northeast. Distance defaults to one hex.',
-    '[T]ravel H12 · Target a hex, ship or asteroid by ID.',
+    '[T]ravel [D]irection [NE] 3 · Travel northeast. Distance defaults to one hex.',
+    '[T]ravel [H]ex 12 · Enter H12 or 12 for a destination.',
+    '[T]ravel [T]arget S2 · Travel to the current position of a ship, contact or asteroid.',
   ],
   patrol: ['[P]atrol H12 H34 · Repeat a route. With one waypoint, return to the start.'],
   follow: ['[F]ollow S2 · Stay beside a ship or asteroid.'],

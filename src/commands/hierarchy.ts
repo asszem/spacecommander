@@ -168,7 +168,53 @@ export function hierarchy(
     return invalid()
   if (name === 'Travel' && /^(?:wait|stop|resume|cancel|navigate|help|status|follow|patrol|a\d)/i.test(args))
     return invalid()
-  if (name === 'Travel') args = args.replace(/^s(?=\d)/i, 'south ').replace(/^ship\s*(\d+)/i, 'S$1')
+  const targeting = name === 'Travel' && /^t/i.test(args)
+  if (targeting) {
+    args = strip(args.replace(/^(?:target|t)/i, '')).replace(/^ship\s*/i, 'S').trimEnd().toUpperCase()
+    const address = prefix + ' Navigation Travel Target'
+    const options = [
+      ...run.fleet.map((ship) => ship.id).filter((ship) => !members.includes(ship)),
+      ...run.contacts,
+      ...run.objects,
+    ]
+    const matches = options.filter((id) => id.startsWith(args))
+    // The individual order handler validates any group priority suffix after the ID.
+    const id = args.match(/^[SCO]\d+/)?.[0]
+    if (!id || !options.includes(id)) {
+      return {
+        ...base,
+        path: address,
+        text: !options.length
+          ? 'No targets are available.'
+          : matches.length
+            ? 'Choose a target.'
+            : 'Choose a valid ship, contact or object.',
+        commandOptions: { address, options: matches },
+      }
+    }
+  }
+  const directional = name === 'Travel' && /^d(?!own)/i.test(args)
+  if (directional) {
+    args = strip(args.replace(/^(?:direction|d)/i, ''))
+    if (args && !/^(?:north(?:east|west)?|south(?:east|west)?|east|west|ne|nw|se|sw|[nesw])(?=[\s\d,!]|$)/i.test(args))
+      return invalid('Choose a direction such as N or NW.')
+  }
+  if (name === 'Travel' && /^h/i.test(args)) {
+    const target = args.replace(/^(?:hex|h)\s*/i, '')
+    if (!target) {
+      const path = prefix + ' Navigation Travel Hex'
+      return {
+        ...base,
+        path,
+        text: 'Enter a destination number, for example 42.',
+        missing: 'Hex number',
+        commandOptions: { address: path, options: [] },
+      }
+    }
+    if (!/^\d/.test(target)) return invalid('Enter a destination number after Hex.')
+    args = 'H' + target
+  }
+  if (name === 'Travel' && !targeting) args = args.replace(/^s(?=\d)/i, 'south ').replace(/^ship\s*(\d+)/i, 'S$1')
   if (name === 'Queue' && !/^(?:n(?:ext)?|\d+[ -]*(?:e(?:xecute)?|d(?:elete)?)?)?$/i.test(args))
     return invalid()
   // Existing order handlers use the simulation's internal verbs. Only translate
@@ -178,14 +224,17 @@ export function hierarchy(
   const result = dispatch(command)
   if (name === 'Travel' && !result.issuedOrders && !result.memberPreviews && result.commit && !result.batch)
     return invalid()
-  const path = [prefix, system, name].filter(Boolean).join(' ')
+  const path = [prefix, system, name, directional ? 'Direction' : targeting ? 'Target' : ''].filter(Boolean).join(' ')
   result.path = path
   if (name === 'Status' && body.toLowerCase() !== 'status')
     result.commandOptions = { address: prefix, options: ['Status'] }
   if (name === 'Recalculate route')
     result.commandOptions = { address: prefix + ' Navigation', options: [name] }
   result.resolvedCommand ??= command
-  if (name === 'Travel') result.plot = path
+  if (name === 'Travel') {
+    if (!targeting) result.plot = path
+    if (!args && !directional) result.text = path + (targets ? ' · Choose Direction, Hex or Target.' : ' · Choose Direction or Hex.')
+  }
   if (result.commandOptions) {
     const options = result.commandOptions
     if (name === 'Combine') options.address = options.address.replace(/ combine$/i, ' Management Combine')
@@ -199,7 +248,7 @@ export function hierarchy(
     result.commandOptions.address = result.commandOptions.address.replace(/(Travel )S(\d+)/i, '$1Ship$2')
   if (result.completion)
     result.completion = result.completion
-      .replace(/\bmove\b/i, 'Navigation Travel')
+      .replace(/\bmove\b/i, targeting ? 'Navigation Travel Target' : directional ? 'Navigation Travel Direction' : 'Navigation Travel')
       .replace(/(Travel )S(\d+)/i, '$1Ship$2')
   return result
 }

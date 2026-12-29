@@ -304,13 +304,13 @@ article.outgoing {
 #hint kbd {
   background: #000;
   color: #fff;
-  padding: 1px 3px;
+  border: 0;
+  padding: 0 3px;
   font: inherit;
+  line-height: 1;
   font-weight: 700;
 }
-#hint .recognized kbd {
-  outline: 1px solid currentColor;
-}
+
 
 #chat span {
   font-weight: 650;

@@ -44,8 +44,39 @@ test('system shortcuts never submit partial or obsolete actions', () => {
   r.addShip(91)
   r.paused = false
   const options = choices(r, 'S1NT', parse(r, 'S1NT')).options
-  const value = options.find((o) => o.label === 'Ship2')!.value
+  assert.deepEqual(options.map((o) => o.label), ['Direction', 'Hex', 'Target'])
+  const targets = choices(r, 'S1NTT', parse(r, 'S1NTT')).options
+  assert.deepEqual(targets.map((o) => o.label), ['S2'])
+  const value = targets[0].value
+  assert.equal(value, 'S1 Navigation Travel Target S2 ')
+  for (const invalid of ['S1NTT', 'S1NTTS1', 'S1NTTH42', 'S1NTTO99', 'S1NTTNE3'])
+    assert.equal(parse(r, invalid).commit, undefined, invalid)
+  assert.equal(parse(r, 'S1NTTS2').issuedOrders![0].entityId, 'S2')
   assert.equal(parse(r, value).issuedOrders![0].entityId, 'S2')
+  assert.ok(parse(r, value + 'Now, then rejoin').commit)
+})
+test('Travel Target lists asteroids and excludes the selected group members', () => {
+  const layout = fresh()
+  layout.rocks.push(91)
+  const run = new Run(layout)
+  send(run, 'G1MAA')
+  const input = 'G1 Navigation Travel Target'
+  const options = choices(run, input, parse(run, input)).options
+  assert.deepEqual(options.map((o) => o.label), ['O1'])
+  assert.ok(parse(run, options[0].value).commit)
+  assert.equal(parse(run, 'S1NTTO1').issuedOrders?.[0].entityId, 'O1')
+})
+test('Travel offers Direction and Hex and requires a valid destination', () => {
+  const run = new Run(fresh())
+  const labels = (input: string) => choices(run, input, parse(run, input)).options.map((o) => o.label)
+  assert.deepEqual(labels('S1NT').slice(0, 2), ['Direction', 'Hex'])
+  assert.deepEqual(labels('S1NTD'), ['E', 'NE', 'NW', 'W', 'SW', 'SE', 'N', 'S'])
+  for (const tail of ['D', 'D42', 'DH42', 'H', 'Hex', 'H0', 'H99999', 'Hex NE'])
+    assert.equal(parse(run, 'S1NT' + tail).commit, undefined, tail)
+  for (const tail of ['DNW3', 'Direction Northwest 3'])
+    assert.deepEqual(parse(run, 'S1NT' + tail).issuedOrders, [{ d: 2, left: 3 }])
+  for (const tail of ['H42', '42', 'Hex 42'])
+    assert.equal(parse(run, 'S1NT' + tail).issuedOrders?.[0].goal?.i, 41)
 })
 test('completed charge survives reload, discharge and top-up use only stored points', () => {
   const run = new Run(fresh())

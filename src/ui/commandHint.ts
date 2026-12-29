@@ -122,8 +122,9 @@ export function showHint(
     } else if (choice?.color) tint(span, choice.color)
     else {
       if (choice) markShortcut(span, text, choice, run.paused)
-      if (choice && /^[SGC]\d+/i.test(choice.label)) tint(span, color(choice.label.split(' ')[0]))
-      else tintIds(span)
+      if (choice && /^[SGC]\d+/i.test(choice.label)) {
+        tint(span.querySelector('kbd') ?? span, color(choice.label.split(' ')[0]))
+      } else tintIds(span, kind === 'recognized' && !choice)
     }
     target.append(span)
     if (kind !== 'note' || !preview.statusIds) return
@@ -200,6 +201,8 @@ export function showHint(
       preview.text.includes('unavailable')
     )
       part('note', preview.text)
+    else if (next.options.some((option) => option.label === 'Hex'))
+      part('note', 'Enter H42 or 42 to travel directly to hex 42.')
     else if (preview.canTarget || preview.waypoints) part('note', preview.note)
     else if (preview.path?.includes('Weapons')) part('note', preview.text)
     return

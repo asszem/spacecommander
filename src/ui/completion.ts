@@ -29,7 +29,7 @@ function insert(run: Run, accepted: string, label: string) {
     return (/^(G|Group)$/i.test(accepted) ? '' : base) + 'G' + n + ' '
   }
   if (/^(G|Group)$/i.test(accepted) && /^G\d+$/.test(label)) return label + ' '
-  if (/^(Next )?H (destination|waypoint)$/.test(label)) return base + 'H'
+  if (label === 'Hex' || /^(Next )?H waypoint$/.test(label)) return base + 'H'
   if (label === 'Distance') return base + '1 '
   const direction = directions.indexOf(label)
   if (direction >= 0) return base + headings[direction] + ' '

@@ -50,7 +50,9 @@ At the root, use `GL` to list groups, `XO` for fleet status, `XOH` for the guide
 
 ### Navigation
 
+- Travel offers **Direction** (`D`), **Hex** (`H`) and **Target** (`T`) when targets are available. Choose Direction to see the eight headings. `S1NTDNW3` travels northwest three hexes. Hex requires a destination number, as in `S1 Navigation Travel Hex 42`.
 - `S1NTE3` travels three hexes east. Use E, NE, NW, W, SW, SE, N or S. Distance defaults to one. `S1NTNE3, W 2` plots two legs.
+- `S1NTT` lists other ships, contacts and asteroids. `S1NTTS3` travels to S3’s current position. Inside Target, S means ship. Directly after Travel, `S1NTS3` still means south three.
 - `S1NTH42` and `S1NT42` select H42. `S1NTShip3`, `G1NTC3` and `S1NTO2` remember the current location. If still occupied by the target, stop adjacent. If it moved, choose a response to the alert.
 - `S1NFS3` tracks S3. Follow accepts ships, contacts and asteroids. `G1NPH12H34` patrols between waypoints, retracing the actual route. One waypoint returns to the activation hex.
 - Use arrows or the keypad after a ship, Navigation or Travel. Backspace or the opposite direction retraces a plotted step. Routes begin at the projected endpoint. Use `!S1NT` to replace from the current position. With `S1NP`, Space pins a waypoint. Enter submits. Escape clears the draft. Outside plotting, Up and Down recall private history.
