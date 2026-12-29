@@ -95,6 +95,9 @@ export function parameters(run: Run, input: string, preview: Preview) {
     : input.trim().replace(/^!\s*/, '').split(/\s+/)[0].replace(/!$/, '')
   if (selection && /^(G|GROUP)$/.test(verb)) return hint(address, 'Group number', ...groups)
   if (selection && /^G\d+$/.test(verb) && !values.length) return hint(address + ' ' + verb, 'Add')
+  if (selection && /^G\d+$/.test(verb) && /^(A|ADD)$/.test(values.join(' ')))
+    return hint(address + ' ' + verb + ' add', 'Name')
+  if (verb === 'S' && !values.length && preview.statusIds) return hint(address, 'status')
   if (!verb)
     return hint(
       address,

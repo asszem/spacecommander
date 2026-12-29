@@ -46,6 +46,8 @@ const guide = [
     'Alert', 'Alert replies',
     [
       'A1 [w]ait / [n]avigate / [c]ancel · Wait, find a way around the obstacle or cancel the order.',
+      'A1w · Wait for clearance and resume automatically.',
+      'A1w5sec · Report every 5 seconds while blocked. Use s, sec, m or min.',
       'A1 [r]echarge / [rem]ain / [c]ancel · Low energy.',
       'A1 [f]ollow / [m]ove / [s]top · Target moved.',
     ],

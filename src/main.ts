@@ -288,7 +288,10 @@ input.onkeydown = (e) => {
       const { options } = choices(run, expanded, preview)
       if (!options.length && preview.completion && !preview.sender)
         options.push({ label: preview.completion, value: preview.completion })
-      cycle = options.map((option) => ({ ...option, value: prefix + option.value }))
+      cycle = options.map((option) => {
+        const compactStatus = /^s\d+s$/i.test(tail) && option.label === 'status'
+        return { ...option, value: prefix + (compactStatus ? tail.slice(0, -1) + 'status ' : option.value) }
+      })
       index = e.shiftKey ? cycle.length - 1 : 0
     } else index = (index + (e.shiftKey ? -1 : 1) + cycle.length) % cycle.length
     if (!cycle.length) return

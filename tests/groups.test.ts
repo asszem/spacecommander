@@ -231,3 +231,25 @@ test('group move and patrol previews retain each route and submit once', () => {
   parse(run, 'g1ph89h92').commit!()
   assert.deepEqual(run.ships.map((ship) => ship.queue.length), [1, 1, 0])
 })
+
+test('selected ships can name a group and move with compact distances or destinations', () => {
+  const run = fleet()
+  parse(run, 's1s2g2anAndrás').commit!()
+  assert.deepEqual(run.groups.get('G2'), { members: ['S1', 'S2'], name: 'András' })
+  parse(run, 'g3as2s3').commit!()
+  for (const prefix of ['s2', 's1s2', 'g3', 'g2g3']) {
+    const move = parse(run, prefix + 'mn3')
+    assert.ok(move.commit, move.text)
+    assert.equal(move.text, parse(run, prefix + ' m n 3').text)
+    const destination = parse(run, prefix + 'm3')
+    assert.ok(destination.commit, destination.text)
+    assert.deepEqual(destination.cursor, parse(run, prefix + 'mH3').cursor)
+  }
+  parse(run, 'g2g3me2').commit!()
+  parse(run, '!g2g3mn3').commit!()
+  for (const ship of run.ships) {
+    assert.equal(ship.queue.length, 1)
+    assert.equal(ship.queue[0].d, 6)
+    assert.equal(ship.queue[0].left, 3)
+  }
+})

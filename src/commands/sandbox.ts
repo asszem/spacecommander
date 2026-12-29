@@ -1,4 +1,5 @@
 import { replyLabel, replyCommand, replyTitle, tokenizeReply } from './replies'
+import { intervalLabel } from '../simulation/obstruction'
 import { groupAddress } from './groupAddress'
 import { groupAdd, groupCommand } from './groups'
 import { alertTitle, inquiry } from './status'
@@ -57,19 +58,29 @@ export function parse(run: Run, input: string): Preview {
   const batch = commands.map((command): Preview => {
     const urgentGroup = /^\s*!\s*g/i.test(command)
     const address = groupAddress(urgentGroup ? command.replace(/^\s*!\s*/, '') : command, groups)
-    if (urgentGroup) {
+    let spaced = separateTokens(address.command).trim()
+    // Resolve overlapping groups once so a shared ship receives only one move.
+    const combined = /^(g\d+(?:\s+g\d+)+)\s+((?:m|move)\b.*)$/i.exec(spaced)
+    if (combined) {
+      const members = new Set<string>()
+      for (const id of combined[1].toUpperCase().split(/\s+/)) {
+        const live = groups.get(id)?.members.filter((member) => run.ships.some((u) => u.id === member))
+        if (!live?.length) return { text: id + ' has no live ships.' }
+        for (const member of live) members.add(member)
+      }
+      spaced = [...members, combined[2]].join(' ') + (urgentGroup ? '!' : '')
+    }
+    if (urgentGroup && !combined) {
       // Only orders may carry a leading !, never group management commands.
       if (address.matches) return {
         text: 'Choose a group with Tab.',
         groupChoices: address.matches.map(({ label, value }) => ({ label, value: '!' + value })),
       }
-      const value = separateTokens(address.command).trim()
-      if (!/^g\d+\s+/i.test(value) || groupAdd.test(value) || namePrefix.test(value))
+      if (!/^g\d+\s+/i.test(spaced) || groupAdd.test(spaced) || namePrefix.test(spaced))
         return { text: 'Use ! with a movement order.' }
-      return group(value + '!')
+      return group(spaced + '!')
     }
     if (address.matches) return { text: 'Choose a group with Tab.', groupChoices: address.matches }
-    const spaced = separateTokens(address.command).trim()
     if (/^g/i.test(spaced)) {
       const result = group(spaced)
       if (address.command !== command) result.resolvedCommand = address.command
@@ -86,13 +97,13 @@ export function parse(run: Run, input: string): Preview {
         groupChoices: target.matches.map(({ label, value }) => ({ label, value: prefix + value })),
         groupMembers: ids,
       }
-      const add = /^(g\d+)\s+(a|add)$/i.exec(target.command)
-      if (add) return { ...group(add[1] + ' add ' + ids.join(' ')), groupMembers: ids }
+      const add = /^(g\d+)\s+(?:a|add)(\s+n(?:\s+.*)?)?$/i.exec(target.command)
+      if (add) return { ...group(add[1] + ' add ' + ids.join(' ') + (add[2] ?? '')), groupMembers: ids }
       if (/^g\d+\s*$/i.test(target.command) && target.command !== body)
         return { text: 'Add selected ships', resolvedCommand: prefix + target.command, groupMembers: ids }
     }
     if (!multiple) {
-      const draft = single(run, command)
+      const draft = single(run, combined ? spaced : command)
       // Keep directional targeting and Tab completion until the address is submitted.
       if (!urgent && !body && draft.u) return { ...draft, ...inquiry(run, draft.u.id.toLowerCase() + ' status') }
       return draft
@@ -178,7 +189,14 @@ function single(run: Run, input: string): Preview {
   return result
 }
 function interpret(run: Run, input: string): Preview {
-  const raw = tokenizeReply(shortcuts(input.trim().toLowerCase()))
+  const normalized = input.trim().toLowerCase()
+  const timed = /^((?:a\d+(?:\s+s\d+)?|s(?:hip)?\d+)\s+)(wait|w)\s*(\d+)\s*(s|sec|m|min)$/.exec(normalized)
+  if (timed && timed[1].startsWith('s') && timed[2] === 'w')
+    return { text: 'Use wait for clearance or W followed by a distance to move west.' }
+  const interval = timed ? Number(timed[3]) * (timed[4].startsWith('m') ? 60000 : 1000) : 0
+  if (timed && (!interval || !Number.isSafeInteger(interval)))
+    return { text: 'Use a positive whole interval, such as A1w5sec or A1w2min.' }
+  const raw = tokenizeReply(shortcuts(timed ? timed[1] + timed[2] : normalized))
   if (/help|status|^xo$/.test(raw)) return inquiry(run, raw)
   if (raw === 'e' || raw === 'execute')
     return {
@@ -219,6 +237,7 @@ function interpret(run: Run, input: string): Preview {
       u?.id,
       verb === 'm' ? 'move' : reply() ? replyTitle(verb) : verb,
       d === undefined ? '' : headings[d],
+      interval ? 'every ' + intervalLabel(interval) : '',
       n ? n + ' ' + (n === 1 ? 'hex' : 'hexes') : '',
       urgent ? 'Immediately!' : '',
     ]
@@ -385,6 +404,7 @@ function interpret(run: Run, input: string): Preview {
         ship.id +
         ' · ' +
         replyLabel(verb) +
+        (interval ? ' · Report every ' + intervalLabel(interval) : '') +
         (path
           ? ' ' +
             path.length +
@@ -400,7 +420,7 @@ function interpret(run: Run, input: string): Preview {
           : ''),
       route: path,
       danger: ship.e,
-      commit: () => run.answer(r, verb),
+      commit: () => run.answer(r, verb, interval),
     }
   }
   const title =

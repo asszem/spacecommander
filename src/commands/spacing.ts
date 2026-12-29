@@ -3,7 +3,7 @@
 const actionBeforeParameter =
   /\b(move|patrol|follow|[mpf])(?=(?:(?:ship|[shon])\d+|h|\d+|(?:north(?:east|west)?|south(?:east|west)?|east|west|right|left|up|down|ne|nw|se|sw|[ewns])\d*)\b)/gi
 const directionBeforeDistance =
-  /\b(north(?:east|west)?|south(?:east|west)?|east|west|right|left|up|down|ne|nw|se|sw|[ew])(?=\d)/gi
+  /\b(north(?:east|west)?|south(?:east|west)?|east|west|right|left|up|down|ne|nw|se|sw|[ewn])(?=\d)/gi
 
 // A leading H is a display modifier. Preserve Help and explicit hex IDs.
 export const hexPrefix = /^\s*h(?!elp|\d)[\s-]*/i
@@ -20,6 +20,9 @@ export function separateTokens(input: string): string {
   input = input.replace(/^\s*(?:group|g)[\s-]*(?=l)/i, 'G ')
   const help = /^\s*xo[\s-]*(?:help|h(?!e))[\s-]*([a-z]*)\s*$/i.exec(input)
   if (help) return 'XO help ' + help[1]
+  // Protect the name from digit and hyphen splitting just as in group-first additions.
+  const selected = /^\s*((?:s(?:hip)?\d+[\s,-]*)+g\d+)[\s-]*(?:add|a)[\s-]*(?:name\b|n)[\s-]*(.*)$/i.exec(input)
+  if (selected) return separateTokens(selected[1]) + ' add n ' + selected[2].trim()
   const named = namedAddition(input)
   if (named) return separateTokens(named.addition) + ' n ' + named.name
   const name =

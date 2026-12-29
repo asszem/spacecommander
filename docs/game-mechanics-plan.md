@@ -120,7 +120,7 @@ S1 was ordered east four hexes. After two successful steps an asteroid blocks th
 
 1. Type `A3`. The report appears above the input so the player can check its meaning.
 2. Press Tab. Insert a compact reference to A3 and S1 in the input, with the caret immediately after it. Keep the report readable in the conversation.
-3. Type `wait` and press Enter. The bridge acknowledges “S1 will wait one tick, then retry.” The referenced report shows that it has been answered.
+3. Type `wait` and press Enter. The bridge acknowledges that S1 will resume automatically when the route clears. The referenced report shows that it has been answered.
 4. Type `E` and press Enter to execute when ready. Other ships can receive orders before this step.
 
 Accept `A3 wait` directly as well. Clicking a suggested response uses the same interpretation and acknowledgement. Support the equivalent `S1 wait`, `S1 stop` and `S1 navigate` when S1 has a suspended order.
@@ -129,7 +129,7 @@ Accept `A3 wait` directly as well. Clicking a suggested response uses the same i
 
 | Reply | Outcome |
 | --- | --- |
-| Wait | Hold position for one tick, recover 1 energy as a deliberate rest, then retry the suspended movement on the following tick. |
+| Wait | Resume automatically when clear. Recover 1 energy after the first full tick of waiting. A3w waits silently. A3w5sec or A3w2min sends updates every 5 seconds or 2 minutes of running time while blocked. The shorter units s and m also work. Updates require no reply. |
 | Stop | Abandon the remaining route and hold position. Keep later orders visible but suspended until the commander resumes or replaces them. |
 | Navigate | Find a legal path around the blockage to the original destination. Show distance, extra energy cost and projected remainder. The player explicitly authorizes this deterministic detour. |
 

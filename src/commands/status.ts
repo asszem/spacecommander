@@ -1,4 +1,5 @@
 import { commandGuide, guideText, help, helpTopics } from './help'
+import { intervalLabel } from '../simulation/obstruction'
 import { match } from '../config'
 import { describe, hex, type Pilot, type Report, type Run } from '../simulation/sandbox'
 import { orderMap } from './orderMap'
@@ -50,7 +51,11 @@ function summary(u: Pilot, run: Run) {
   else if (u.action?.kind === 'brake') lines.push('We are braking.')
   else if (u.held) lines.push('We are holding position until you tell us to resume.')
   else if (u.recover) lines.push(`We are recharging to ${match.recoveryReserve} energy.`)
-  else if (u.action?.kind === 'retry') lines.push('We are waiting for the route to clear.')
+  else if (u.action?.kind === 'retry') {
+    lines.push('We are waiting for the route to clear.')
+    if (u.action.reportEveryMs)
+      lines.push('We will report back every ' + intervalLabel(u.action.reportEveryMs) + ' while blocked.')
+  }
   else if (u.rest) lines.push('We are waiting before trying again.')
   else if (u.action?.kind === 'rest')
     lines.push(

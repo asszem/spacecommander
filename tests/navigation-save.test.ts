@@ -82,3 +82,71 @@ test('obstacle alerts count running time across speed changes, pauses and saves'
   assert.match(saved.reports[0].text, /waiting for 4 sec at H88.*asteroid.*H89/)
   assert.equal(saved.ships[0].e, 400)
 })
+
+function blockedShip() {
+  const layout = fresh()
+  layout.ms = 1000
+  layout.rocks.push(88)
+  const run = new Run(layout)
+  parse(run, 'S1 E, S1 W').commit!()
+  run.advance(4000)
+  run.events.length = 0
+  return run
+}
+
+test('Wait accepts seconds and minutes and rejects invalid intervals', () => {
+  for (const [command, ms] of [
+    ['A1w3s', 3000], ['A1w4sec', 4000], ['A1w1m', 60000], ['A1w2min', 120000],
+    ['A1 S1 wait 5 sec', 5000], ['S1 wait 2 min', 120000],
+  ] as const) {
+    const run = blockedShip()
+    assert.match(parse(run, command).commit!(), /report back every/)
+    assert.equal(run.ships[0].action?.reportEveryMs, ms)
+    run.advance(ms - 1)
+    assert.equal(run.events.length, 0)
+    run.advance(1)
+    assert.equal(run.events.length, 1)
+  }
+  const run = blockedShip()
+  for (const invalid of ['S1w5s', 'A1w0s', 'A1w5', 'A1w2h', 'A1w1.5m', 'A1w9999999999999999sec'])
+    assert.equal(parse(run, invalid).commit, undefined)
+})
+
+test('Wait reports repeat across pauses, speed changes and saves without reopening the alert', () => {
+  const run = blockedShip()
+  parse(run, 'A1w5sec').commit!()
+  assert.match(parse(run, 'S1 status').commit!(), /report back every 5 seconds/)
+  run.advance(2000)
+  run.paused = true
+  run.advance(60000)
+  const saved = restore(run)
+  saved.paused = false
+  saved.layout.ms = 1500
+  saved.advance(1999)
+  assert.equal(saved.events.length, 0)
+  saved.advance(1)
+  assert.equal(saved.events.length, 1)
+  saved.advance(6667)
+  assert.equal(saved.events.length, 3)
+  assert.equal(saved.reports.length, 0)
+  parse(saved, 'S1 stop').commit!()
+  saved.advance(6000)
+  assert.equal(saved.events.length, 3)
+})
+
+test('Wait resumes the original queue on clearance without waiting for a reporting deadline', () => {
+  for (const reply of ['A1w', 'A1w2m']) {
+    const run = blockedShip()
+    assert.match(parse(run, reply).commit!(), /resume automatically/)
+    run.advance(30000)
+    assert.equal(run.events.length, 0)
+    assert.equal(run.ships[0].e, 401)
+    run.layout.rocks.length = 0
+    run.schedule(true)
+    assert.equal(run.ships[0].action?.kind, 'move')
+    assert.match(JSON.stringify(run.events), /route is clear/)
+    run.advance(120000)
+    assert.equal(run.ships[0].queue.length, 0)
+    assert.equal(run.events.length, 1)
+  }
+})

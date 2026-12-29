@@ -1,6 +1,6 @@
 import { cells, width, height, step, neighbors, type Cell } from '../board'
 import { defaults, match } from '../config'
-import { accountWait, duration, retryObstacle } from './obstruction'
+import { accountWait, duration, intervalLabel, reportWait, retryObstacle, type BridgeMessage } from './obstruction'
 import { resolveMoves } from './arrivals'
 import type { Arrival } from '../combat/motion'
 import { reserveApproaches } from './formation'
@@ -40,6 +40,7 @@ export type Pilot = Ship & {
   action?: {
     kind: 'move' | 'brake' | 'rest' | 'yield' | 'retry'
     elapsedMs?: number
+    reportEveryMs?: number
     searching?: boolean
     start: number
     at: number
@@ -150,7 +151,7 @@ export class Run {
   ships: Pilot[]
   now = 0
   paused = false
-  events: (Report | string)[] = []
+  events: (Report | string | BridgeMessage)[] = []
   completedOrders = 0
   readonly released = new Map<string, number>()
   constructor(public layout: Layout) {
@@ -288,7 +289,7 @@ export class Run {
     } else if (!o.patrol && !o.follow && !o.goal) u.queue[0] = { d: 8, left: path.length, path, groupSender: o.groupSender }
     return true
   }
-  answer(r: Report, reply: string) {
+  answer(r: Report, reply: string, reportEveryMs = 0) {
     const u = r.ship,
       o = r.order
     if (u.report !== r || u.queue[0] !== o) return 'That alert has expired, Captain.'
@@ -304,6 +305,13 @@ export class Run {
       )
     }
     if (reply === 'stop' || reply === 'cancel') return this.issue(u, [], 'replace', reply === 'stop')
+    if (reply === 'wait') {
+      this.resolve(u, reply)
+      u.action = { kind: 'retry', start: this.now, at: this.now + rules.tick, elapsedMs: 0, reportEveryMs }
+      this.schedule()
+      const reports = reportEveryMs ? " I'll report back every " + intervalLabel(reportEveryMs) + " if it's still blocked." : ''
+      return u.id + " · Understood, Captain. I'll wait for the route to clear and resume automatically." + reports
+    }
     if (reply === 'navigate') {
       this.resolve(u, 'Find way')
       const found = this.findWay(u)
@@ -313,7 +321,7 @@ export class Run {
         : 'Yes, Captain. We will look for an open route and report back if the way stays blocked.')
     } else if (reply === 'remain') u.held = true
     else if (reply === 'recharge') u.recover = true
-    else u.rest = true
+    else return 'That reply is unavailable, Captain.'
     this.resolve(u, reply)
     this.schedule()
     return (
@@ -321,9 +329,7 @@ export class Run {
       ' · ' +
       (reply === 'remain'
         ? 'We will hold position. Use ' + u.id + ' resume or stop.'
-        : reply === 'recharge'
-          ? 'We will recharge to ' + match.recoveryReserve + ' energy and resume.'
-          : 'We will wait and try again.')
+        : 'We will recharge to ' + match.recoveryReserve + ' energy and resume.')
     )
   }
   issue(u: Pilot, orders: Order[], mode: 'append' | 'replace' | 'replaceAll', hold = false) {
@@ -399,13 +405,19 @@ export class Run {
     return { kind: 'brake', start: this.now, at: this.now + rules.brake }
   }
   schedule(edited = false) {
-    for (const u of this.ships) this.prepare(u, edited)
+    for (const u of this.ships) {
+      const waiting = u.action?.reportEveryMs !== undefined
+      this.prepare(u, edited)
+      if (waiting && u.action?.reportEveryMs === undefined && !u.report)
+        this.events.push({ sender: u.id + ' Bridge', ack: "Captain, the route is clear. I'm resuming my original order." })
+      reportWait(u, this.events)
+    }
     reserveApproaches(this.ships, this.now)
   }
   private prepare(u: Pilot, edited = false): void {
     if (u.report || u.action?.kind === 'brake' || u.interrupt) return
     if (u.action?.kind === 'retry') {
-      if (u.action.at > this.now) return
+      if (u.action.at > this.now && u.action.reportEveryMs === undefined) return
       if (u.action.searching && !this.findWay(u)) return
     }
     const o = u.queue[0]
@@ -476,6 +488,7 @@ export class Run {
     const start = this.now + prep,
       at = start + rules.travel + (cruise ? 0 : rules.decelerate)
     const to = step(u.p, d)
+    if (!to && a?.reportEveryMs !== undefined) return this.obstructed(u, 'We have reached the edge of the board.')
     if (to && (o.patrol || a?.kind === 'retry') && this.obstacle(to, u))
       return this.obstructed(u, this.problem(u, to))
     u.action = {
@@ -525,7 +538,11 @@ export class Run {
       for (const u of due) {
         const a = u.action!
         // Recheck after every simultaneous arrival has updated the board.
-        if (a.kind === 'retry') continue
+        if (a.kind === 'retry') {
+          // Keep the original one-tick rest bonus without delaying clearance.
+          if (a.reportEveryMs !== undefined && next === a.start + rules.tick) u.e++
+          continue
+        }
         u.action = undefined
         if (a.kind === 'rest') {
           u.e++
@@ -563,5 +580,6 @@ export class Run {
     }
     accountWait(this.ships, end - this.now, this.layout.ms)
     this.now = end
+    for (const u of this.ships) reportWait(u, this.events)
   }
 }
