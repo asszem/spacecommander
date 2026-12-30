@@ -37,6 +37,9 @@ const explanations: Record<string, string> = {
   Remove: 'Release selected ships to resume their own orders.',
   Combine: 'Merge the selected groups into the first group.',
   Disband: 'Remove the group and resume individual ship orders.',
+  'Transfer to group': 'Leave previous groups and join an existing group.',
+  'Add to group': 'Join an existing group.',
+  'Create group': 'Form a new group and leave previous groups.',
   'Leave group': 'Leave the group and resume individual orders.',
   'Retain orders': 'Keep the groups’ orders when combining them.',
   'Clear orders': 'Discard the groups’ orders when combining them.',
@@ -77,6 +80,7 @@ export function explainMenu(preview: Preview, accepted: string, labels: string[]
   if (preview.comm) return preview.comm === 'close' ? explanations.Close : explanations.Comm
   if (labels.includes('Close')) return preview.text + '. Give an order here or use Close to return to the crew.'
   const path = preview.path ?? ''
+  if (preview.note && path.includes(' Management ')) return preview.note
   if (labels.length === 1 && labels[0] === 'Management') return 'Open Management to add ships to this group.'
   if (path.endsWith(' Travel Direction')) return explanations.Direction
   if (path.endsWith(' Travel Target')) return 'Choose a ship, contact or object to travel to its current hex.'

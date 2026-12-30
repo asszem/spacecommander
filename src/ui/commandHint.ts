@@ -21,6 +21,7 @@ function longForm(text: string) {
   return text
     .replace(/\b(?:Ship )?([scghoa])(\d+)\b/gi, (_, kind, number) => identifiers[kind.toLowerCase()] + number)
     .replace(/\bship(\d+)\b/gi, 'Ship$1')
+    .replace(/^!?(Ship|Group)\d+(?: \1\d+)+/i, (ids) => ids.replaceAll(' ', ', '))
 }
 
 function commandLabel(input: string): string {
@@ -72,6 +73,7 @@ function markShortcut(span: HTMLElement, display: string, choice: Choice, paused
   let key = label[0]
   if (idKey) key = idKey
   else if (topic) key = topicKey(label, paused)
+  else if (label === 'Create group' && /^G\d+ G\d+/.test(choice.value)) key = 'Cre'
   else if (!reply && shortcut(label)) key = shortcut(label)!
   else if (/^Ship\d+$/.test(label)) key = label
   else if (word === 'xo' || short.includes(word)) key = label

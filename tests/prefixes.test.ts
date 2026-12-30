@@ -1,3 +1,4 @@
+import { directPreview } from '../src/commands/comm'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fresh, Run } from '../src/simulation/sandbox'
@@ -122,4 +123,46 @@ test('ambiguous group navigation prefix offers both available options without su
   assert.deepEqual(draft.commandOptions?.options, ['Resume', 'Recalculate route'])
   assert.ok(parse(run, 'G1NR').commit)
   assert.ok(parse(run, 'G1NRc').commit)
+})
+
+test('membership menus and required destinations follow staged membership', () => {
+  const run = fleet()
+  parse(run, 'S2ML').commit!()
+  const options = (input: string) => parse(run, input).commandOptions?.options
+  assert.deepEqual(options('S2M'), ['Name', 'Add to group'])
+  assert.deepEqual(options('S1M'), ['Name', 'Leave group', 'Transfer to group'])
+  assert.deepEqual(options('S1S2M'), ['Transfer to group', 'Create group'])
+  for (const [before, label, target] of [
+    ['S2M', 'Add to group', 'G1'],
+    ['S1S2M', 'Transfer to group', 'G2'],
+    ['S1S2M', 'Create group', 'G3'],
+  ]) {
+    for (const prefix of prefixes(label)) {
+      for (const input of [before + prefix.replaceAll(' ', '') + target, [before, prefix, target].join(' ').toLowerCase()])
+        assert.ok(parse(run, input).commit, input)
+    }
+  }
+  for (const input of ['S2MA', 'S2MAG9', 'S1MT', 'S1MTG9', 'S1S2MC', 'S1S2MCG2'])
+    assert.equal(parse(run, input).commit, undefined, input)
+  assert.deepEqual(options('S1S2MCG2'), ['G3'])
+  assert.deepEqual(run.groups.get('G1')?.members, ['S1'])
+  parse(run, 'S1S2MTG2').commit!()
+  assert.deepEqual(run.groups.get('G1')?.members, [])
+  assert.deepEqual(run.groups.get('G2')?.members, ['S1', 'S2'])
+  parse(run, 'S1S2MCG4').commit!()
+  assert.deepEqual(run.groups.get('G2')?.members, [])
+  assert.deepEqual(run.groups.get('G4')?.members, ['S1', 'S2'])
+})
+
+test('direct transfers clear overlapping memberships and group creation preserves Combine shortcuts', () => {
+  const run = fleet()
+  parse(run, 'G3MAS1').commit!()
+  assert.deepEqual(directPreview(run, 'S1', 'MTG').commandOptions?.options, ['G1', 'G2', 'G3'])
+  directPreview(run, 'S1', 'MTG2').commit!()
+  assert.deepEqual(run.groups.get('G1')?.members, [])
+  assert.deepEqual(run.groups.get('G3')?.members, [])
+  assert.deepEqual(run.groups.get('G2')?.members, ['S2', 'S1'])
+  parse(run, 'G1G2MCreG4').commit!()
+  assert.deepEqual(run.groups.get('G4')?.members, ['S1', 'S2'])
+  assert.deepEqual(run.groups.get('G2')?.members, [])
 })

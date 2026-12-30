@@ -165,6 +165,8 @@ export function commandGuide(paused: boolean, topic = '', multiplayer = false): 
     'S1S2 [N]avigation [T]ravel NE 3 · Order both ships once.',
     'S1NTH50 · Choose [A]fter group orders (default), [N]ow, then rejoin or [L]eave group.',
     'S1[M]anagement [L] · Leave all groups and resume individual orders.',
+    'S1M[A]dd to group G1 · Join an existing group. Use S1M[T]ransfer to group G2 to change groups.',
+    'S1S2M[C]reate group G3 · Form a new group with an unused ID. Tab suggests one.',
     'S1 A1 · Inspect an alert for this ship.',
   ])
   add('Group', 'Groups', [
@@ -172,6 +174,7 @@ export function commandGuide(paused: boolean, topic = '', multiplayer = false): 
     ...orders('G1', actionOrder(true), 'S3'),
     'G1 [C]omm · Open a direct channel with the group commander. Type Close to return.',
     'G1G2G3MC or G1MCG2G3 · Combine G2 and G3 into G1. Append ! to cancel all orders.',
+    'G1G2MTG3 or G1G2MCreG4 · Move live members to an existing or new group.',
     'GWing · Use four or more letters of a unique name. Tab suggests IDs after three.',
     'G1![N]avigation [T]ravel NE 3 · Clear every member’s queue before moving.',
   ])
@@ -214,10 +217,12 @@ export function selectionHelp(run: Run, id: string, ships: Pilot[]): Guide {
   const ship = ships[0]
   if ([...run.groups.values()].some((record) => record.members.includes(id))) {
     rows.push(
+      id + 'M[T]ransfer to group G2 · Leave previous groups and join an existing group.',
       id + 'NTH50 · Choose [A]fter group orders (default), [N]ow, then rejoin or [L]eave group.',
       id + '[M]anagement [L] · Leave all groups and resume individual orders.',
     )
   }
+  else rows.push(id + 'M[A]dd to group G1 · Join an existing group.')
   if (ship.report) {
     const replies = ship.report.choices.map(replyLabel).map((label) => '[' + label[0] + ']' + label.slice(1))
     rows.push(ship.report.ref + ' ' + replies.join(', ') + ' · Choose a reply to the active alert.')

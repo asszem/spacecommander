@@ -1,3 +1,4 @@
+import { unusedGroup } from '../commands/membership'
 import { expandCommand, actionOrder } from '../commands/spacing'
 import { replyLabel, replyTitle } from '../commands/replies'
 import { headings, type Run } from '../simulation/sandbox'
@@ -24,9 +25,7 @@ function insert(run: Run, accepted: string, label: string) {
   if (label === 'Ship') return base + 'S'
   if (label === 'Group') return base.replace(/Management $/, '') + 'G'
   if (label === 'Group number') {
-    let n = 1
-    while (run.groups.has('G' + n)) n++
-    return (/^(G|Group)$/i.test(accepted) ? '' : base) + 'G' + n + ' '
+    return (/^(G|Group)$/i.test(accepted) ? '' : base) + unusedGroup(run.groups) + ' '
   }
   if (/^(G|Group)$/i.test(accepted) && /^G\d+$/.test(label)) return label + ' '
   if (label === 'Hex' || /^(Next )?H waypoint$/.test(label)) return base + 'H'
@@ -131,7 +130,9 @@ export function choices(run: Run, input: string, preview: Preview) {
       label: capitalize(
         preview.path?.endsWith('Travel') ? option.label.replace(/^S(\d+)/, 'Ship$1') : option.label,
       ),
-      value: option.reply ? option.value : commandCase(canonical(option.value)),
+      value: option.reply || /Management (Add to group|Transfer to group|Create group) /.test(option.value)
+        ? option.value
+        : commandCase(canonical(option.value)),
     })),
   }
 }

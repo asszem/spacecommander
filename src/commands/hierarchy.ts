@@ -1,3 +1,4 @@
+import { membershipOrder } from './membership'
 import { isPrefix, prefixLength, queueArgument } from './prefix'
 import { headings, type Run } from '../simulation/sandbox'
 import type { Preview } from './sandbox'
@@ -100,6 +101,9 @@ export function hierarchy(
     return { ...base, text: 'Select a group.', resolvedCommand: address + ' G' }
   const targets = run.fleet.some((u) => !members.includes(u.id)) || run.contacts.length || run.objects.length
   const allowed = availableActions(ships, group)
+  const affiliated = [...groups.values()].some((g) => g.members.some((member) => members.includes(member)))
+  const membershipActions = [affiliated ? 'Transfer to group' : 'Add to group']
+  if (ids.length > 1) membershipActions.push('Create group')
   function menu(level: string, partial = ''): Preview {
     const options = Object.values(levels[level]).filter((name) => {
       if (!name.toLowerCase().startsWith(partial.toLowerCase())) return false
@@ -115,7 +119,10 @@ export function hierarchy(
       return !!levels[name] || name === 'Travel' || name === 'Charge' || allowed.includes(name.toLowerCase())
     })
     if (level === 'root' && canComm && !partial) options.push('Comm')
-    if (level === 'Management' && !group && ids.length > 1) options.push('Group')
+    if (level === 'Management' && (!group || joint) && !fresh) {
+      if (!group && ids.length > 1) options.length = 0
+      options.push(...membershipActions)
+    }
     const path = prefix + (level === 'root' ? '' : ' ' + level)
     const draft =
       level === 'root' && !partial && !selected && !urgent ? dispatch(address) : { ...base, text: path }
@@ -147,8 +154,8 @@ export function hierarchy(
     )
   const system = levels[root.name] ? root.name : ''
   let tail = strip(root.rest)
-  // MA is only an Add shortcut for groups. On ships it can abbreviate Management.
-  if (!group && system === 'Management' && /^ma/i.test(body) && /^a/i.test(tail))
+  // Preserve Ma Name as an intermediate Management prefix.
+  if (!group && system === 'Management' && /^ma(?:n|\s+n)/i.test(body) && /^a/i.test(tail))
     tail = strip(tail.slice(1))
   // A compact child shortcut may also be the next letter in its parent (NavigaTE).
   if (system && tail && !read(system, tail) && body.length - root.rest.length < system.length) {
@@ -157,6 +164,12 @@ export function hierarchy(
   }
   if (system && !tail) return menu(system)
   if (system === 'Navigation' && group && /^re$/i.test(tail.trim())) return menu(system, 'Re')
+  if (system === 'Management' && (!group || joint) && !fresh && !(joint && /^c(?:$|r$|[^r])/i.test(tail.trim()))) {
+    if (joint && ids.some((key) => !groups.has(key))) return invalid('Choose existing groups.')
+    const order = membershipOrder(run, groups, ships.map((ship) => ship.id), prefix, membershipActions, tail)
+    if (order) return ships.length ? order : invalid('No live ships selected.')
+    if (!group && ids.length > 1) return invalid()
+  }
   const action = system ? read(system, tail) : root
   if (!action) return invalid()
   const { name, rest } = action
