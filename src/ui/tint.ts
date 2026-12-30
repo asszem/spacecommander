@@ -20,7 +20,7 @@ export function tintIds(element: HTMLElement, confirmedPreview = false) {
       const ink = color(match[0].toUpperCase().replace(/^CONTACT/, 'C'))
       const ship = /^s(?:hip)?\d/i.test(match[0])
       const shipName = match[0].startsWith("'") && /\bS(?:hip)?\d+\s+$/i.test(text.slice(0, match.index))
-      if (confirmedPreview && (ship || shipName)) span.style.color = ink
+      if (confirmedPreview && (ship || shipName) && backdrop(ink) === '#000') span.style.color = ink
       else tint(span, ink)
       node.before(text.slice(start, match.index), span)
       start = match.index + match[0].length

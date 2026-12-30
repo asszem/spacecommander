@@ -92,6 +92,23 @@ function markShortcut(span: HTMLElement, display: string, choice: Choice, paused
   }
 }
 
+// Compact only the address. Names and arguments must keep their original spelling.
+function commandTrail(span: HTMLElement, label: string) {
+  const match = /^(!?(?:Ship|Group)\d+)( '[^\n]*?'(?=, | |$))?((?:, (?:Ship|Group)\d+)*)(?: (Navigation|Management|Weapons)\b)?(.*)$/.exec(label)
+  if (!match) return
+  const [, first, name = '', others, system, rest] = match
+  const compact = (ids: string) => ids.replaceAll('Ship', 'S').replaceAll('Group', 'G')
+  span.textContent = compact(first) + name + compact(others)
+  for (const step of [system, rest.trim()]) {
+    if (!step) continue
+    const segment = document.createElement('span')
+    segment.className = 'trail-step'
+    segment.textContent = step
+    tintIds(segment, true)
+    span.append(' ', segment)
+  }
+}
+
 export function showHint(
   target: HTMLElement,
   run: Run,
@@ -102,12 +119,26 @@ export function showHint(
   result = '',
   action?: 'execute' | 'back',
 ) {
+  const panel = document.createElement('div')
   const command = document.createElement('div')
   command.className = 'command-preview'
   const suggestions = document.createElement('div')
   suggestions.className = 'command-suggestions'
-  target.replaceChildren(command, suggestions)
-  renderHint({ command, suggestions, details: target }, run, preview, input, cycle, index, result)
+  panel.append(command, suggestions)
+  renderHint({ command, suggestions, details: panel }, run, preview, input, cycle, index, result)
+  if (!command.hasChildNodes() && !input.trim() && !action) {
+    const wave = document.createElement('span')
+    wave.className = 'radio-wave'
+    wave.setAttribute('aria-hidden', 'true')
+    command.append(wave, 'Your orders, Captain?')
+  } else if (!command.hasChildNodes() && action === 'execute') {
+    command.textContent = input.trim() || 'Hex numbers'
+  } else if (preview.statusIds && !cycle.length && /^!?[SG]\d+(?: [SG]\d+)*$/.test(preview.path ?? '')) {
+    const status = document.createElement('span')
+    status.className = 'trail-step'
+    status.textContent = 'Status'
+    command.append(' ', status)
+  }
   if (action) {
     const hint = document.createElement('span')
     hint.className = action === 'execute' ? 'suggestion ready' : 'suggestion key-hint'
@@ -121,6 +152,13 @@ export function showHint(
       keys.append(tab, hint)
     } else row.append(hint)
   }
+  // Simulation refreshes should not reset a scrolled list or repeat live announcements.
+  const rows = Array.from(panel.children)
+  if (rows.length === target.childElementCount &&
+      rows.every((row, i) => row.isEqualNode(target.children[i]))) return
+  target.replaceChildren(...rows)
+  if (cycle.length) suggestions.scrollTop = suggestions.scrollHeight
+  command.scrollTop = command.scrollHeight
 }
 
 function renderHint(
@@ -153,9 +191,13 @@ function renderHint(
       } else tint(span, run.player.color)
     } else if (kind === 'note') {
       span.replaceChildren()
-      chatText(span, text.replaceAll(' · ', '\n'), true)
+      const warning = preview.invalidTarget || preview.path?.startsWith('!') ||
+        /confirmation is required|will hit .* first|not enough energy|does not have enough energy/i.test(text)
+      if (warning) span.classList.add('warning')
+      chatText(span, text.replaceAll(' · ', '\n').trim(), true)
     } else if (choice?.color) tint(span, choice.color)
     else {
+      if (kind === 'recognized' && !choice) commandTrail(span, text)
       if (choice) markShortcut(span, text, choice, run.paused)
       if (choice && /^[SGC]\d+/i.test(choice.label)) {
         const key = span.querySelector('kbd') ?? span
@@ -193,14 +235,15 @@ function renderHint(
   // Keep Tab cycling through IDs while showing actions for the highlighted order.
   const selectingOrder =
     cycle.length && preview.queueIndex !== undefined && /^s\d+nq\d+$/i.test(cycle[index].label)
+  const path = preview.path ?? ''
+  const highlighted = cycle[index]?.label
+  const trail = highlighted && path.endsWith(' ' + highlighted)
+    ? path.slice(0, -highlighted.length).trimEnd()
+    : path.split(' ').filter((token) => /^[SG]\d+$/i.test(token)).join(' ')
   const next =
     cycle.length && !selectingOrder
       ? {
-          accepted:
-            preview.path
-              ?.split(' ')
-              .filter((token) => /^[SG]\d+$/i.test(token))
-              .join(' ') ?? '',
+          accepted: trail,
           options: cycle,
         }
       : choices(run, input, preview)
