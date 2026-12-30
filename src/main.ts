@@ -1,3 +1,4 @@
+import { CommandBack } from './ui/commandBack'
 import { commandResult } from './ui/commandDetails'
 import { portraits } from './rendering/kavics'
 import { contactPrefix, playerPrefix } from './commands/player'
@@ -25,6 +26,8 @@ import { at, canvas, updateShipColors } from './rendering/arena'
 import { draw } from './rendering/sandbox'
 import { cells, type Cell } from './board'
 const target = new Target()
+const commandBack = new CommandBack()
+let cycleStart = ''
 const el = (id: string) => document.getElementById(id)!
 const input = el('command') as HTMLInputElement,
   chat = el('chat'),
@@ -62,6 +65,7 @@ function prepareCrews() {
 }
 function resetInput(channel = '') {
   lastResult = ''
+  commandBack.reset()
   direct = channel
   chat.classList.toggle('direct', !!direct)
   el('channel').textContent = direct ? 'Direct Comm Channel' : 'Crew channel'
@@ -160,6 +164,7 @@ function readCommand(value: string) {
   return direct ? directPreview(run, direct, value) : parse(run, value)
 }
 function interpret() {
+  if (!input.value) commandBack.reset()
   const atBottom = chat.scrollHeight - chat.clientHeight - chat.scrollTop < 10
   const draft = direct ? addressed(input.value, direct) : input.value
   const playerInput = playerPrefix.test(draft) || contactPrefix.test(draft)
@@ -416,12 +421,14 @@ input.onkeydown = (e) => {
   const recall = vertical && !e.shiftKey && !e.code.startsWith('Numpad')
   // Recalled movement commands must not capture the next history keystroke.
   if (!recall || !commandHistory.browsing) {
+    const before = input.value
     const result = target.move(e, input, preview, run)
     if (result !== undefined) {
       commandHistory.finish()
       if (result) showHint(el('hint'), run, { ...preview, note: result }, input.value)
       else {
         if (direct) input.value = withoutAddress(input.value)
+        commandBack.remember(before, input.value, run, direct)
         interpret()
       }
       return
@@ -448,7 +455,9 @@ input.onkeydown = (e) => {
       interpret()
     } else if (!input.value) el('restart').focus()
     else {
-      input.value = commandHistory.finish()
+      input.value = commandHistory.browsing
+        ? commandHistory.finish()
+        : commandBack.back(input.value, run, direct)
       input.dispatchEvent(new Event('input'))
     }
   }
@@ -456,6 +465,7 @@ input.onkeydown = (e) => {
     e.preventDefault()
     if (e.repeat) return
     if (!cycle.length) {
+      cycleStart = input.value
       const tail = direct
         ? withoutAddress(splitOrders(addressed(input.value, direct)).at(-1)!.trimStart())
         : splitOrders(input.value, run.groups).at(-1)!.trimStart()
@@ -487,6 +497,7 @@ input.onkeydown = (e) => {
     target.clear()
     commandHistory.finish()
     input.value = cycle[index].value
+    commandBack.remember(cycleStart, input.value, run, direct)
     if (cycle.length === 1) cycle = []
     input.setSelectionRange(input.value.length, input.value.length)
     interpret()

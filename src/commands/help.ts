@@ -195,7 +195,8 @@ export function commandGuide(paused: boolean, topic = '', multiplayer = false): 
   add('Typing', 'Typing orders', [
     'S1 [N]avigation [T]ravel [S] 3 · Move south. S1S requests status and S1NTShip3 targets Ship3.',
     '[!] · Replace orders and clear the queue. Separate commands with commas.',
-    '[H] S1 · Show hex numbers until Enter or Escape.',
+    '[H] S1 · Show hex numbers until you submit or back out of H.',
+    'Escape · Go back one command level or restore your draft while browsing history.',
     'Tab / Shift+Tab · Cycle choices. Space accepts one. Enter submits the command.',
   ])
   return guide

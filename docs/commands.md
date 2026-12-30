@@ -2,6 +2,8 @@
 
 Type a command in the Command Input and press **Enter**. Commands and shortcuts start with a capital letter. Input is case-insensitive. **Tab** cycles through suggestions, **Shift+Tab** cycles backward, and **Space** accepts the highlighted suggestion. Press **Enter** directly after a shortcut or an unambiguous command prefix. Required arguments still apply. Explicit shortcuts take priority.
 
+**Escape** goes back one level in the current draft. For example, `S1 Navigation Travel` returns to `S1 Navigation`, then `S1`, then an empty input. Compact shortcuts work the same way. Earlier orders in a batch stay intact. While browsing history, Escape restores the draft you were editing.
+
 Command Details explains the current menu and the option highlighted with Tab. After Enter, it shows the result or points to a longer report in chat. Start a new command or press Escape to clear the confirmation. An order can still be waiting in a queue after submission.
 
 The tables pair short inputs with their expanded meaning. Substitute live ship IDs (`S1`), contacts (`C1`), group IDs (`G1`), hex IDs (`H3`), asteroid IDs (`O1`) and active alert IDs (`A1`). Spaces and hyphens can separate command tokens. Keep names and multi-digit numbers intact.
@@ -75,7 +77,7 @@ At the root, use `GL` to list groups, `XO` for fleet status, `XOH` for the guide
 - `S1NTT` lists other ships, contacts and asteroids. `S1NTTS3` travels to S3’s current position. Inside Target, S means ship. Directly after Travel, `S1NTS3` still means south three.
 - `S1NTH42` and `S1NT42` select H42. `S1NTShip3`, `G1NTC3` and `S1NTO2` remember the current location. If still occupied by the target, stop adjacent. If it moved, choose a response to the alert.
 - `S1NFS3` tracks S3. Follow accepts ships, contacts and asteroids. `G1NPH12H34` patrols between waypoints, retracing the actual route. One waypoint returns to the activation hex.
-- Use arrows or the keypad after a ship, Navigation or Travel. Backspace or the opposite direction retraces a plotted step. Routes begin at the projected endpoint. Use `!S1NT` to replace from the current position. With `S1NP`, Space pins a waypoint. Enter submits. Escape clears the draft. Outside plotting, Up and Down recall private history.
+- Use arrows or the keypad after a ship, Navigation or Travel. Backspace or the opposite direction retraces a plotted step. Routes begin at the projected endpoint. Use `!S1NT` to replace from the current position. With `S1NP`, Space pins a waypoint. Enter submits. Escape backs out of the plotted route. Outside plotting, Up and Down recall private history.
 - `S1NS` stops navigation and holds remaining orders. `S1NR` resumes. `G1NRc` recalculates without clearing orders.
 
 ### Lasers and the weapon queue

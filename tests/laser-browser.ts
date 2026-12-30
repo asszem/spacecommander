@@ -58,6 +58,10 @@ export async function laserBrowser(page: Page) {
     assert.ok(await redAt((source.x + target.x) / 2, (source.y + target.y) / 2, 0.32), command + ' line')
     await page.locator('canvas').screenshot({ path: '/tmp/space-aim-' + index + '.png' })
     await input.press('Escape')
+    if (command.endsWith('P')) {
+      assert.equal(await input.inputValue(), 'S1WFH42')
+      await input.press('Escape')
+    }
     assert.equal(await redAt(target.x + 0.88, target.y, 0.14), false)
   }
   await input.fill('S1NT')

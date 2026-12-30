@@ -289,6 +289,10 @@ try {
     )
     if (id) await click(id)
   }
+  await input.fill('s1n')
+  await input.press('Tab')
+  await input.press('Escape')
+  assert.equal(await input.inputValue(), 's1n')
   await input.fill('S1WF')
   assert.deepEqual(await options.allTextContents(), ['Target', 'Hex'])
   await input.fill('S1WFH')
@@ -300,22 +304,27 @@ try {
   assert.match(await input.inputValue(), / Power $/)
   assert.deepEqual(await options.allTextContents(), ['Maximum', '50%', '30'])
   for (const draft of ['S1NT', 'H', 'HS1', 'h']) {
-    await input.press('Escape')
+    await input.fill('')
     await input.pressSequentially(draft)
     assert.equal((await state()).overlay, 176, draft)
   }
   await page.screenshot({ path: '/tmp/space-overlay.png' })
   await page.setViewportSize({ width: 1280, height: 800 })
   await tab('S1 NT H12', 'S1 Navigation Travel H12 ')
-  await input.press('Escape')
+  for (const expected of ['S1 Navigation Travel H', 'S1 Navigation Travel', 'S1 Navigation', 'S1']) {
+    await input.press('Escape')
+    assert.equal(await input.inputValue(), expected)
+  }
   assert.equal((await state()).overlay, 0)
   await page.evaluate(() => localStorage.setItem('hex.practice', 'untouched'))
   await input.fill('S1 NT')
   assert.equal((await state()).cursor, start)
   await input.press('ArrowRight')
   assert.equal(await input.inputValue(), 'S1 Navigation Travel E 1')
-  await input.press('Escape')
-  assert.equal(await input.inputValue(), '')
+  for (const expected of ['S1 NT', 'S1 N', 'S1', '']) {
+    await input.press('Escape')
+    assert.equal(await input.inputValue(), expected)
+  }
   assert.ok(await input.evaluate((node) => node === document.activeElement))
   assert.equal((await state()).cursor, undefined)
   assert.deepEqual((await ship()).queue, [])
@@ -437,6 +446,8 @@ try {
   await input.fill('A1 na')
   const detourPreview = await mapImage()
   assert.notEqual(detourPreview, highlightedAlert)
+  await input.press('Escape')
+  assert.equal(await input.inputValue(), 'A1')
   await input.press('Escape')
   assert.equal(await mapImage(), beforeAlert)
   await heading.click()
@@ -903,6 +914,11 @@ try {
   assert.notEqual(await channelColor(), fleetColor)
   assert.doesNotMatch(await page.innerText('#chat'), /S2 Bridge|First Officer/)
   assert.deepEqual(await options.allTextContents(), ['Status', 'Navigation', 'Weapons', 'Management', 'FF Follow and Fire', 'Help', 'Close'])
+  await input.fill('Navigation Travel Target')
+  for (const expected of ['Navigation Travel', 'Navigation', '']) {
+    await input.press('Escape')
+    assert.equal(await input.inputValue(), expected)
+  }
   await send('S2NTW')
   assert.equal(await input.inputValue(), 'S2NTW')
   await send('H')
@@ -1160,7 +1176,10 @@ try {
   assert.equal((await state()).overlay, 0)
   await tab('hs1', 'HS1 Status ')
   assert.equal((await state()).overlay, 176)
-  await input.press('Escape')
+  for (const expected of ['hs1', 'h', '']) {
+    await input.press('Escape')
+    assert.equal(await input.inputValue(), expected)
+  }
   assert.equal((await state()).overlay, 0)
   await input.pressSequentially('hs1s')
   assert.equal((await state()).overlay, 176)

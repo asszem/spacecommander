@@ -27,7 +27,7 @@ export function shortcut(label: string) {
 const strip = (s: string) => s.replace(/^[\s-]+/, '')
 // Consume one level at a time. Leave the parameter text intact for names and IDs.
 // MA is the complete Management Add path, even though it also prefixes Management.
-function read(level: string, input: string) {
+export function readLevel(level: string, input: string) {
   const entries = Object.entries(levels[level])
   // Prefer the longest match (Recal... over Re...), but keep MA for Management Add.
   let best = 1
@@ -47,6 +47,8 @@ function read(level: string, input: string) {
     if (input.toLowerCase().startsWith(key.toLowerCase())) return { name, rest: input.slice(key.length) }
 }
 
+export const commandAddress = /^\s*(!?)\s*((?:(?:s(?:hip)?[ -]*(?:s)?\d+[\s,-]*)+(?:g\d+[\s-]*)?|(?:g(?:roup)?[ -]*\d+[\s-]*)+))(!?)[\s-]*(.*)$/i
+
 export function hierarchy(
   run: Run,
   groups: Run['groups'],
@@ -54,10 +56,7 @@ export function hierarchy(
   dispatch: (command: string) => Preview,
 ): Preview {
   input = input.replace(/^(g\d+)!\s*(?=g\d)/i, '!$1 ')
-  const match =
-    /^\s*(!?)\s*((?:(?:s(?:hip)?[ -]*(?:s)?\d+[\s,-]*)+(?:g\d+[\s-]*)?|(?:g(?:roup)?[ -]*\d+[\s-]*)+))(!?)[\s-]*(.*)$/i.exec(
-      input,
-    )
+  const match = commandAddress.exec(input)
   if (!match) {
     if (/s(?:hip)?\s*\d/i.test(input) && !/^\s*(?:help|status|a\d)/i.test(input))
       return { text: 'Use S1 Navigation Travel followed by a direction.' }
@@ -144,7 +143,7 @@ export function hierarchy(
   if (/^m(?:ove)?(?:[nesw]+|h|o|c)?\d+/i.test(body) && !/^mn/i.test(body))
     return invalid('Use ' + id + 'NT for Travel. Use Ship3 for a ship destination.')
   const addingNamedGroup = selected && /^man/i.test(body) && !/^management/i.test(body)
-  const root = read('root', addingNamedGroup ? 'm ' + body.slice(1) : body)
+  const root = readLevel('root', addingNamedGroup ? 'm ' + body.slice(1) : body)
   if (/^f$/i.test(body)) return menu('root', 'F')
   if (!root && !/^(?:di|q|[ewnpfragd]|move)/i.test(body))
     return { ...invalid('Command is not recognized.'), note: 'Command is not recognized.' }
@@ -158,9 +157,9 @@ export function hierarchy(
   if (!group && system === 'Management' && /^ma(?:n|\s+n)/i.test(body) && /^a/i.test(tail))
     tail = strip(tail.slice(1))
   // A compact child shortcut may also be the next letter in its parent (NavigaTE).
-  if (system && tail && !read(system, tail) && body.length - root.rest.length < system.length) {
+  if (system && tail && !readLevel(system, tail) && body.length - root.rest.length < system.length) {
     const previous = body.slice(body.length - root.rest.length - 1)
-    if (read(system, previous)) tail = previous
+    if (readLevel(system, previous)) tail = previous
   }
   if (system && !tail) return menu(system)
   if (system === 'Navigation' && group && /^re$/i.test(tail.trim())) return menu(system, 'Re')
@@ -170,7 +169,7 @@ export function hierarchy(
     if (order) return ships.length ? order : invalid('No live ships selected.')
     if (!group && ids.length > 1) return invalid()
   }
-  const action = system ? read(system, tail) : root
+  const action = system ? readLevel(system, tail) : root
   if (!action) return invalid()
   const { name, rest } = action
   if (['Charge', 'Discharge'].includes(name) && /-\s*\d/.test(rest)) return invalid('Use a positive amount.')
