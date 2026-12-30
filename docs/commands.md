@@ -38,6 +38,15 @@ Type **Contact** or **C** to list other players by name. A unique prefix such as
 
 Foreign ships appear as stable contacts in their owner's color. A ship you see as C1 could be its owner's S1. Travel, Follow and Fire accept contacts. Select a contact on the map, type its ID or choose it with Contact to see sensor readings for free energy and stored weapon charge. These readings also appear when targeting a contact. `S1NTC1` records the contact’s current hex. `G1NFC1` tracks it as it moves. Use `S1NFC12` for compact entry. You cannot command a contact, inspect its private status or add it to a group. A lost contact’s number stays reserved until New sandbox.
 
+## Command history
+
+With an empty input, **Up** and **Down** cycle through the current player’s history. Type just a ship or group selector to limit recall to that recipient. Browsing continues until you edit or dismiss the recalled command. Deeper commands disable recall so the arrows remain available for plotting.
+
+- `:history` opens a scrollable list, newest first. Close it with **Escape**, **X** or the close button.
+- `S1 :history` and `G1:history` show only that recipient’s commands. In a single ship or group channel, `:history` uses that channel.
+- `:history clear` erases the current player’s command history at root. `S1 :history clear` and `G1 :history clear` erase only matching entries. Mixed batches and other players’ histories are preserved. Chat and order queues are unaffected.
+- **Tab** completes `:` to `:history` and `:history c` to `:history clear`. Enter accepts mixed case and unambiguous prefixes, including `:h`, `:hist cl` and `:hc`. History commands are not recorded.
+
 ## Command Panel terminology
 
 The **Command Panel** is the area below the Crew channel where you enter and review orders.
@@ -122,7 +131,7 @@ An urgent weapon order replaces the weapon queue independently of navigation. `S
 
 - Previews separate selected ships or groups with commas. Use `S1S2MAG1` to add ungrouped ships to an existing group. If any ship belongs to a group, use `S1S2MTG2` to transfer the whole selection. Transfer creates the destination if it does not exist. Command Details tells you before submission. Single ships use the same A and T shortcuts.
 - The Navigation menu shows group IDs for selected ships. Use `S1S2ML` or `S1 S2 Management Leave group` to leave all groups. Ships without memberships are unaffected. This option appears when at least one selected ship belongs to a group.
-- `S1S2MCG3` creates a group. Enter an unused ID or press Tab for the first free one. Transfer and Create remove previous memberships immediately on submission, without confirmation. Empty groups keep their IDs.
+- `S1S2MCG3` creates a group. Type an unused ID or press Enter or Tab to select the first free one. Press Enter again to create the group. Transfer and Create remove previous memberships immediately on submission, without confirmation. Empty groups keep their IDs.
 - For multiple groups, `G1G2MTG3` transfers live members and `G1G2MCreG4` creates a new group. Bare `MC` and `MCr` retain their Combine meanings here. Use `MCre` to see the suggested ID.
 - Use `G1MAS1S2`, `S1S2G1MA` or `G1MAA` (all live ships). Append `Name Blue Wing` during creation or send `G1MN Blue Wing`. Groups may overlap. `G1MRS2` removes S2. `S1ML` leaves all groups.
 - `G1MCG2` or `G1G2MC` combines into G1. Append R to retain orders (default) or C to clear. `G1MD` disbands G1.

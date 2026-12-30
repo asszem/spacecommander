@@ -12,7 +12,8 @@ import { shipAddress, shipNames } from './commands/shipAddress'
 import { bridge, firstOfficer } from './commands/status'
 import { addressed, channelSender, directPreview, inChannel, recipientOf, withoutAddress } from './commands/comm'
 import { chatCard, type ChatItem } from './ui/chat'
-import { CommandHistory, historySelector } from './ui/commandHistory'
+import { showHistory } from './ui/historyDialog'
+import { CommandHistory, historyCommand, historySelector } from './ui/commandHistory'
 import { expandCommand, hexPrefix, separateTokens } from './commands/spacing'
 import { commandCase, choices, type Choice } from './ui/completion'
 import { showShip } from './ui/shipStatus'
@@ -207,14 +208,23 @@ function paint() {
   )
 }
 function readCommand(value: string) {
+  const history = historyCommand(run, value, direct)
+  if (history) {
+    const text = (history.clear ? 'Clear' : 'Show') + ' command history for ' + (history.scope ?? run.player.name) + '.'
+    return { text, note: text, recognized: value, commandOptions: { address: '', options: [history.completion.trim()] } }
+  }
   return direct ? directPreview(run, direct, value) : parse(run, value)
 }
 function enterAction() {
   if (picker || !input.value.trim() || (preview.contactName && preview.completion)) return
+  const history = historyCommand(run, input.value, direct)
+  if (history) return history.ready ? 'execute' : 'select'
   if (preview.needsTravelPolicy || preview.ambiguous) return 'escape'
   const toggleHexes = !direct && input.value.trim().toLowerCase() === 'h'
   if (preview.commit || preview.execute || preview.comm || toggleHexes) return 'execute'
   const first = preview.commandOptions?.options[0]
+  // Create group suggests an unused ID, not an existing target.
+  if (first && /^G\d+$/.test(first) && preview.path?.endsWith(' Management Create group')) return 'select'
   if (preview.resolvedCommand?.endsWith(' move') && preview.path?.endsWith(' Travel')) return 'select'
   if (first && !preview.invalidTarget && !preview.report &&
       !/^[SGCO]\d+|^\d/.test(first) && preview.path &&
@@ -386,6 +396,19 @@ function submit(value: string, clicked = false, clear = false) {
   }
   input.focus()
   cycle = []
+  const history = !clicked && historyCommand(run, value, direct)
+  if (history) {
+    if (!history.ready) return
+    const { scope } = history
+    input.value = history.prefix
+    input.dispatchEvent(new Event('input'))
+    if (history.clear) {
+      commandHistory.clear(scope, run)
+      lastResult = 'Cleared command history for ' + (scope ?? run.player.name) + '.'
+      interpret()
+    } else showHistory(commandHistory.list(scope, run), scope)
+    return
+  }
   const preserveEnabled = preserve.getAttribute('aria-checked') === 'true'
   const confirmation = (message: string) => preserveEnabled ? message : ''
   if (!direct && value.trim().toLowerCase() === 'h') {
@@ -557,6 +580,13 @@ input.onkeydown = (e) => {
     if (e.key === 'Enter' && e.repeat) e.preventDefault()
     return
   }
+  const history = historyCommand(run, input.value, direct)
+  if (history && (e.key === 'Tab' || (e.key === 'Enter' && !history.ready))) {
+    e.preventDefault()
+    input.value = history.completion
+    input.dispatchEvent(new Event('input'))
+    return
+  }
   if (e.key === 'Enter' && e.shiftKey) {
     e.preventDefault()
     if (!e.repeat) submit(input.value, false, true)
@@ -586,7 +616,7 @@ input.onkeydown = (e) => {
   const vertical = e.key === 'ArrowUp' || e.key === 'ArrowDown'
   const recall = vertical && !e.shiftKey && !e.code.startsWith('Numpad')
   // Recalled movement commands must not capture the next history keystroke.
-  const scope = recall && !direct ? historySelector(preview.resolvedCommand ?? input.value, true) : undefined
+  const scope = recall && !direct ? historySelector(input.value, true, run) : undefined
   if (!recall || (!commandHistory.browsing && !scope)) {
     const before = input.value
     const result = target.move(e, input, preview, run)
@@ -601,7 +631,7 @@ input.onkeydown = (e) => {
       return
     }
   }
-  if (recall && !direct) {
+  if (recall && !direct && (!input.value.trim() || scope || commandHistory.browsing)) {
     const command = commandHistory.recall(input.value, e.key === 'ArrowUp' ? -1 : 1, scope, run)
     if (scope) e.preventDefault()
     if (command !== undefined) {

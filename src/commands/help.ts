@@ -198,6 +198,7 @@ export function commandGuide(paused: boolean, topic = '', multiplayer = false): 
     'S1 [N]avigation [T]ravel [S] 3 · Move south. S1S requests status and S1NTShip3 targets Ship3.',
     '[!] · Replace orders and clear the queue. Separate commands with commas.',
     '[H] S1 · Show hex numbers until you submit or back out of H.',
+    ':history · Browse commands. Use S1 :history or G1 :history for one recipient. Add clear to erase that history.',
     'Up and Down after S1 or G1 recall only that recipient’s orders. Escape or Enter on an incomplete command · Go back one command level or restore your draft while browsing history.',
     'Tab / Shift+Tab · Cycle choices. Space accepts one.',
     'Enter · Execute if ready, then go back one level. Shift+Enter executes and clears. Shift+Escape or a quick double Escape clears without executing.',

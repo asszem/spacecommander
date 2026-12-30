@@ -60,6 +60,11 @@
       <select id="placement-owner" aria-label="Ship owner" hidden></select>
       <button id="ship">Add ship</button><button id="rock">Place asteroid here</button>
     </div>
+    <dialog id="history-dialog" aria-labelledby="history-title">
+      <h2><span id="history-title"></span><button aria-label="Close history">×</button></h2>
+      <p>No commands in this history.</p>
+      <ol tabindex="0" aria-label="Commands, newest first"></ol>
+    </dialog>
     <dialog id="players-dialog" aria-labelledby="players-title">
       <h2 id="players-title">Players <button>Done</button></h2>
       <div id="roster"></div>

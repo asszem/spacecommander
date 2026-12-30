@@ -46,7 +46,7 @@ export async function playersBrowser(page: Page) {
   await roster.first().getByText('Edit').click()
   await name.fill('András')
   await name.press('Enter')
-  await page.locator('dialog').screenshot({ path: '/tmp/007-dialog.png' })
+  await page.locator('#players-dialog').screenshot({ path: '/tmp/007-dialog.png' })
   await close()
   assert.equal((await state()).phase, 'running')
 

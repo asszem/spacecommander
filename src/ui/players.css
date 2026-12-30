@@ -1,3 +1,4 @@
+#history-dialog,
 #players-dialog {
   color: inherit;
   background: #0d192a;
@@ -6,9 +7,11 @@
   padding: 20px;
   width: min(590px, 94vw);
 }
+#history-dialog::backdrop,
 #players-dialog::backdrop {
   background: #040916ba;
 }
+#history-dialog h2,
 #players-dialog h2 {
   padding: 0 0 14px;
   justify-content: space-between;

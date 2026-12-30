@@ -540,3 +540,19 @@ aside section:has(#switch-draft:not([hidden])) .command-suggestions {
   padding: 1px 5px;
   font-weight: 750;
 }
+
+#history-dialog ol {
+  margin: 0;
+  padding: 0 0 0 3em;
+  max-height: 60vh;
+  overflow: auto;
+  font: 17px/1.6 var(--command-font);
+}
+#history-dialog li {
+  padding: 6px;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--line);
+}
+#history-dialog li::marker {
+  color: var(--dim);
+}

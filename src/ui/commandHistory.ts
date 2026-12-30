@@ -22,6 +22,27 @@ export function historySelector(value: string, bare = false, run?: Run) {
   if (ids?.length === 1) return match[2][0].toUpperCase() + ids[0]
 }
 
+export function historyCommand(run: Run, input: string, direct: string) {
+  const match = /^([^:]*):([a-z ]*)$/i.exec(input)
+  if (!match) return
+  const address = match[1].trim()
+  if (direct && address) return
+  const scope = historySelector(direct || address, true, run)
+  if ((direct || address) && !scope) return
+  const word = match[2].toLowerCase().replaceAll(' ', '')
+  const clearAt = word.indexOf('c')
+  const clear = clearAt > 0
+  if (clear && !'clear'.startsWith(word.slice(clearAt))) return
+  if (!'history'.startsWith(clear ? word.slice(0, clearAt) : word)) return
+  const prefix = address ? address + ' ' : ''
+  const completion = prefix + ':history' + (clear || /^history\s+$/i.test(match[2]) ? ' clear' : '') + ' '
+  return { scope, clear, prefix, completion, ready: !!word }
+}
+
+function matches(entry: string, scope?: string, run?: Run) {
+  return !scope || splitOrders(entry, run?.groups).every(part => historySelector(part, false, run) === scope)
+}
+
 export class CommandHistory {
   private entries: string[] = []
   private legacy = 0
@@ -77,10 +98,19 @@ export class CommandHistory {
     this.persist()
   }
 
-  clear() {
+  list(scope?: string, run?: Run) {
+    return this.entries.filter(entry => matches(entry, scope, run))
+  }
+
+  clear(scope?: string, run?: Run) {
     this.finish()
-    this.legacy = 0
-    this.entries = []
+    let legacy = 0
+    this.entries = this.entries.filter((entry, index) => {
+      if (matches(entry, scope, run)) return false
+      if (index < this.legacy) legacy++
+      return true
+    })
+    this.legacy = legacy
     this.persist()
   }
 
@@ -108,7 +138,7 @@ export class CommandHistory {
     } else this.index = (this.index + direction + count) % count
     for (let i = 0; i < count; i++) {
       const entry = this.entries[this.index]
-      if (!this.scope || splitOrders(entry).every(part => historySelector(part, false, run) === this.scope)) return entry
+      if (matches(entry, this.scope, run)) return entry
       this.index = (this.index + direction + count) % count
     }
     this.finish()
