@@ -7,12 +7,13 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 
 export function drawCharge(u: Pilot) {
   const shot = u.weapons[0]
-  if (!shot?.amount) return
+  const amount = shot?.amount ?? (u.refillAt && u.chargeTarget)
+  if (!amount) return
   c.save()
-  const fraction = shot.ready ? 1 : u.charge / shot.amount
+  const fraction = shot?.ready ? 1 : u.charge / amount
   c.beginPath()
   c.arc(0, 0, 0.91, -Math.PI / 2, Math.PI * (2 * fraction - 0.5))
-  c.strokeStyle = shot.fireAt ? '#ffffff' : shot.ready ? '#ff855a' : '#ffe19b'
+  c.strokeStyle = shot?.fireAt ? '#ffffff' : shot?.ready ? '#ff855a' : '#ffe19b'
   c.lineWidth = 0.075
   c.stroke()
   c.restore()

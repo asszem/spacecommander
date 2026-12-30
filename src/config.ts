@@ -39,7 +39,7 @@ export function validate(s: Setup) {
   ] as const)
     check('match', key, Number.isInteger(n) && n >= min && n <= max)
   check('match', 'seed', typeof s.seed === 'string' && /^[\w-]{1,32}$/.test(s.seed))
-  check('match', 'version', s.version === 8)
+  check('match', 'version', s.version === 9)
   check('ai', 'fire', policies.includes(s.fire))
   for (const [key, value] of Object.entries(s.doctrineFire))
     check('ai', 'doctrineFire', doctrines.includes(key as Doctrine) && policies.includes(value))
@@ -138,7 +138,7 @@ export function validateConfig(m = match, a = ai, c = controls, v = view) {
   check('presentation', 'colors', v.colors.length === 6 && v.colors.every((x) => /^#[a-f0-9]{6}$/i.test(x)))
   check('presentation', 'groupColors', Array.isArray(v.groupColors) && v.groupColors.length > 0 &&
     v.groupColors.every((x) => /^#[a-f0-9]{6}$/i.test(x)))
-  check('presentation', 'names', v.names.length === 6 && v.names.every((x) => /^\w+$/.test(x)))
+  check('presentation', 'names', v.names.length === 6 && v.names.every((x) => /^[\p{L}\d_]+$/u.test(x)))
   check('presentation', 'particles', Number.isInteger(v.particles) && v.particles >= 0 && v.particles <= 80)
   check('presentation', 'volume', typeof v.volume === 'number' && v.volume >= 0 && v.volume <= 1)
 }

@@ -40,13 +40,11 @@ strong {
   letter-spacing: -0.6px;
 }
 svg,
-b,
-#phase {
+b {
   color: var(--cyan);
 }
-#phase {
+header > strong {
   margin-right: auto;
-  font-size: 14px;
 }
 label,
 footer,
@@ -110,12 +108,6 @@ footer {
 footer {
   min-height: 56px;
   overflow-wrap: anywhere;
-}
-#reset {
-  background: transparent;
-  color: var(--dim);
-  border-color: transparent;
-  font-size: 13px;
 }
 aside {
   border-left: 1px solid var(--line);
@@ -277,10 +269,41 @@ input {
   outline: 2px solid var(--cyan);
 }
 #execute {
-  min-width: 138px;
+  min-width: 108px;
   background: var(--cyan);
   color: #082035;
-  padding: 11px 18px;
+  padding: 10px 12px;
+}
+#execute,
+#preserve-command {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+#execute > span:first-child {
+  width: 11px;
+  height: 13px;
+  border-inline: 4px solid;
+}
+#execute[data-paused="true"] > span:first-child {
+  border: 0;
+  background: currentColor;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+#preserve-command {
+  font-size: 13px;
+  padding: 10px;
+}
+#preserve-command::before {
+  content: '';
+  width: 32px;
+  height: 18px;
+  border-radius: 12px;
+  background: radial-gradient(circle at 9px center, white 6px, transparent 7px) #536880;
+}
+#preserve-command[aria-checked="true"]::before {
+  background: radial-gradient(circle at 23px center, #082035 6px, transparent 7px) var(--cyan);
 }
 #menu {
   position: fixed;

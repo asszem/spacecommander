@@ -19,7 +19,7 @@ import { showShip } from './ui/shipStatus'
 import { Target, setFireHex } from './ui/target'
 import { showHint } from './ui/commandHint'
 import './ui/sandbox.css'
-import { load, loadProgress, save, saveProgress, hexNumbers, shipModel } from './ui/layout'
+import { load, loadProgress, save, saveProgress, hexNumbers, preserveCommand, shipModel } from './ui/layout'
 import { controls, match, defaults, view } from './config'
 import { Run, describe, fresh, type Layout, type Report } from './simulation/sandbox'
 import { parse, splitOrders, type Preview } from './commands/sandbox'
@@ -39,7 +39,7 @@ const input = el('command') as HTMLInputElement,
   menu = el('menu')
 const paintInput = commandInk(input)
 const ms = el('ms') as HTMLSelectElement
-const hexButton = el('hex-ids')
+const preserve = el('preserve-command')
 const execute = el('execute') as HTMLButtonElement
 let run: Run, preview: Preview, hover: Cell | undefined, placement: Cell | undefined
 let fraction = 0,
@@ -297,8 +297,9 @@ function refresh() {
   showRoster(run)
   const latest = run.events.length > 0
   prepareCrews()
-  el('phase').textContent = run.paused ? 'Paused' : 'Running'
-  execute.textContent = run.paused ? 'Resume   E ↵' : 'Pause   Space'
+  el('playback-action').textContent = run.paused ? 'Resume' : 'Pause'
+  execute.dataset.paused = String(run.paused)
+  execute.title = run.paused ? 'Resume (Space or E then Enter)' : 'Pause (Space)'
   interpret()
   renderChat(latest)
 }
@@ -326,12 +327,13 @@ function pause(value: boolean, message = '') {
 }
 function toggleHexes() {
   showHexes = !showHexes
-  hexButton.setAttribute('aria-pressed', String(showHexes))
   hexNumbers(add, showHexes)
   paint()
 }
-hexButton.onclick = () => {
-  toggleHexes()
+preserve.onclick = () => {
+  const enabled = preserve.getAttribute('aria-checked') !== 'true'
+  preserve.setAttribute('aria-checked', String(enabled))
+  preserveCommand(add, enabled)
   input.focus()
 }
 window.addEventListener(
@@ -441,7 +443,8 @@ function submit(value: string, clicked = false, clear = false) {
     return
   }
   // Only keep the active hierarchy. Never put completed batch orders back in the input.
-  const retain = !clicked && !clear && !cmd.execute && !cmd.report && (direct || cmd.path) &&
+  const retain = preserve.getAttribute('aria-checked') === 'true' &&
+    !clicked && !clear && !cmd.execute && !cmd.report && (direct || cmd.path) &&
     splitOrders(value, run.groups).length === 1
   const parent = retain ? commandBack.back(value, run, direct) : ''
   const results: string[] = []
@@ -647,17 +650,6 @@ el('new').onclick = () => {
   restart(layout)
   save(run.layout, add)
 }
-el('reset').onclick = () => {
-  if (confirm('Remove this sandbox, all players, private channels, saved settings and command histories?')) {
-    if (showHexes) toggleHexes()
-    selectModel(0)
-    shipModel(add, 0)
-    for (const p of run.players) commandsFor(p.id).clear()
-    histories.clear()
-    restart(fresh())
-    save(null, add)
-  }
-}
 ms.onchange = () => {
   run.layout.ms = +ms.value
   saveProgress(run, add)
@@ -790,7 +782,7 @@ function frame(now: number) {
 }
 const warnings: string[] = []
 let showHexes = hexNumbers((message) => warnings.push(message))
-hexButton.setAttribute('aria-pressed', String(showHexes))
+preserve.setAttribute('aria-checked', String(preserveCommand((message) => warnings.push(message))))
 const savedModel = shipModel((message) => warnings.push(message))
 selectModel(portraits[savedModel - 1] ? savedModel : 0)
 const initialLayout = load((message) => warnings.push(message))

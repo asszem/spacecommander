@@ -14,7 +14,6 @@
           <path d="M12 32 20 28 28 32 20 37Z" /></svg
         >Space Commander</strong
       >
-      <span id="phase"></span>
       <label
         >Speed
         <select id="ms">
@@ -25,11 +24,10 @@
           <option value="3000">0.3×</option>
         </select></label
       >
-      <button id="execute">Pause</button>
-      <button id="hex-ids" aria-pressed="false" aria-keyshortcuts="Alt+H Alt+X" title="Toggle permanent hex numbers (Alt+H or Alt+X)">Hex IDs</button>
+      <button id="execute"><span aria-hidden="true"></span><span id="playback-action">Pause</span></button>
+      <button id="preserve-command" role="switch" aria-checked="true">Preserve last command</button>
       <button id="kavics" aria-pressed="false">Kavics</button>
       <button id="players" aria-haspopup="dialog">Players</button>
-      <button id="reset">Reset local storage</button>
       <button id="new">New sandbox</button>
       <button id="restart">↻ Restart scenario</button>
     </header>

@@ -67,6 +67,18 @@ export function saveProgress(run: Run | null, warn: (s: string) => void) {
   }
 }
 
+export function preserveCommand(warn: (s: string) => void, enabled?: boolean) {
+  const key = 'space-commander.preserve-command.v1'
+  try {
+    if (enabled === undefined) return localStorage.getItem(key) !== 'off'
+    if (enabled) localStorage.removeItem(key)
+    else localStorage.setItem(key, 'off')
+  } catch {
+    warn('The command preference is only available on this page.')
+  }
+  return enabled ?? true
+}
+
 export function hexNumbers(warn: (s: string) => void, enabled?: boolean) {
   const key = 'space-commander.hex-numbers.v1'
   try {

@@ -161,7 +161,5 @@ export async function playersBrowser(page: Page) {
   assert.equal((await state()).ships.length, 1)
   await page.click('#new')
   assert.equal((await state()).player, 'András')
-  page.once('dialog', (dialog) => dialog.accept())
-  await page.click('#reset')
-  assert.equal((await state()).player, 'Captain')
+  assert.equal(await page.locator('#reset').count(), 0)
 }

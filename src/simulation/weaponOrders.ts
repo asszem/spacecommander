@@ -29,14 +29,18 @@ export function powerFor(free: number, power: string, reserve: number) {
   return power.endsWith('%') ? Math.floor((free * Number(power.slice(0, -1))) / 100) : Number(power)
 }
 
-// Lock the total once at activation. Older saves requested an absolute total.
-export function chargeTotal(available: number, stored: number, power: string, reserve: number, legacyTotal = false) {
-  if (legacyTotal) return powerFor(available, power, reserve)
+// Version 8 added to the store. Version 7 and current commands specify totals.
+export function chargeTotal(available: number, stored: number, power: string, reserve: number, legacyTotal?: boolean) {
+  if (legacyTotal !== false) return powerFor(available, power, reserve)
   return stored + Math.max(0, powerFor(available - stored, power, reserve))
 }
 
 export function weaponStatus(u: Pilot) {
   const shot = u.weapons[0]
+  if (!shot && u.chargeTarget) {
+    const state = u.charge === u.chargeTarget ? 'Ready' : u.refillAt ? 'Recharging' : 'Waiting for energy'
+    return u.charge + ' stored · Auto-charge to ' + u.chargeTarget + ' · ' + state
+  }
   if (!shot) return u.charge ? u.charge + ' stored · Laser idle' : 'Laser idle'
   const state = u.weaponHeld
     ? 'On hold'
@@ -44,9 +48,9 @@ export function weaponStatus(u: Pilot) {
       ? 'Firing'
       : shot.ready
         ? 'Charged'
-        : shot.chargeAt
+        : shot.chargeAt || u.refillAt
           ? 'Charging'
-          : 'Pending'
+          : shot.amount && shot.amount > u.charge ? 'Waiting for energy' : 'Pending'
   return (
     state +
     (u.rotation ? ' · Aiming' : '') +
@@ -193,10 +197,11 @@ export function enqueueShot(run: Run, u: Pilot, shot: Shot) {
   u.weapons.splice(index, 0, shot)
 }
 
-export function cancelWeapons(run: Run, ships: Pilot[], group?: string) {
+export function cancelWeapons(run: Run, ships: Pilot[], group?: string, keepTarget = false) {
   for (const u of ships)
     if (run.fleet.includes(u)) {
       if (!group) {
+        if (!keepTarget) u.chargeTarget = undefined
         u.e += u.charge
         u.charge = 0
       }

@@ -180,10 +180,11 @@ export function weaponCommand(
         const replies = ships.map((u) => {
           const returned = amount(u.charge)
           if (u.weapons.length && !u.weaponHeld) removeShot(run, u, u.weapons[0], false)
+          u.chargeTarget = undefined
           u.e += returned
           u.charge -= returned
           u.weaponHeld = !!u.weapons.length
-          return `${u.id} returned ${returned} energy, and ${u.charge} remains stored.` +
+          return `${u.id} returned ${returned} energy, and ${u.charge} remains stored. Automatic charging is off.` +
             (u.weaponHeld ? ' Remaining weapon orders are on hold.' : '')
         })
         run.schedule()
@@ -231,7 +232,7 @@ export function weaponCommand(
     ships.every((u) => {
       if (pendingCharge.has(u)) return !urgent && !!pendingCharge.get(u)
       const last = u.weapons.at(-1)
-      return last ? !urgent && !last.target : !!u.charge
+      return last ? !urgent && !last.target : !!(u.chargeTarget || u.charge)
     })
   if (!charging && power === undefined) {
     base.commandOptions = { address: prefix, options: ['Power'] }
@@ -258,6 +259,7 @@ export function weaponCommand(
     return stored
   }
   const cost = (u: Pilot) => {
+    if (stored && !pendingCharge.has(u) && !u.weapons.length) return u.chargeTarget ?? u.charge
     if (stored) return estimate(u)
     if (charging) return chargeTotal(freeEnergy(u), estimate(u), value, run.laser.reserve)
     return powerFor(freeEnergy(u), value, run.laser.reserve)
@@ -269,15 +271,10 @@ export function weaponCommand(
     (value.endsWith('%') && parseInt(value) > 100)
   )
     return { text: charging ? 'Use Maximum, 1% through 99%, or a positive whole amount.' : 'Use PM, P1% through P100%, or positive whole energy.' }
-  if (charging && ships.some((u) => cost(u) <= estimate(u)))
-    return { ...base, text: 'There is no energy to add at that amount.' }
-  if (ships.some((u) => cost(u) < estimate(u)))
-    return { ...base, text: 'That total is below the stored charge. Discharge first.' }
-  if (charging && ships.some((u) => cost(u) >= freeEnergy(u)))
-    return {
-      ...base,
-      text: 'Charge must leave one free point. For a sacrificial shot use Weapons Fire with P100% and confirm.',
-    }
+  if (charging && ships.some((u) => cost(u) <= 0))
+    return { ...base, text: 'There is no energy to store at that level.' }
+  if (charging && value.endsWith('%') && parseInt(value) >= 100)
+    return { ...base, text: 'Choose a percentage below 100%.' }
   const notes = ships.map((u) => {
     const free = freeEnergy(u),
       n = cost(u)
@@ -290,12 +287,16 @@ export function weaponCommand(
     const used = n - estimate(u)
     const energy = used === n ? 'energy' : 'additional energy'
     const detail =
-      n > 0 && n <= free
+      used < 0
+        ? `${u.id} will return ${-used} energy, leaving ${n} stored.`
+        : (stored || charging) && free - n < run.laser.reserve
+        ? `${u.id} will wait for energy as needed to keep ${run.laser.reserve} in reserve.`
+        : n > 0 && n <= free
         ? `${u.id} will use ${used} ${energy}, and ${free - n} will remain.`
         : `${u.id} does not have enough energy.`
     return (
       detail +
-      (n === free && n > 0 ? ' This shot will destroy the firing ship. Confirmation is required.' : '') +
+      (!charging && !stored && n === free && n > 0 ? ' This shot will destroy the firing ship. Confirmation is required.' : '') +
       (charging ? '' : d < 0 ? ' There is no firing angle.' : blocked ? ` The shot will hit ${contact.id} first.` : '') +
       ((u.weapons.length || pendingCharge.has(u)) && !urgent ? ' This is an estimate for a queued order.' : '')
     )
@@ -303,7 +304,7 @@ export function weaponCommand(
   if (stored) notes.push('Press Enter to fire with stored charge or select Power to set a new total.')
   const note = notes.join('\n')
   const recognized = prefix + (stored ? ' Stored charge' : (charging ? ' to ' : ' Power ') + (value === 'M' ? 'Maximum' : value))
-  if (ships.some((u) => (urgent || !u.weapons.length) && (cost(u) <= 0 || cost(u) > freeEnergy(u))))
+  if (ships.some((u) => (urgent || !u.weapons.length) && (cost(u) <= 0 || (!stored && !charging && cost(u) > freeEnergy(u)))))
     return { ...base, text: note, recognized }
   for (const u of ships) {
     if (urgent && u.weapons.length) immediateCharge.set(u, 0)
@@ -328,6 +329,7 @@ export function weaponCommand(
           cancelWeapons(
             run,
             ships.filter((u) => u.weapons.length),
+            undefined, true,
           )
         const id = run.nextShot++
         for (const u of ships) {
@@ -337,10 +339,10 @@ export function weaponCommand(
       })
       if (charging)
         return (
-          'I will increase the laser charge on ' +
+          'I will maintain the laser charge on ' +
           ships.map((u) => u.id).join(', ') +
-          (value === 'M' ? ' to maximum' : ' by ' + value + (value.endsWith('%') ? ' of free energy' : ' energy')) +
-          ' and hold the energy.'
+          (value === 'M' ? ' to maximum' : ' at ' + value + (value.endsWith('%') ? ' of total energy' : ' energy')) +
+          '. I will recharge after firing and keep ' + run.laser.reserve + ' energy in reserve.'
         )
       return (
         'I have ordered ' +

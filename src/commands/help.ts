@@ -9,7 +9,7 @@ export type Guide = { heading: string; rows: string[] }[]
 const examples: Record<string, string[]> = {
   status: ['[S]tatus · Check position, energy and orders. The ID alone also requests status.'],
   help: ['[H]elp · Show commands for this selection.'],
-  charge: ['[C]harge to 30 · Add 30 energy to the stored charge. Use 30% of free energy or Maximum to leave the reserve.'],
+  charge: ['[C]harge to 30 · Maintain 30 energy and refill after firing. A percentage or Maximum sets the level once.'],
   move: [
     '[T]ravel [D]irection [NE] 3 · Travel northeast. Distance defaults to one hex. Arrow keys plot a route and Backspace retraces a step.',
     '[T]ravel [D]irection [E] · For a ship in a group, you must choose [A]fter group orders, [N]ow, then rejoin or [L]eave group.',
@@ -22,7 +22,7 @@ const examples: Record<string, string[]> = {
     '[F]ire [P]ower 30 [T]arget C1 · Choose power first, then a visible target. Press Enter to fire.',
     '[F]ire 50% [H]ex 42 · Use the arrows, keypad or a click to aim. Choose Maximum, a percentage, an exact amount or Stored charge when available. Lethal shots need confirmation.',
   ],
-  discharge: ['[D]ischarge [A]ll · Return all stored energy, a percentage (50%) or an amount (30). Cancel the active weapon order and hold the rest.'],
+  discharge: ['[D]ischarge [A]ll · Disable automatic charging and return all stored energy, a percentage (50%) or an amount (30). Cancel the active weapon order and hold the rest.'],
   'queue weapon': [
     '[W]eapons [Q]ueue · Inspect shots. WQ2 executes, WQ2D deletes and WQN advances or resumes.',
   ],

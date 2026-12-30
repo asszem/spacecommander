@@ -226,7 +226,7 @@ export function hierarchy(
     if (!args || selection) {
       if (/^\s*(?:p(?:o(?:w(?:e(?:r)?)?)?)?\s*)?-\s*\d/i.test(rest))
         return invalid('Power must be positive.')
-      const stored = ships.length && ships.every(u => u.weapons.length ? !u.weapons.at(-1)?.target : u.charge > 0)
+      const stored = ships.length && ships.every(u => u.weapons.length ? !u.weapons.at(-1)?.target : !!(u.chargeTarget || u.charge))
       const options = ['Maximum', '50%', '30']
       if (stored) options.push('Stored charge')
       if (!power) return {

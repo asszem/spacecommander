@@ -81,6 +81,7 @@ export function rotate(run: Run, delta: number) {
 export function weaponDeadline(run: Run, u: Pilot) {
   const shot = u.weapons[0]
   return Math.min(
+    u.refillAt ?? Infinity,
     shot?.chargeAt ?? Infinity,
     shot?.fireAt ?? Infinity,
     shot?.ready && u.rotation ? run.now + Math.abs(u.rotation) : Infinity,
@@ -88,16 +89,24 @@ export function weaponDeadline(run: Run, u: Pilot) {
 }
 export function busy(u: Pilot) {
   const shot = u.weapons[0]
-  return !!(shot?.chargeAt || shot?.fireAt)
+  return !!(u.refillAt || shot?.chargeAt || shot?.fireAt)
+}
+
+// Rest can restore free energy while a refill is paused at the reserve.
+function refill(run: Run, u: Pilot, goal: number) {
+  const canCharge = () => u.charge < goal && u.e > run.laser.reserve && !u.recover
+  if (canCharge() && u.refillAt === run.now) {
+    u.e--
+    u.charge++
+    u.refillAt = undefined
+  }
+  u.refillAt = canCharge() ? (u.refillAt ?? run.now + run.laser.charge) : undefined
 }
 
 function prepare(run: Run, u: Pilot) {
   const rules = run.laser
   const crew = run.crews.get(u.owner)!
-  if (!u.weapons.length) {
-    orient(run, u)
-    return
-  }
+  if (u.weaponHeld) u.refillAt = undefined
   for (const s of u.weapons.slice()) {
     if (
       (s.group && !crew.groups.get(s.group)?.members.includes(u.id)) ||
@@ -116,7 +125,24 @@ function prepare(run: Run, u: Pilot) {
       shot.amount ??
       (!shot.target
         ? chargeTotal(available, u.charge, shot.power, rules.reserve, shot.legacyTotal)
-        : shot.power === 'stored' ? u.charge : powerFor(available, shot.power, rules.reserve))
+        : shot.power === 'stored' ? (u.chargeTarget ?? u.charge) : powerFor(available, shot.power, rules.reserve))
+    const setting = !shot.target && shot.legacyTotal === undefined
+    const automatic = setting || (shot.power === 'stored' && u.chargeTarget)
+    if (!automatic) u.refillAt = undefined
+    if (amount > 0 && amount < u.charge && (setting || shot.target)) {
+      u.e += u.charge - amount
+      u.charge = amount
+    }
+    if (automatic && amount > 0) {
+      shot.amount = amount
+      refill(run, u, amount)
+      if (u.charge < amount) return
+      if (setting) {
+        u.chargeTarget = amount
+        u.weapons.shift()
+        continue
+      }
+    }
     if (!shot.target && shot.chargeAt && amount >= available) {
       removeShot(run, u, shot)
       tell(run, u, 'I cancelled charging and returned the energy to keep us alive.')
@@ -174,6 +200,7 @@ function prepare(run: Run, u: Pilot) {
     else shot.fireAt ??= run.now + rules.launch
     return
   }
+  if (!u.weapons.length) refill(run, u, u.chargeTarget ?? 0)
   orient(run, u)
 }
 

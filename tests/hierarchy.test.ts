@@ -28,7 +28,7 @@ test('system shortcuts never submit partial or obsolete actions', () => {
     'S1MN3',
     'S1MNE3',
     'S1WFE',
-    'S1WCP400',
+    'S1WCP100%',
     'S1FFE',
     'S1NTE, S1W, E',
     'S1E',
@@ -88,9 +88,9 @@ test('completed charge survives reload, discharge and top-up use only stored poi
   const u = r.ships[0]
   assert.deepEqual([u.e, u.charge, u.weapons.length, u.rotation], [300, 100, 0, 0])
   assert.match(send(r, 'S1WQ'), /100 stored/)
-  assert.match(parse(r, 'S1WCP99').note!, /99 additional energy, and 201 will remain/)
-  assert.match(parse(r, '!S1WC30').note!, /30 additional energy, and 270 will remain/)
-  assert.equal(parse(r, 'S1WFEP99').commit, undefined)
+  assert.match(parse(r, 'S1WCP99').note!, /return 1 energy, leaving 99 stored/)
+  assert.match(parse(r, '!S1WC30').note!, /return 70 energy, leaving 30 stored/)
+  assert.ok(parse(r, 'S1WFEP99').commit)
   send(run, 'S1WD')
   assert.equal(run.ships[0].e, 400)
   assert.match(parse(r, 'S1WFEP130').text, /30 additional/)

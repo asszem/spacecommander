@@ -40,7 +40,7 @@ export function shipDetails(u: Pilot, paused: boolean) {
                   : 'In progress'
   const items = [
     u.e + ' energy',
-    u.weapons.length || u.charge ? (u.weapons.length ? 'WQ1 · ' : '') + weaponStatus(u) : '',
+    u.weapons.length || u.charge || u.chargeTarget ? (u.weapons.length ? 'WQ1 · ' : '') + weaponStatus(u) : '',
     u.duty === 'now'
       ? 'Individual assignment'
       : u.duty
@@ -57,7 +57,7 @@ export function shipDetails(u: Pilot, paused: boolean) {
 function summary(u: Pilot, run: Run) {
   const [active, ...remaining] = orderMap(run, u)
   const lines = [`We are at ${hex(u.p)} with ${u.e} energy remaining.`]
-  if (u.charge && !u.weapons.length) lines.push(weaponStatus(u))
+  if ((u.charge || u.chargeTarget) && !u.weapons.length) lines.push(weaponStatus(u))
   if (u.weapons.length) {
     lines.push(
       'Here is our weapon queue.\n' +

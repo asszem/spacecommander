@@ -178,6 +178,7 @@ export function decodeRun(raw: string, layout: Layout) {
       data.rules === 5 ||
       data.rules === 6 ||
       data.rules === 7 ||
+      data.rules === 8 ||
       data.rules === match.version) &&
       JSON.stringify(data.layout) === JSON.stringify(layout),
   )
@@ -224,6 +225,10 @@ export function decodeRun(raw: string, layout: Layout) {
         Math.abs(ship.rotation) <= 3 * run.laser.rotation &&
         Array.isArray(ship.weapons),
     )
+    if (ship.chargeTarget !== undefined) check(data.rules >= 9 && time(ship.chargeTarget) && ship.chargeTarget > 0)
+    if (ship.refillAt !== undefined)
+      check(data.rules >= 9 && time(ship.refillAt) && ship.refillAt > run.now &&
+        (ship.weapons[0]?.amount ?? ship.chargeTarget ?? 0) > ship.charge)
     check(!ship.charge || (ship.weapons[0]?.amount ?? (data.rules >= 7 ? ship.charge : 0)) >= ship.charge)
     check(new Set(ship.weapons.map((s) => s.id)).size === ship.weapons.length)
     for (const [i, s] of ship.weapons.entries()) {
@@ -245,9 +250,10 @@ export function decodeRun(raw: string, layout: Layout) {
       for (const flag of [s.tracking, s.approved, s.ready])
         if (flag !== undefined) check(typeof flag === 'boolean')
       check(!s.approved || (s.power !== 'M' && s.power !== 'stored'))
-      if (s.power === 'stored') check(!s.chargeAt && (!s.amount || s.amount === ship.charge))
+      if (s.power === 'stored') check(!s.chargeAt && (!s.amount || s.amount === ship.charge || s.amount === ship.chargeTarget))
       if (data.rules === 7 && !s.target) s.legacyTotal = true
-      if (s.legacyTotal !== undefined) check(s.legacyTotal === true && !s.target)
+      if (data.rules === 8 && !s.target) s.legacyTotal ??= false
+      if (s.legacyTotal !== undefined) check(typeof s.legacyTotal === 'boolean' && !s.target)
       if (!s.target)
         check(
           !s.key &&
@@ -255,7 +261,7 @@ export function decodeRun(raw: string, layout: Layout) {
             !s.approved &&
             !s.ready &&
             s.power !== 'stored' &&
-            (!s.amount || s.amount < ship.e + ship.charge),
+            (s.legacyTotal === undefined || !s.amount || s.amount < ship.e + ship.charge),
         )
       if (i || ship.weaponHeld)
         check(s.amount === undefined && !s.ready && !s.approved && !s.chargeAt && !s.fireAt)

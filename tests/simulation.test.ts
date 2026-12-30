@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { defaults, validate } from '../src/config'
+import { defaults, validate, view } from '../src/config'
 import { init, apply, type Order } from '../src/simulation/state'
 import { advance } from '../src/simulation/tick'
 import { groups } from '../src/board'
@@ -161,7 +161,7 @@ test('bridge phrases share canonical scope, validate direction, power and attrib
   const p = new Player(),
     c: Context = { p, owner: 'A', selected: ['B3'], fleet: 'B', ships: p.ships, help: () => {} }
   for (const text of [
-    'Vega, concentrate fire on B3',
+    view.names[0] + ', concentrate fire on B3',
     'Fire all our power at that one',
     complete(c, 'focus b3')[0].value,
   ]) {

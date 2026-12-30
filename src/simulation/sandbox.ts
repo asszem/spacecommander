@@ -46,6 +46,8 @@ export type Order = {
   past?: boolean[]
 }
 export type Pilot = Ship & {
+  chargeTarget?: number
+  refillAt?: number
   weapons: Shot[]
   weaponHeld?: boolean
   facing: number

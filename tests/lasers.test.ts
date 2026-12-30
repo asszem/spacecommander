@@ -264,17 +264,17 @@ test('old saves acquire facing and empty weapons, invalid deadlines fail closed'
   assert.throws(() => decodeRun(JSON.stringify(invalid), r.layout))
 })
 
-test('successive charges add to the store and percentages use free energy at activation', () => {
+test('successive charges replace the target and percentages use total energy at activation', () => {
   const r = scenario()
   send(r, 'S1WC100,S1WC30,S1WC50%')
   r.advance(110 * r.laser.charge)
   const copy = reload(r)
   const u = copy.ships[0]
-  assert.equal(u.weapons[0].amount, 130)
-  copy.advance(155 * copy.laser.charge)
-  assert.deepEqual([u.charge, u.e], [265, 135])
+  assert.equal(u.weapons[0].amount, 200)
+  copy.advance(160 * copy.laser.charge)
+  assert.deepEqual([u.charge, u.e], [200, 200])
   send(copy, 'S1WCMax')
-  copy.advance((135 - copy.laser.reserve) * copy.laser.charge)
+  copy.advance((200 - copy.laser.reserve) * copy.laser.charge)
   assert.deepEqual([u.charge, u.e], [400 - copy.laser.reserve, copy.laser.reserve])
 })
 
@@ -299,8 +299,57 @@ test('version 7 queued charges keep their original absolute totals', () => {
   send(r, 'S1WC30,S1WC50')
   const data = JSON.parse(encodeRun(r))
   data.rules = 7
+  data.ships[0].weapons[0].chargeAt = data.ships[0].refillAt
+  delete data.ships[0].refillAt
   const copy = reload(decodeRun(JSON.stringify(data), r.layout))
   copy.advance(50 * copy.laser.charge)
   assert.equal(copy.ships[0].charge, 50)
   assert.equal(copy.ships[0].weapons.length, 0)
+})
+
+test('stored fire waits for a full refill across reloads and explicit power only overrides one shot', () => {
+  const r = scenario()
+  const { charge, launch } = r.laser
+  send(r, 'S1WC30,S1WFE')
+  r.advance(30 * charge + launch)
+  assert.deepEqual([r.ships[0].charge, r.ships[0].e], [0, 370])
+  send(r, 'S1WFE')
+  r.advance(12 * charge)
+  const copy = reload(r)
+  const u = copy.ships[0]
+  assert.equal(u.charge, 12)
+  copy.advance(18 * charge + launch)
+  assert.equal(copy.beams.at(-1)?.power, 30)
+  copy.advance(30 * charge)
+  assert.deepEqual([u.charge, u.e], [30, 310])
+  send(copy, 'S1WFEP10')
+  copy.advance(launch + 30 * charge)
+  assert.deepEqual([u.charge, u.e, u.chargeTarget], [30, 300, 30])
+  send(copy, 'S1WD')
+  copy.advance(30 * charge)
+  assert.deepEqual([u.charge, u.e, u.chargeTarget], [0, 330, undefined])
+})
+
+test('automatic refill pauses at the reserve and resumes after recovery', () => {
+  const r = scenario(91, 25)
+  const { charge, launch, tick, reserve } = r.laser
+  send(r, 'S1WC10,S1WFE')
+  r.advance(20 * charge + launch)
+  const copy = reload(r)
+  const u = copy.ships[0]
+  assert.deepEqual([u.charge, u.e, u.refillAt], [5, reserve, undefined])
+  copy.advance(5 * (tick + charge))
+  assert.deepEqual([u.charge, u.e], [10, reserve])
+})
+
+test('version 8 queued charges stay additive and do not enable automatic charging', () => {
+  const r = scenario()
+  send(r, 'S1WC30,S1WC50')
+  const data = JSON.parse(encodeRun(r))
+  data.rules = 8
+  data.ships[0].weapons[0].chargeAt = data.ships[0].refillAt
+  delete data.ships[0].refillAt
+  const copy = reload(decodeRun(JSON.stringify(data), r.layout))
+  copy.advance(80 * copy.laser.charge)
+  assert.deepEqual([copy.ships[0].charge, copy.ships[0].chargeTarget], [80, undefined])
 })
