@@ -87,6 +87,7 @@ const commandWords = new Set([
   'group',
   'alert',
   'typing',
+  'switch',
 ])
 
 function capitalize(word: string) {

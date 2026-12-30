@@ -76,6 +76,11 @@ try {
     assert.equal(await page.textContent('#hint .recognized'), value)
     assert.ok(await details.innerText())
   }
+  const keyHints = page.locator('#hint .key-hint')
+  assert.equal(await keyHints.count(), 2)
+  assert.equal(await keyHints.evaluateAll(nodes => new Set(nodes.map(node => node.getBoundingClientRect().top)).size), 1)
+  assert.ok(await keyHints.evaluateAll(nodes => nodes.every(node =>
+    getComputedStyle(node).whiteSpace === 'nowrap' && node.scrollWidth <= node.clientWidth)))
   await page.locator('aside').screenshot({ path: '/tmp/space-tab.png' })
   await input.press('Shift+Tab')
   await input.press('Shift+Tab')
@@ -218,7 +223,7 @@ try {
     assert.equal(await recognized.textContent(), 'Ship1 Navigation Travel')
   }
   await input.fill('S1')
-  assert.equal(await page.textContent('#hint .note'), 'Press Enter to see ship status.')
+  assert.equal(await page.textContent('#hint .note'), 'Request a status report from the ship’s captain.')
   assert.deepEqual(
     await recognized.locator('span').evaluate((node) => {
       const style = getComputedStyle(node)
@@ -238,7 +243,7 @@ try {
   await tab('S1', 'S1 Status ')
   for (const system of ['S1N', 'S1W', 'S1M']) {
     await input.fill(system)
-    assert.equal(await page.locator('#hint .suggestion').last().innerText(), 'Esc/Enter to go back')
+    assert.equal(await page.locator('#hint .suggestion').last().innerText(), 'Esc/Enter Back')
     await input.press('Enter')
     assert.equal(await input.inputValue(), 'S1')
     assert.equal(await ready.innerText(), 'Enter to execute')
@@ -613,6 +618,7 @@ try {
   await input.fill('g1')
   assert.notEqual(await mapImage(), unselected)
   await page.locator('canvas').screenshot({ path: '/tmp/space-group-highlight.png' })
+  assert.equal(await details.innerText(), 'Request a status report from the group commander.')
   const highlighted = await mapImage()
   assert.deepEqual(await hullColors(), [ownerInk, ownerInk])
   assert.equal(await recognized.textContent(), "Group1 'Blue Fleet'")
@@ -813,6 +819,12 @@ try {
   await input.press('Enter')
   assert.deepEqual((await state()).groups.G23.members, ['S1', 'S2', 'S3'])
   await input.fill('S1 Navigation Travel East 2')
+  assert.equal(await page.locator('#hint .command-preview > :last-child').innerText(), 'Enter to execute')
+  assert.ok(await page.locator('#hint .command-suggestions .missing').count())
+  const rows = await page.locator('#hint > *, #command').evaluateAll((nodes) =>
+    nodes.map((node) => node.getBoundingClientRect().toJSON()))
+  assert.equal(rows.length, 4)
+  assert.ok(rows.slice(1).every((row, i) => row.top > rows[i].bottom))
   await page.locator('aside').screenshot({ path: '/tmp/space-ready.png' })
   const switchDraft = page.locator('#switch-draft')
   for (const [recipient, expected] of [['Blue Falcon', 'S2'], ['g23', 'G23'], ['s1', 'S1']]) {
@@ -820,6 +832,7 @@ try {
     await input.press('Space')
     assert.equal(await ready.count(), 0)
     assert.ok(await switchDraft.isVisible())
+    assert.equal(await recognized.innerText(), 'Switch command target')
     const original = await switchDraft.innerText()
     assert.match(original, /Navigation Travel East 2/)
     assert.ok(!(await options.locator('kbd').allTextContents()).includes(original.split(' ')[0]))
@@ -840,7 +853,8 @@ try {
   await input.fill('S1N')
   assert.match(await details.innerText(), /S1 belongs to G23/)
   await input.fill('S1MTG42')
-  assert.match(await details.innerText(), /G42 will be created/)
+  assert.match(await details.innerText(), /G42 will be created\.\nS1/)
+  assert.equal(await details.locator('.chat-group').first().evaluate((node) => getComputedStyle(node).fontWeight), '650')
   await page.locator('aside').screenshot({ path: '/tmp/space-transfer.png' })
   await input.press('Enter')
   assert.deepEqual((await state()).groups.G42.members, ['S1'])

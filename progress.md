@@ -74,3 +74,5 @@ M1 · 006 Phase A
 - Enter steps back after single ship and group orders. Shift+Enter submits and clears, Shift+Escape clears, and Double Space switches recipient without sending. Added the green execution hint. Verified 187 tests and production browser flows.
 - Double Space keeps the original order visible inside the field and excludes current recipients from matches and Tab cycling. Verified 188 tests and production browser checks.
 - Incomplete commands now show Esc/Enter to go back and use the same parent navigation on Enter and Escape. Verified 188 tests, build, lint and production Chromium.
+- Command panel separates preview, suggestions, highlighted multiline details and input. Verified row order in Chromium and inspected wrapping. All 188 tests, build and lint passed.
+- Switch command target is capitalized. Tab and Esc hints share a single line. Verified in Chromium.

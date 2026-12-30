@@ -1,3 +1,4 @@
+import { chatText } from './chatText'
 import { explainChoice, explainMenu } from './commandDetails'
 import { shortcut } from '../commands/hierarchy'
 import { tint, tintIds } from './tint'
@@ -101,19 +102,31 @@ export function showHint(
   result = '',
   action?: 'execute' | 'back',
 ) {
-  renderHint(target, run, preview, input, cycle, index, result)
+  const command = document.createElement('div')
+  command.className = 'command-preview'
+  const suggestions = document.createElement('div')
+  suggestions.className = 'command-suggestions'
+  target.replaceChildren(command, suggestions)
+  renderHint({ command, suggestions, details: target }, run, preview, input, cycle, index, result)
   if (action) {
     const hint = document.createElement('span')
-    hint.className = action === 'execute' ? 'suggestion ready' : 'suggestion'
-    hint.textContent = action === 'execute' ? 'Enter to execute' : 'Esc/Enter to go back'
-    target.insertBefore(hint, target.querySelector('.note'))
+    hint.className = action === 'execute' ? 'suggestion ready' : 'suggestion key-hint'
+    hint.textContent = action === 'execute' ? 'Enter to execute' : 'Esc/Enter Back'
+    const row = action === 'execute' ? command : suggestions
+    const tab = suggestions.querySelector('.key-hint')
+    if (action === 'back' && tab) {
+      const keys = document.createElement('span')
+      keys.className = 'key-hints'
+      tab.replaceWith(keys)
+      keys.append(tab, hint)
+    } else row.append(hint)
   }
 }
 
 function renderHint(
-  target: HTMLElement, run: Run, preview: Preview, input: string, cycle: Choice[], index: number, result: string,
+  rows: { command: HTMLElement; suggestions: HTMLElement; details: HTMLElement },
+  run: Run, preview: Preview, input: string, cycle: Choice[], index: number, result: string,
 ) {
-  target.replaceChildren()
   function recognizedLabel(value: string) {
     return commandLabel(value).replace(/^(Group|Ship)(\d+)\b/, (label, kind, number) => {
       const name =
@@ -127,6 +140,7 @@ function renderHint(
     if (!text) return
     const span = document.createElement('span')
     span.className = kind
+    if (kind === 'suggestion' && text.startsWith('Tab')) span.classList.add('key-hint')
     // Shared summaries can also come from queue, alert and status reports.
     span.textContent = choice ? text : text.replaceAll(' · ', ' — ')
     if (kind === 'note' && preview.playerChoices && preview.commit) {
@@ -137,6 +151,9 @@ function renderHint(
         tint(name, player.color)
         span.replaceChildren('Switch to ', name)
       } else tint(span, run.player.color)
+    } else if (kind === 'note') {
+      span.replaceChildren()
+      chatText(span, text.replaceAll(' · ', '\n'), true)
     } else if (choice?.color) tint(span, choice.color)
     else {
       if (choice) markShortcut(span, text, choice, run.paused)
@@ -146,7 +163,9 @@ function renderHint(
         if (/^[SG]/i.test(choice.label)) key.classList.add('id-shortcut')
       } else tintIds(span, kind === 'recognized' && !choice)
     }
-    target.append(span)
+    if (kind === 'recognized') rows.command.append(span)
+    else if (kind === 'note') rows.details.append(span)
+    else rows.suggestions.append(span)
     if (kind !== 'note' || !preview.statusIds) return
     const members = preview.statusIds
     for (const { ref, ship, members: affected, weapon, order } of run.reports) {
@@ -189,7 +208,7 @@ function renderHint(
   if (preview.contactChoices) {
     const owner = cycle[index]?.contactName ? undefined : preview.contactName
     part('recognized', owner ? 'Contact ' + owner : 'Contact')
-  } else if (next.accepted) part('recognized', recognizedLabel(next.accepted))
+  } else if (next.accepted && (next.options.length || !preview.path)) part('recognized', recognizedLabel(next.accepted))
   if (next.options.length) {
     const count = next.options.length
     const limit = count > 16 && !next.options[0].topic ? 8 : count
@@ -210,7 +229,7 @@ function renderHint(
       if (!preview.report?.weapon && label.toLowerCase() === 'wait') part('suggestion', waitHint)
     })
     if (cycle.length) {
-      part('suggestion', 'Tab / ⇧ Tab to cycle, Space to accept')
+      part('suggestion', 'Tab Cycle, Space Accept')
       part('note', explainChoice(cycle[index].label, preview))
     } else {
       part('note', result || explainMenu(preview, next.accepted, next.options.map((o) => o.label)))

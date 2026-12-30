@@ -267,6 +267,23 @@ article.outgoing {
   margin: 0;
 }
 #hint {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+  line-height: 1.45;
+}
+.command-preview:empty,
+.command-suggestions:empty {
+  display: none;
+}
+.command-preview .recognized + .recognized {
+  margin-left: 0.4em;
+}
+.command-preview .ready {
+  display: inline-block;
+  margin-left: 0.5em;
+}
+.command-suggestions {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 7px;
@@ -286,6 +303,20 @@ article.outgoing {
   background: #1e3047;
   border-radius: 4px;
   padding: 3px 6px;
+}
+.key-hints {
+  display: flex;
+  gap: 5px;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.key-hints .key-hint {
+  flex: none;
+}
+.key-hint {
+  white-space: nowrap;
+  max-width: 100%;
+  overflow-x: auto;
 }
 .suggestion.ready {
   color: #7ef0b1;
@@ -322,6 +353,7 @@ article.outgoing {
   box-shadow: 0 0 0 1px #000;
 }
 
+#hint .note span,
 #chat span {
   font-weight: 650;
 }

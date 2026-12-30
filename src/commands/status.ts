@@ -130,6 +130,13 @@ function summary(u: Pilot, run: Run) {
   return lines.join(' ')
 }
 
+export function statusRequest(group: boolean, count: number) {
+  if (group) return 'Request a status report from the group commander.'
+  return count > 1
+    ? 'Request a status report from each selected ship’s captain.'
+    : 'Request a status report from the ship’s captain.'
+}
+
 export const firstOfficer = 'First Officer (XO)'
 
 export function inquiry(run: Run, input: string): Preview {
@@ -170,7 +177,7 @@ export function inquiry(run: Run, input: string): Preview {
     u,
     guide: sections,
     statusIds: guide ? undefined : [u.id],
-    text: guide ? 'Press Enter to see ship commands.' : 'Press Enter to see ship status.',
+    text: guide ? 'Press Enter to see ship commands.' : statusRequest(false, 1),
     sender: bridge(u),
     commit: () => (sections ? guideText(sections) : summary(u, run)),
   }

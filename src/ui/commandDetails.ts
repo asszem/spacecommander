@@ -1,4 +1,4 @@
-import { firstOfficer } from '../commands/status'
+import { firstOfficer, statusRequest } from '../commands/status'
 import type { Preview } from '../commands/sandbox'
 
 const explanations: Record<string, string> = {
@@ -68,10 +68,7 @@ export function explainChoice(label: string, preview: Preview) {
 
 export function explainMenu(preview: Preview, accepted: string, labels: string[]) {
   if (preview.report || preview.playerChoices || preview.contactChoices) return preview.text
-  if (preview.statusIds) {
-    if (preview.path?.startsWith('G')) return 'Press Enter to see group status.'
-    return 'Press Enter to see ship status.'
-  }
+  if (preview.statusIds) return statusRequest(/^!?G/.test(preview.path ?? ''), preview.statusIds.length)
   if (preview.guide) return 'Press Enter to see command examples in chat.'
   if (!accepted && labels.includes('Ship')) return 'Choose a ship or group to give orders. Ask XO for fleet status or help.'
   if (accepted === 'Ship') return 'Choose a ship by ID or type its name.'

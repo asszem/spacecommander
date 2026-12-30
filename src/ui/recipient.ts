@@ -67,9 +67,9 @@ export class RecipientPicker {
   preview(run: Run, query: string): Preview {
     const matches = this.matches(run, query)
     const options = matches.map(({ id, name }) => name ? id + " '" + name + "'" : id)
-    const text = !options.length ? 'No matching ship or group. Escape cancels.'
-      : query.trim() && matches.length === 1 ? 'Enter to switch. Escape cancels.'
-      : 'Choose a ship or group. Tab cycles matches. Escape cancels.'
-    return { text, commandOptions: { address: 'Switch recipient', options } }
+    const text = !options.length ? 'No match. Esc cancels.'
+      : query.trim() && matches.length === 1 ? 'Enter to switch, Esc to cancel.'
+      : 'Choose a ship or group. Tab to cycle, Esc to cancel.'
+    return { text, commandOptions: { address: 'Switch command target', options } }
   }
 }
