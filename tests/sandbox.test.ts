@@ -291,7 +291,7 @@ test('entity moves snapshot the original hex and offer explicit retargeting', ()
     const run = new Run(layout),
       u = run.ships[0]
     send(run, 'S1 NTE')
-    assert.match(send(run, 'S1 NTShip2'), /travel to H92/)
+    assert.match(send(run, 'S1 NTShip2'), /NQ2 +Travel to H92 \(S2\)/)
     send(run, 'S2 NTE 3')
     run.advance(6000)
     assert.equal(u.p.i, 91)
@@ -575,11 +575,13 @@ test('queue edits during a committed move keep pending orders in display order',
   run.advance(300)
   send(run, 's1Nq3e')
   assert.equal(ship.interrupt?.[0].left, 4)
-  assert.equal(parse(run, 's1Nq1d').commit, undefined)
-  send(run, 's1Nq3d')
+  assert.match(send(run, 's1Nq'), /NQ1 +Travel 4 hexes northeast\nNQ2 +Travel 3 hexes west/)
+  send(run, 's1Nq2d')
   send(run, 's1Nqn')
-  assert.deepEqual(ship.interrupt?.map((order) => order.left), [4])
-  assert.equal(ship.queue[1].left, 5)
+  assert.deepEqual(ship.interrupt?.map((order) => order.left), [5])
+  assert.equal(ship.queue.length, 1)
+  run.advance(ship.action!.at - run.now)
+  assert.deepEqual(ship.queue.map(order => order.left), [5])
 })
 
 test('a bare queue number executes the same order as the explicit suffix', () => {

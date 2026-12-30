@@ -1,3 +1,4 @@
+import { queuedReply } from './queue'
 import { isPrefix } from './prefix'
 import {cancelWeapons} from '../simulation/weaponOrders'
 import { combineOperations, enqueueGroup } from '../simulation/groupOperations'
@@ -214,7 +215,7 @@ export function groupCommand(
       statusIds: orders[0].statusIds && members,
       text: sender + ' · ' + body.replace(/^move/i,'Travel') + ' · ' + members.join(', ') +
         (urgent ? ' · Clears all group and individual orders for these ships.' : ''),
-      commit: () => {
+      commit: mode => {
         if (first) {
           enqueueGroup(run, id, orders[0].issuedOrders!, urgent)
           const action = first.d === 8 ? describe(first) : 'travel ' + describe(first)
@@ -222,6 +223,9 @@ export function groupCommand(
           const waiting = pilots.some(u => u.duty && u.duty !== 'now' && u.duty !== id)
             ? ' We will wait for shared ships to finish their other group orders.' : ''
           const destination = shared ? ` The first ship to reach ${hex(goal)} will take that hex. The others will take free neighboring hexes.` : ''
+          const queue = run.operations.get(id)?.queue
+          if (!urgent && queue?.includes(first) && (mode === 'queue' || queue.indexOf(first) > 0 || orders[0].issuedOrders!.length > 1))
+            return queuedReply(queue, orders[0].issuedOrders!, destination + waiting)
           return cleared + `I've ordered ${id} to ${action[0].toLowerCase() + action.slice(1)}.` + destination + waiting
         }
         if (orders[0].statusIds) return groupSummary(run, id) + '\n' +
@@ -237,6 +241,6 @@ export function groupCommand(
   }
 }
 
-export function commitMembers(run: Run, orders: Preview[]) {
-  return run.batch(() => orders.map((order) => order.commit!()))
+export function commitMembers(run: Run, orders: Preview[], mode?: 'queue') {
+  return run.batch(() => orders.map((order) => order.commit!(mode)))
 }

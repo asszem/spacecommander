@@ -4,7 +4,7 @@ import { cancelWeapons } from '../simulation/weaponOrders'
 import { contactCommand, playerCommand } from './player'
 import { individual, policySuffix } from './individual'
 import { enqueueGroup } from '../simulation/groupOperations'
-import { queueCommand } from './queue'
+import { issueNavigation, navigationQueue, queuedReply } from './queue'
 import { replyLabel, replyCommand, replyTitle, tokenizeReply } from './replies'
 import { intervalLabel } from '../simulation/obstruction'
 import { shipNames, shipAddress, renameShip } from './shipAddress'
@@ -84,7 +84,7 @@ export type Preview = {
   waypoints?: Cell[]
   cursor?: Cell
   invalidTarget?: string
-  commit?: () => string
+  commit?: (mode?: 'queue') => string
   report?: Report
   alertSender?: Pilot
   execute?: boolean
@@ -106,7 +106,7 @@ export function parse(run: Run, input: string): Preview {
   for (const item of new Set([draft, ...(draft.batch ?? [])])) {
     const commit = item.commit
     if (commit)
-      item.commit = () => (run.active === issuer ? commit() : 'This command belongs to another player.')
+      item.commit = mode => (run.active === issuer ? commit(mode) : 'This command belongs to another player.')
   }
   return draft
 }
@@ -167,8 +167,11 @@ function parseOrders(run: Run, input: string): Preview {
     return result
   })
   function parseCommand(command: string): Preview {
-    const queue = queueCommand(run, command)
-    if (queue) return queue
+    const queue = /^(!?)(S\d+) Queue(?: (.*))?$/.exec(command)
+    if (queue) {
+      const ship = run.fleet.find(u => u.id === queue[2])
+      if (ship) return navigationQueue(run, ship.id, queue[3] ?? '', !!queue[1], ship)
+    }
     // Accept the priority marker immediately after the selected group IDs too.
     command = command.replace(/^\s*((?:g(?:roup)?\s*\d+\s*)+)![ \t]*(?=\S)/i, '!$1 ')
     const urgentGroup = /^\s*!\s*g/i.test(command)
@@ -201,21 +204,27 @@ function parseOrders(run: Run, input: string): Preview {
         memberPreviews: drafts,
         commit: ready
           ? () => {
+              const added = new Map<string, Order[]>()
               run.batch(() => {
                 const addressed = new Set<string>()
                 for (const id of new Set(combined.ids)) {
                   const members = run.groups.get(id)!.members
                   const omit = members.filter((member) => addressed.has(member))
-                  if (omit.length < members.length)
-                    enqueueGroup(
-                      run,
-                      id,
-                      draft.issuedOrders!.map((order) => ({ ...order, omit })),
-                      urgent,
-                    )
+                  if (omit.length < members.length) {
+                    const orders = draft.issuedOrders!.map(order => ({ ...order, omit }))
+                    enqueueGroup(run, id, orders, urgent)
+                    added.set(id, orders)
+                  }
                   for (const member of members) addressed.add(member)
                 }
               })
+              if (!urgent) {
+                const replies = [...added].map(([id, orders]) => {
+                  const reply = queuedReply(run.operations.get(id)?.queue ?? [], orders)
+                  return reply && id + '\n' + reply
+                }).filter(Boolean)
+                if (replies.length) return replies.join('\n')
+              }
               return 'I have sent the move order to ' + combined.ids.join(', ') + '.'
             }
           : undefined,
@@ -312,7 +321,7 @@ function parseOrders(run: Run, input: string): Preview {
       batch: orders,
       recognized: result.recognized?.replace(/^S\d+\b/, ids.join(' ')),
       completion: first.completion?.replace(/S\d+|Ship\d+/i, ids.join(' ')),
-      commit: invalid < 0 ? () => commitMembers(run, orders).join('\n') : undefined,
+      commit: invalid < 0 ? mode => commitMembers(run, orders, mode).join('\n') : undefined,
     }
   }
   if (batch.length === 1) {
@@ -350,7 +359,7 @@ function parseOrders(run: Run, input: string): Preview {
   return {
     ...last,
     batch: orders,
-    commit: () => orders.map((item) => item.commit!()).join('\n'),
+    commit: mode => orders.map((item) => item.commit!(mode)).join('\n'),
   }
 }
 
@@ -707,6 +716,6 @@ function interpret(run: Run, input: string): Preview {
     route,
     danger: ship.e,
     issuedOrders: orders,
-    commit: () => run.issue(ship, orders, urgent ? 'replaceAll' : 'append'),
+    commit: mode => issueNavigation(run, ship, orders, urgent, mode),
   }
 }

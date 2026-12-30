@@ -1,7 +1,14 @@
 import type { Crew } from './players'
 import type { Order, Pilot, Run } from './sandbox'
 
-export type Operation = { queue: Order[]; held: boolean; remaining?: Record<string, number> }
+type Progress = { remaining?: Record<string, number> }
+export type Operation = Progress & { queue: (Order & Progress)[]; held: boolean }
+
+// A replacement takes the first queue position immediately, even while the
+// pilot still has to land the last committed step of the previous order.
+export function scheduledOrders(u: Pilot) {
+  return u.interrupt ? [...u.interrupt, ...u.queue.slice(1)] : u.queue
+}
 
 export function membership(groups: Run['groups'], ship: string) {
   for (const [id, group] of groups) if (group.members.includes(ship)) return id
@@ -11,7 +18,7 @@ export function membership(groups: Run['groups'], ship: string) {
 // so a fast arrival cannot start it while the rest of the group is moving.
 function suspend(run: Run, u: Pilot) {
   if (u.personal) return
-  const queue = u.interrupt ? [...u.interrupt, ...u.queue.slice(1)] : [...u.queue]
+  const queue = scheduledOrders(u).slice()
   if (!u.interrupt && u.action?.move && run.now > u.action.start && queue[0]) {
     // The committed step is consumed before the replacement takes effect.
     const active = queue[0]
@@ -47,6 +54,28 @@ export function resetDuty(run: Run, id: string) {
   const operation = run.operations.get(id)
   if (operation) operation.remaining = undefined
   for (const ship of run.fleet) if (ship.duty === id) ship.duty = undefined
+}
+
+export function updateGroupQueue(run: Run, id: string, operation: Operation, after: Order[], resume: boolean) {
+  const active = operation.queue[0]
+  if (active !== after[0]) {
+    // Members can be at different points in a directional leg. Keep their
+    // individual distances with the leg if it is moving to a later slot.
+    if (after.includes(active) && active.d < 8) {
+      active.remaining = { ...active.remaining, ...operation.remaining }
+      for (const ship of run.fleet) {
+        if (ship.duty !== id) continue
+        const current = scheduledOrders(ship)[0]
+        const committed = !ship.interrupt && ship.action?.move && run.now > ship.action.start
+        active.remaining[ship.id] = current ? Math.max(0, current.left - (committed ? 1 : 0)) : 0
+      }
+    }
+    active.formation = undefined
+    resetDuty(run, id)
+  }
+  operation.queue = after
+  if (resume) operation.held = false
+  run.schedule()
 }
 
 function clearMembers(run: Run, members: string[], id: string) {
@@ -132,6 +161,10 @@ export function synchronize(run: Run, crew: Crew, fleet: Pilot[], replace: (u: P
       crew.operations.delete(id)
       changed = true
       continue
+    }
+    if (current.remaining) {
+      operation.remaining = current.remaining
+      delete current.remaining
     }
     const sender = id + (group.name ? " '" + group.name + "'" : '') + ' commander'
     if (!current.follow && !current.entityId && participants.length > 1)

@@ -1,3 +1,4 @@
+import { scheduledOrders } from '../simulation/groupOperations'
 import type { Cell } from '../board'
 import { describe, hex, trace, type Order, type Pilot, type Run } from '../simulation/sandbox'
 
@@ -15,15 +16,14 @@ export type MappedOrder = {
 
 // Project beyond continuous orders for inspection only. Their actual end
 // position depends on when the captain stops or replaces them.
-export function orderMap(run: Run, ship: Pilot): MappedOrder[] {
+export function orderMap(run: Run, ship: Pilot, personal = false): MappedOrder[] {
   const cursor = { ...ship }
-  const queue = ship.interrupt ? [ship.queue[0], ...ship.interrupt, ...ship.queue.slice(1)] : ship.queue
+  const queue = personal && ship.personal ? ship.personal.queue : scheduledOrders(ship)
+  if (ship.interrupt && ship.action?.to)
+    Object.assign(cursor, trace(ship, [{ d: 8, left: 1, path: [ship.action.to] }]).cursor)
   return queue.map((original, index) => {
     const start = cursor.p
-    const order: Order =
-      index === 0 && ship.interrupt
-        ? { d: 8, left: 1, path: ship.action?.to ? [ship.action.to] : [] }
-        : { ...original }
+    const order: Order = { ...original }
     const blocked =
       !order.path && (order.goal || order.patrol || order.follow) ? !!run.plan(ship, order, start) : false
     const { route, edge, cursor: end } = trace(cursor, blocked ? [] : [order])
@@ -40,12 +40,9 @@ export function orderMap(run: Run, ship: Pilot): MappedOrder[] {
         : 'Travel ' + hex(targets[0])
     // Include the other half of a patrol already in progress.
     const trail = order.patrol && order.trail?.length ? order.trail : undefined
-    const description =
-      index === 0 && ship.interrupt
-        ? label
-        : order.goal || order.follow || order.patrol || edge
-          ? describe(original)
-          : describe(original) + ' to ' + hex(cursor.p)
+    const description = order.goal || order.follow || order.patrol || edge
+      ? describe(original)
+      : describe(original) + ' to ' + hex(cursor.p)
     return {
       ship: ship.id,
       index,

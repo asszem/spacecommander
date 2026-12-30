@@ -234,7 +234,7 @@ test('queued group shot can be moved ahead of other waiting shots', () => {
   legacyShot(r, 'G1', 'E', '20')
   legacyShot(r, 'G1', 'E', '30')
   send(r, 'G1WQ3')
-  assert.match(send(r, 'G1WQ'), /WQ1 · Fire E P30/)
+  assert.match(send(r, 'G1WQ'), /WQ1 +Fire E P30/)
   send(r, 'G1WQN')
   assert.equal(r.ships[0].weapons[0].power, '20')
 })

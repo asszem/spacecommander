@@ -1,3 +1,4 @@
+import { scheduledOrders } from '../simulation/groupOperations'
 import { busy } from '../simulation/lasers'
 import { weaponStatus } from '../simulation/weaponOrders'
 import { commandGuide, guideText, selectionHelp, helpTopics } from './help'
@@ -19,7 +20,7 @@ export function alertTitle(report: Report) {
 }
 
 export function shipDetails(u: Pilot, paused: boolean) {
-  const [active, ...queue] = u.queue
+  const [active, ...queue] = scheduledOrders(u)
   const state =
     u.action?.kind === 'yield'
       ? 'Holding formation'
@@ -49,7 +50,7 @@ export function shipDetails(u: Pilot, paused: boolean) {
     ...(u.personal?.queue ?? []).map((order, i) => 'Individual NQ' + (i + 1) + ' · ' + describe(order)),
     active ? 'NQ1 · ' + describe(active) : '',
     (paused ? 'Paused · ' : '') + (busy(u) && u.action?.kind === 'rest' ? 'Stationary' : state),
-    ...[...(u.interrupt ?? []), ...queue].map((order, i) => 'NQ' + (i + 2) + ' · ' + describe(order)),
+    ...queue.map((order, i) => 'NQ' + (i + 2) + ' · ' + describe(order)),
   ]
   return items.filter(Boolean)
 }
@@ -121,7 +122,7 @@ function summary(u: Pilot, run: Run) {
   else lines.push('We are underway.')
   if (u.interrupt)
     lines.push(
-      u.interrupt.length ? 'We will switch orders after this step.' : 'We will stop after this step.',
+      active && !u.held ? 'We will switch orders after this step.' : 'We will stop after this step.',
     )
   if (remaining.length)
     lines.push(

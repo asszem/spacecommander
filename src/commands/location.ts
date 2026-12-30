@@ -1,3 +1,4 @@
+import { issueNavigation } from './queue'
 import { identity } from '../simulation/players'
 import { movingShips } from '../simulation/arrivals'
 import { cells } from '../board'
@@ -100,7 +101,7 @@ export function location(run: Run, raw: string, urgent: boolean): Preview {
     approach: copy.approach ? ahead.length + copy.approach : 0,
     danger: u.e,
     issuedOrders: [order],
-    commit: () => run.issue(u, [order], urgent ? 'replaceAll' : 'append'),
+    commit: mode => issueNavigation(run, u, [order], urgent, mode),
   }
 }
 

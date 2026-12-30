@@ -399,9 +399,12 @@ function restoreGroups(
     check(crew.groups.has(id) && !crew.operations.has(id) && typeof operation.held === 'boolean')
     check(Array.isArray(operation.queue) && operation.queue.length)
     operation.queue.forEach((order) => validateOrder(run, owner, order))
-    if (operation.remaining !== undefined)
-      for (const [ship, left] of Object.entries(operation.remaining))
+    for (const { remaining } of [operation, ...operation.queue]) {
+      if (remaining === undefined) continue
+      check(remaining && typeof remaining === 'object' && !Array.isArray(remaining))
+      for (const [ship, left] of Object.entries(remaining))
         check(/^S\d+$/.test(ship) && typeof left === 'number' && time(left))
+    }
     crew.operations.set(id, operation)
   }
   for (const u of run.ships)

@@ -1,3 +1,4 @@
+import { scheduledOrders } from './simulation/groupOperations'
 import { encodeGame, gameFiles } from './ui/gameFile'
 import { tacticalOfficer } from './simulation/lasers'
 import { type RecipientPicker, recipientPicker } from './ui/recipient'
@@ -301,7 +302,7 @@ function interpret() {
   }
   mapped =
     preview.u && preview.queueIndex !== undefined
-      ? orderMap(run, preview.u).filter((order) => order.index === preview.queueIndex)
+      ? orderMap(run, preview.u, true).filter((order) => order.index === preview.queueIndex)
       : run.fleet.filter((ship) => inspected.includes(ship.id)).flatMap((ship) => orderMap(run, ship))
   target.decorate(preview, expanded, run)
   if (preview.u) selected = preview.u.id
@@ -380,7 +381,7 @@ document.addEventListener('keydown', (e) => {
   e.preventDefault()
   if (!e.repeat) pause(!run.paused)
 })
-function submit(value: string, clicked = false, clear = false) {
+function submit(value: string, clicked = false, queue = false) {
   if (picker && !clicked) {
     const id = picker.selection(run, value)
     if (!id) return
@@ -421,7 +422,10 @@ function submit(value: string, clicked = false, clear = false) {
     interpret()
     return
   }
-  const cmd = clicked ? readCommand(value) : preview
+  // Shift+Enter chooses the non-interrupting policy for a grouped ship.
+  const afterGroup = queue && preview.needsTravelPolicy
+  if (afterGroup) value = value.trimEnd() + ' After group orders'
+  const cmd = clicked || afterGroup ? readCommand(value) : preview
   if (cmd.comm) {
     const closing = cmd.comm === 'close'
     const recipient = closing ? direct : cmd.comm
@@ -480,18 +484,18 @@ function submit(value: string, clicked = false, clear = false) {
   }
   if (!cmd.commit) {
     if (clicked) add(cmd.text)
-    else if (!clear && enterAction() === 'back') backOneLevel()
+    else if (!queue && enterAction() === 'back') backOneLevel()
     else interpret()
     return
   }
   // Only keep the active hierarchy. Never put completed batch orders back in the input.
   const retain = preserveEnabled &&
-    !clicked && !clear && !cmd.execute && !cmd.report && (direct || cmd.path) &&
+    !clicked && !queue && !cmd.execute && !cmd.report && (direct || cmd.path) &&
     splitOrders(value, run.groups).length === 1
   const parent = retain ? commandBack.back(value, run, direct) : ''
   const results: string[] = []
   for (const order of cmd.batch ?? [cmd]) {
-    const ack = order.commit!()
+    const ack = order.commit!(queue ? 'queue' : undefined)
     results.push(commandResult(order, ack))
     const sender = order.sender ?? order.report?.order.groupSender ??
       (order.fireSummary && order.u ? tacticalOfficer(order.u) : undefined)
@@ -904,7 +908,7 @@ Object.assign(window, {
               charge: u.charge,
               facing: u.facing / run.laser.rotation,
               weapons: u.weapons,
-              queue: (u.interrupt ? [...u.interrupt, ...u.queue.slice(1)] : u.queue).map(describe),
+              queue: scheduledOrders(u).map(describe),
               report: u.report?.ref ?? run.crew.weaponAlerts.find((r) => r.weapon?.amounts[u.id])?.ref,
               held: u.held,
             },

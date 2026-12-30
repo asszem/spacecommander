@@ -14,6 +14,21 @@ import {
 import type { Run, Pilot } from '../simulation/sandbox'
 import type { Preview } from './sandbox'
 
+function weaponList(ships: Pilot[], group?: string) {
+  const entries = new Map<number, Shot>()
+  for (const u of ships)
+    for (const shot of u.weapons) if (!group || shot.group === group) entries.set(shot.id, shot)
+  const list = [...entries.values()]
+  if (group) list.sort((a, b) => (a.priority ?? a.id) - (b.priority ?? b.id))
+  return list
+}
+
+function weaponLine(shot: Shot, index: number) {
+  const action = shot.target ? 'Fire ' + shot.target : 'Charge'
+  const power = shot.power === 'stored' ? ' using stored charge' : shot.power === 'M' ? ' to maximum' : ' P' + shot.power
+  return 'WQ' + (index + 1) + ' ' + action + power + (shot.group ? ' (' + shot.group + ')' : '')
+}
+
 function weaponQueue(
   run: Run,
   ships: Pilot[],
@@ -22,23 +37,11 @@ function weaponQueue(
   tail: string,
   urgent: boolean,
 ): Preview {
-  const entries = new Map<number, Shot>()
-  for (const u of ships)
-    for (const shot of u.weapons) if (!group || shot.group === group) entries.set(shot.id, shot)
-  const list = [...entries.values()]
-  if (group) list.sort((a, b) => (a.priority ?? a.id) - (b.priority ?? b.id))
+  const list = weaponList(ships, group)
   const held = ships.some((u) => u.weaponHeld)
-  const lines = list.map(
-    (s, i) =>
-      'WQ' +
-      (i + 1) +
-      ' · ' +
-      (s.target ? 'Fire ' + s.target : 'Charge') +
-      (s.power === 'stored' ? ' · stored charge' : ' P' + s.power) +
-      (s.group ? ' · ' + s.group : ''),
-  )
-  const summary = ships
-    .map((u) => u.id + ' · ' + u.e + ' free · ' + weaponStatus(u))
+  const lines = list.map(weaponLine)
+  const intro = lines.length ? 'Aye, Captain, these are our weapon orders.' : 'Captain, we have no weapon orders.'
+  const summary = [intro, ...ships.map(u => u.id + ' ' + u.e + ' free, ' + weaponStatus(u).replaceAll(' · ', ', '))]
     .concat(lines)
     .join('\n')
   // The hierarchy supplies the breadcrumb. Use this path only for completions.
@@ -315,7 +318,7 @@ export function weaponCommand(
     text: note,
     note,
     recognized,
-    commit: () => {
+    commit: mode => {
       if (
         ships.some(
           (u) => !run.fleet.includes(u) || (group && !run.groups.get(group)?.members.includes(u.id)),
@@ -324,6 +327,7 @@ export function weaponCommand(
         (base.fireHexes && !visibleFireHexes(run, ships).has(Number(target.slice(1)) - 1))
       )
         return 'The selection has changed.'
+      const id = run.nextShot++
       run.batch(() => {
         if (urgent)
           cancelWeapons(
@@ -331,18 +335,27 @@ export function weaponCommand(
             ships.filter((u) => u.weapons.length),
             undefined, true,
           )
-        const id = run.nextShot++
         for (const u of ships) {
           enqueueShot(run, u, { ...spec, id, power: value, storedOnly: charging ? undefined : true, group, tracking: !!group })
           if (urgent || u.weapons.length === 1) u.weaponHeld = false
         }
       })
+      const queues = group ? [ships] : ships.map(u => [u])
+      const reports = urgent ? [] : queues.flatMap(members => {
+        const list = weaponList(members, group)
+        const index = list.findIndex(shot => shot.id === id)
+        if (index < 0 || (!mode && !index)) return []
+        const scope = queues.length > 1 ? ' for ' + members[0].id : ''
+        return ['Captain, we have queued this order' + scope + ' as WQ' + (index + 1) + '.\n' +
+          list.map(weaponLine).join('\n')]
+      })
+      const report = reports.length ? '\n' + reports.join('\n') : ''
       if (charging)
         return (
           'I will maintain the laser charge on ' +
           ships.map((u) => u.id).join(', ') +
           (value === 'M' ? ' to maximum' : ' at ' + value + (value.endsWith('%') ? ' of total energy' : ' energy')) +
-          '. I will recharge after firing and keep ' + run.laser.reserve + ' energy in reserve.'
+          '. I will recharge after firing and keep ' + run.laser.reserve + ' energy in reserve.' + report
         )
       return (
         base.fireSummary + '\nI have ordered ' +
@@ -351,7 +364,7 @@ export function weaponCommand(
         target +
         ' with ' +
         (stored ? 'all stored energy' : value.endsWith('%') ? value + ' of stored energy' : value + ' stored energy') +
-        '.'
+        '.' + report
       )
     },
   }

@@ -1,3 +1,4 @@
+import { queueBrowser } from './queue-browser'
 import { gameFileBrowser } from './game-file-browser'
 import { controls } from '../src/config'
 import { laserBrowser } from './laser-browser'
@@ -1324,12 +1325,12 @@ try {
   await input.press('Tab')
   assert.equal(await input.inputValue(), 'S3NQ1 ')
   assert.match(await details.innerText(), /patrol/i)
-  assert.deepEqual(await options.allTextContents(), ['Delete'])
+  assert.deepEqual(await options.allTextContents(), ['Delete', 'Bottom', 'Swap'])
   assert.deepEqual((await state()).mapped, [{ ship: 'S3', label: 'Patrol', targets: [119, 123] }])
   await input.press('Tab')
   assert.equal(await input.inputValue(), 'S3NQ2 ')
   assert.match(await details.innerText(), /H121/i)
-  assert.deepEqual(await options.allTextContents(), ['Execute', 'Delete'])
+  assert.deepEqual(await options.allTextContents(), ['Execute', 'Delete', 'Top', 'Swap'])
   assert.deepEqual((await state()).mapped, [{ ship: 'S3', label: 'Travel H121', targets: [120] }])
   await input.press('Space')
   await input.press('Tab')
@@ -1337,7 +1338,7 @@ try {
   assert.deepEqual(await crumbs.allTextContents(), ['S3', 'Navigation', 'Queue', '2', 'Execute'])
   await input.fill('S3NQ2')
   assert.match(await details.innerText(), /H121/i)
-  assert.deepEqual(await options.allTextContents(), ['Execute', 'Delete'])
+  assert.deepEqual(await options.allTextContents(), ['Execute', 'Delete', 'Top', 'Swap'])
   assert.deepEqual((await state()).mapped, [{ ship: 'S3', label: 'Travel H121', targets: [120] }])
   await input.fill('')
   await page.locator('canvas').screenshot({ path: '/tmp/ship-status-map.png' })
@@ -1634,6 +1635,7 @@ try {
   assert.match(await page.innerText('#hint'), /Saved 008/)
   await input.press('Enter')
   assert.equal(await input.inputValue(), '')
+  await queueBrowser(page)
   await playersBrowser(page)
   await laserBrowser(page)
   await gameFileBrowser(page)

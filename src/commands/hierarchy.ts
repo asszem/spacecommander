@@ -377,7 +377,7 @@ export function hierarchy(
   }
 
   if (name === 'Queue') {
-    const argument = queueArgument(args.trim())
+    const argument = queueArgument(args.trim(), system === 'Navigation')
     if (argument === undefined) return invalid()
     args = argument
   }

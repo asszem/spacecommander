@@ -74,7 +74,10 @@ function parents(value: string, run: Run, direct: string) {
       }
     }
   }
-  if (action.name === 'Queue' && /^\d/.test(args)) add(args.replace(/^\d+/, ''))
+  if (action.name === 'Queue' && /^\d/.test(args)) {
+    const edit = add(args.replace(/^\d+/, ''))
+    if (/^s/i.test(edit)) add(edit.slice(prefixLength(edit, 'Swap')))
+  }
   return result
 }
 

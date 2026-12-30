@@ -133,7 +133,7 @@ test('group charge and dependent Fire validate as one batch and fire once per me
   r.addShip(91)
   r.paused = false
   send(r, 'G1MAA,G1WCP30,G1WFE')
-  assert.match(send(r, 'G1WQ'), /WQ2 · Fire E · stored charge/)
+  assert.match(send(r, 'G1WQ'), /WQ2 +Fire E using stored charge/)
   r.advance(30 * r.laser.charge + r.laser.launch)
   assert.equal(r.beams.length, 2)
   assert.ok(r.ships.every((u) => !u.weapons.length && !u.charge))

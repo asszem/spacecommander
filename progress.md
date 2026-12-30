@@ -81,3 +81,5 @@ M1 · 006 Phase A
 - Fire previews show live charge and summed potential damage. Tactical officers acknowledge shots and report results. Verified 200 tests, build, lint and Chromium.
 
 - Added portable JSON Save game and Load game with validated crew histories and settings. Verified 202 tests, build, lint and Chromium download/import/reload.
+
+- Shift+Enter queues orders and reports their positions. Navigation details list orders and support Top, Bottom and Swap for ships, groups and suspended individual orders. Committed steps finish separately from queue numbering. Verified 210 tests, typecheck, lint, production build and Chromium queue controls.

@@ -94,10 +94,11 @@ export function previewTrail(run: Run, preview: Preview, input: string): Step[] 
       for (const point of preview.waypoints ?? first?.patrol ?? []) steps.push(parameter(hex(point)))
     }
     if (action === 'Queue') {
-      const queue = / (?:Queue|QW) (Next|\d+)(?: (Execute|Delete))?$/i.exec(command)
+      const queue = / (?:Queue|QW) (Next|\d+)(?: (Execute|Delete|Top|Bottom|Swap)(?: (\d+))?)?$/i.exec(command)
       if (queue) {
         steps.push(queue[1] === 'Next' ? keyword('Next') : parameter(queue[1]))
         if (queue[2]) steps.push(keyword(queue[2]))
+        if (queue[3]) steps.push(parameter(queue[3]))
       }
     }
     if (action === 'Charge' || action === 'Discharge') {

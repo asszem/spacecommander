@@ -27,9 +27,12 @@ const examples: Record<string, string[]> = {
     '[W]eapons [Q]ueue · Inspect shots. WQ2 executes, WQ2D deletes and WQN advances or resumes.',
   ],
   queue: [
-    '[Q]ueue · Inspect orders by position.',
+    '[Q]ueue · View all orders. Press Enter to list them in chat. Shift+Enter adds a new movement order when you have one ready.',
     '[Q]ueue [N]ext · Start the next order or resume a held queue.',
-    '[Q]ueue 3 [E]xecute · Start NQ3 now. The number alone also starts it.',
+    '[Q]ueue 3 [E]xecute · Start NQ3 now. A ship can also start it by number.',
+    '[Q]ueue 3 [T]op · Cancel NQ1 and make NQ3 the first order.',
+    '[Q]ueue 1 [B]ottom · Move NQ1 to the end and keep the other orders in sequence.',
+    '[Q]ueue 3 [S]wap 2 · Exchange NQ3 and NQ2. Choose any other order number.',
     '[Q]ueue 3 [D]elete · Remove NQ3. Deleting NQ1 starts the next order if available, even when the queue is held.',
   ],
   stop: ['[S]top · Stop and hold the remaining queue.'],
@@ -201,7 +204,7 @@ export function commandGuide(paused: boolean, topic = '', multiplayer = false): 
     ':history · Browse commands. Use S1 :history or G1 :history for one recipient. Add clear to erase that history.',
     'Up and Down after S1 or G1 recall only that recipient’s orders. Escape or Enter on an incomplete command · Go back one command level or restore your draft while browsing history.',
     'Tab / Shift+Tab · Cycle choices. Space accepts one.',
-    'Enter · Execute if ready, then go back one level. Shift+Enter executes and clears. Shift+Escape or a quick double Escape clears without executing.',
+    'Enter · Execute if ready, then go back one level. Shift+Enter queues an order and clears the input. Shift+Escape or a quick double Escape clears without executing.',
     'Double Space · Keep the draft and choose another ship or group. Enter switches. Escape cancels.',
   ])
   return guide

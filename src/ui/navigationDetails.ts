@@ -11,12 +11,11 @@ function queueDetails(p: Preview) {
   const options = p.queueChoices?.map(choice => choice.label.toLowerCase()) ??
     p.commandOptions?.options.map(label => label.toLowerCase()) ?? []
   if (p.queueIndex !== undefined && options.includes('delete')) {
-    const keys = options.includes('execute') ? 'Type E to start it now or D to delete it.' : 'Type D to delete this order.'
-    return p.text + '\n' + keys
+    return p.text + (options.includes('swap') ? '\nUse Swap and another order number to exchange positions.' : '')
   }
   if (p.resolvedCommand?.endsWith(' Queue') && p.commit) {
     if (!options.length) return p.text + '\nPress Escape to return to Navigation.'
-    return 'Review or change queued movement orders.\nType 1 to inspect the first order or press Enter to list them in chat.'
+    return p.text + '\nChoose a number to inspect an order or press Enter to list them in chat.'
   }
   if (p.commit) return p.text + '\nPress Enter to confirm or Escape to go back.'
   return p.text

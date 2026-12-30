@@ -15,13 +15,15 @@ export function isPrefix(input: string, label: string) {
   return !!input && label.toLowerCase().replaceAll(' ', '').startsWith(input.toLowerCase().replace(/\s/g, ''))
 }
 
-export function queueArgument(input: string) {
+export function queueArgument(input: string, navigation: boolean) {
   if (!input) return ''
   if (isPrefix(input, 'Next')) return 'Next'
-  const match = /^(\d+)[ -]*([a-z]*)$/i.exec(input)
+  const match = /^(\d+)(?:[ -]*([a-z]+)(?:\s*(\d+))?)?$/i.exec(input)
   if (!match) return
-  const [, position, action] = match
+  const [, position, action, target] = match
   if (!action) return position
-  const name = ['Execute', 'Delete'].find((label) => isPrefix(action, label))
+  const actions = navigation ? ['Execute', 'Delete', 'Top', 'Bottom', 'Swap'] : ['Execute', 'Delete']
+  const name = actions.find((label) => isPrefix(action, label))
+  if (target) return name === 'Swap' ? position + ' Swap ' + target : undefined
   if (name) return position + ' ' + name
 }

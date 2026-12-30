@@ -185,7 +185,12 @@ function renderHint(
   }
   function part(kind: string, text?: string, choice?: Choice) {
     if (kind === 'note') {
-      text = [preview.fireSummary, navigation ?? text, preview.membershipNote].filter(Boolean).join('\n')
+      const queueable = !result && !preview.path?.startsWith('!') &&
+        (!preview.policy || preview.policy === 'After group orders') &&
+        (preview.commit || preview.needsTravelPolicy) &&
+        (preview.issuedOrders || preview.memberPreviews?.[0]?.issuedOrders || / Weapons (Fire|Charge)\b/.test(preview.path ?? ''))
+      text = [preview.fireSummary, navigation ?? text, preview.membershipNote,
+        queueable ? 'Shift+Enter to queue this order.' : ''].filter(Boolean).join('\n')
     }
     if (!text) return
     const span = document.createElement('span')

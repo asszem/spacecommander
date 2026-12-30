@@ -47,6 +47,7 @@ const explanations: Record<string, string> = {
 
 export function explainChoice(label: string, preview: Preview) {
   const path = preview.path ?? ''
+  if (path.endsWith(' Weapons Queue')) return preview.text
   const firing = path.includes('Fire')
   if (label === 'Target') return firing
     ? 'Choose a ship, contact or object in line of sight.'
@@ -65,7 +66,7 @@ export function explainChoice(label: string, preview: Preview) {
 }
 
 export function explainMenu(preview: Preview, accepted: string, labels: string[]) {
-  if (preview.queueIndex !== undefined) return preview.text
+  if (preview.queueIndex !== undefined || preview.path?.endsWith(' Weapons Queue')) return preview.text
   if (preview.report || preview.playerChoices || preview.contactChoices) return preview.text
   if (preview.statusIds && labels[0] === 'Status' && !preview.path?.endsWith(' Status'))
     return labels.map(label => label + ' — ' + explanations[label]).join('\n')
@@ -89,8 +90,6 @@ export function explainMenu(preview: Preview, accepted: string, labels: string[]
   if (path.endsWith(' Weapons')) return explanations.Weapons
   if (path.endsWith(' Follow'))
     return preview.aim ? preview.text : 'Choose a ship, contact or object to follow.'
-  if (path.endsWith(' Queue') && preview.queueIndex === undefined && / Queue$/i.test(accepted))
-    return 'Press Enter to see the queue in chat or select an order to change it.'
   if (path.endsWith(' Discharge') && preview.commit)
     return 'Enter returns all stored energy. Choose a percentage or amount to return less. This cancels the active weapon order and holds the rest.'
   if (preview.waypoints) return preview.note
@@ -109,7 +108,7 @@ export function commandResult(order: Preview, reply: string) {
   if (order.recognized === 'Group list') return 'The group list is in chat.'
   if (order.sender === firstOfficer && order.text.endsWith('Fleet status'))
     return 'The fleet status report is in chat.'
-  if (order.path?.endsWith(' Queue') && order.text === reply) return 'The order queue is in chat.'
+  if (order.path?.endsWith(' Queue') && (order.text === reply || order.resolvedCommand?.endsWith(' Queue'))) return 'The order queue is in chat.'
   const text = reply
     .replace(/^([SG]\d+) · Yes, Captain\. We will /, '$1 will ')
     .replace(/^Captain, /, '')

@@ -2,7 +2,7 @@
 
 Type a command in the Command Input and press **Enter**. Commands and shortcuts start with a capital letter. Input is case-insensitive. **Tab** cycles through suggestions, **Shift+Tab** cycles backward, and **Space** accepts the highlighted suggestion. Press **Enter** directly after a shortcut or an unambiguous command prefix. Required arguments still apply. Explicit shortcuts take priority.
 
-The preview separates command levels with › and wraps to three lines before scrolling. Gold marks values such as headings, distances and names. Ship IDs keep their map colors. The Command Panel Assistant gives command details in a pinned bubble below the chat log. Messages move up as needed when it grows and stay in place when it shrinks. The preview sits directly above the suggestions and input. Long lists and reports scroll within their rows. A ship or group ID alone shows the available commands in the assistant. Status is the first option and appears in the preview only when selected explicitly. The green **ENTER: EXECUTE** hint glows on the right inside the input field when the draft is ready, even if optional choices remain. The header switch **Preserve last command** is on by default and saved in this browser. When on, **Enter** sends a ship or group order and goes back one level, just like Escape. For example, `S1NTE2` returns to `S1NT`. When off, submitting an order clears the input. Completed batches, alert replies and global commands clear the draft. **Shift+Enter** executes and clears. **Shift+Escape** or two quick presses of **Escape** clear the entire draft without sending. The first press goes back immediately. Holding Escape does not count as a second press. Set `doubleEscapeMs` in `configuration/controls.json` to a positive whole number of milliseconds (default 300).
+The preview separates command levels with › and wraps to three lines before scrolling. Gold marks values such as headings, distances and names. Ship IDs keep their map colors. The Command Panel Assistant gives command details in a pinned bubble below the chat log. Messages move up as needed when it grows and stay in place when it shrinks. The preview sits directly above the suggestions and input. Long lists and reports scroll within their rows. A ship or group ID alone shows the available commands in the assistant. Status is the first option and appears in the preview only when selected explicitly. The green **ENTER: EXECUTE** hint glows on the right inside the input field when the draft is ready, even if optional choices remain. The header switch **Preserve last command** is on by default and saved in this browser. When on, **Enter** sends a ship or group order and goes back one level, just like Escape. For example, `S1NTE2` returns to `S1NT`. When off, submitting an order clears the input. Completed batches, alert replies and global commands clear the draft. **Shift+Enter** queues a movement or weapon order and clears the input. On other complete commands it submits and clears. **Shift+Escape** or two quick presses of **Escape** clear the entire draft without sending. The first press goes back immediately. Holding Escape does not count as a second press. Set `doubleEscapeMs` in `configuration/controls.json` to a positive whole number of milliseconds (default 300).
 
 Press **Space twice** at the end of an addressed draft to open **Switch command target**. The original draft stays visible above the recipient search in the input box. Suggestions omit current recipients. Type a ship or group ID or a unique name, or cycle matches with Tab and Shift+Tab. Enter confirms the switch without executing. Escape restores the original draft. For example, switch `S1 Navigation Travel East 2` to `G2` to get `G2 Navigation Travel East 2`. Only the last order in a batch changes. In direct communication the channel changes with the recipient.
 
@@ -115,6 +115,8 @@ Target-first shortcuts use the same rules. `S1WFC3` fires Full and `S1WFC3P30` s
 
 ### Queue controls
 
+Press **Shift+Enter** to append an order. The reply gives its position and lists the queue in order. For example, with three navigation orders on S1, typing `S1NTH42` and pressing Shift+Enter adds **NQ4**. An idle ship starts NQ1 immediately. For a ship in a group, Shift+Enter chooses **After group orders** when a travel policy is still required. Explicit priorities such as `!` and **Now, then rejoin** take precedence. Ordinary Enter still appends nonurgent orders and follows the Preserve last command setting.
+
 | Action | Navigation | Weapons |
 | --- | --- | --- |
 | Inspect | S1NQ | G1WQ |
@@ -122,8 +124,19 @@ Target-first shortcuts use the same rules. `S1WFC3` fires Full and `S1WFC3P30` s
 | Execute | S1NQ2E | G1WQ2E |
 | Delete | S1NQ2D | G1WQ2D |
 | Next | S1NQN | G1WQN |
+| Top | S1NQ3T | — |
+| Bottom | G1NQ1B | — |
+| Swap | S1NQ3S2 | — |
 
-NQ1 and WQ1 identify the first orders. Selecting a navigation queue position shows the order description, including the active order at NQ1. A position alone can start an eligible order. Deleting a future shot leaves current charge intact. Use one `!` before the selector, immediately after it or at the end of the order. For example, `!S1NTDE3`, `S1!NTDE3` and `S1NTDE3!` all replace the navigation queue with three steps east. In a direct channel, use `!NTDE3`. A committed step finishes first.
+NQ1 and WQ1 identify the first orders. Type `S1NQ` or `G1NQ` to see the full list in Command Details. Enter sends it to chat. Add a number to see one order and the available actions. A ship’s eligible navigation order can still be started with just its number. During group duty, the ship’s NQ edits its suspended individual orders. Use the group’s NQ to edit group orders.
+
+- **Top** cancels the first order and moves the selected order to NQ1. For example, `S1NQ3T` leaves the old NQ2 in second place.
+- **Bottom** moves the selected order to the end. Moving NQ1 lets the next order take its place.
+- **Swap** exchanges two orders. Type `S1NQ3S` to see every other valid position. Add the number, for example `S1NQ3S2`. Missing, identical and out-of-range positions leave the queue unchanged.
+
+Positions update immediately, even when a ship must finish a step already underway. Tab offers only actions that change the selected position. Shortcuts and unambiguous prefixes work without Tab. For example, `S1NQ3S2`, `s1 nav que 3 sw 2` and `S1 Navigation Queue 3 Swap 2` are equivalent. In S1’s direct channel use `NQ3S2`. Top, Bottom and Swap apply to navigation only and cannot be combined with `!`.
+
+Deleting a future shot leaves current charge intact. Use one `!` before the selector, immediately after it or at the end of the order. For example, `!S1NTDE3`, `S1!NTDE3` and `S1NTDE3!` all replace the navigation queue with three steps east. In a direct channel, use `!NTDE3`. A committed step finishes first.
 
 An urgent weapon order replaces the weapon queue independently of navigation. `S1WDAll!` clears pending weapon orders and discharges the laser. Urgent queue execution keeps the selected order and discards the others. Using `!` with Inspect or Delete clears the whole indicated queue. An urgent alert reply such as `!A1 Cancel order` discards later orders before resolving the alert. `G1NS!` stops and clears group navigation. Urgent Resume or Recalculate keeps the current order and clears later orders. For immediate commands such as `!S1 Status`, `!S1C` or `!G1MN Blue`, the recipient cancels orders before carrying out the command. Put the marker first when entering a name so a final exclamation mark can remain part of the name. Invalid drafts leave queues intact.
 

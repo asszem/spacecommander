@@ -18,6 +18,7 @@ test('Escape preserves typed parents, selections and earlier orders', () => {
     ['S1WFP30H42', 'S1WFP30H', 'S1WFP30', 'S1WFP', 'S1WF'],
     ['S1WFH42P30', 'S1WFH42P', 'S1WFH42', 'S1WFH', 'S1WF', 'S1W'],
     ['S1NQ2Delete', 'S1NQ2', 'S1NQ', 'S1N'],
+    ['S1NQ2Sw1', 'S1NQ2Sw', 'S1NQ2', 'S1NQ', 'S1N'],
     ['XO Help Ship', 'XO Help', 'XO', ''],
     ['A1 Wait 5s', 'A1 Wait', 'A1', ''],
   ]) {
