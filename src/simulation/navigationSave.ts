@@ -1,3 +1,5 @@
+import { systems, components } from './components'
+import { validateShips } from '../config'
 import { identity, initialRoster, type Crew, type Message } from './players'
 import { attachReport } from './groupAlerts'
 import { cells, type Cell } from '../board'
@@ -85,6 +87,7 @@ export function encodeRun(run: Run) {
   }))
   const data = {
     rules: match.version,
+    systems: run.systems,
     laser: run.laser,
     asteroids: run.asteroids,
     nextShot: run.nextShot,
@@ -179,11 +182,15 @@ export function decodeRun(raw: string, layout: Layout) {
       data.rules === 6 ||
       data.rules === 7 ||
       data.rules === 8 ||
-      data.rules === 9 ||
+      data.rules === 9 || data.rules === 10 ||
       data.rules === match.version) &&
       JSON.stringify(data.layout) === JSON.stringify(layout),
   )
   check(time(data.now) && typeof data.paused === 'boolean' && Array.isArray(data.ships))
+  if (data.rules >= 11) {
+    validateShips(data.systems)
+    run.systems = data.systems
+  }
   run.now = data.now
   run.paused = data.paused
   const ids = new Set(layout.ships.map(identity))
@@ -226,11 +233,38 @@ export function decodeRun(raw: string, layout: Layout) {
         Math.abs(ship.rotation) <= 3 * run.laser.rotation &&
         Array.isArray(ship.weapons),
     )
-    if (ship.chargeTarget !== undefined) check(data.rules >= 9 && time(ship.chargeTarget) && ship.chargeTarget > 0)
-    if (ship.refillAt !== undefined)
-      check(data.rules >= 9 && time(ship.refillAt) && ship.refillAt > run.now &&
-        (ship.weapons[0]?.amount ?? ship.chargeTarget ?? 0) > ship.charge)
-    check(!ship.charge || ship.weapons[0]?.storedOnly || (ship.weapons[0]?.amount ?? (data.rules >= 7 ? ship.charge : 0)) >= ship.charge)
+    const r = run.systems
+    if (data.rules < 11) {
+      // Old fire orders could spend the last battery point or use a larger store. Never
+      // reinterpret such a shot or its associated approval during migration.
+      check(time(ship.e) && !ship.report?.choices.includes('Recharge'))
+      for (const shot of ship.weapons) {
+        check(data.rules === 10 && ship.charge <= r.laser && !shot.focus)
+        if (!shot.target) {
+          // A legacy percentage or Maximum used the old free-energy budget.
+          // Only a known total can be carried into the new charging model.
+          const total = shot.amount ?? Number(shot.power)
+          check(time(total) && total > 0 && total <= r.laser)
+          shot.power = String(total)
+          if (shot.amount) ship.chargeTarget = total
+        }
+      }
+      Object.assign(ship,systems(r))
+      ship.e = Math.min(ship.e,r.battery)
+      ship.charge = Math.min(ship.charge,r.laser)
+      if (data.rules < 9) ship.charge = ship.chargeTarget = r.laser
+      if (ship.chargeTarget) ship.chargeTarget = Math.min(ship.chargeTarget,r.laser)
+      delete (ship as Pilot & {refillAt?: number}).refillAt
+      Reflect.deleteProperty(ship,'recover')
+      Reflect.deleteProperty(ship,'alwaysRecharge')
+    }
+    check(time(ship.e) && ship.e <= r.battery && ship.charge <= r.laser)
+    check(time(ship.hull) && ship.hull > 0 && ship.hull <= r.hull && time(ship.shield) && ship.shield <= r.shield)
+    check(typeof ship.shieldNext === 'boolean')
+    for (const component of components) check(time(ship.integrity[component]) && ship.integrity[component] <= 100)
+    for (const job of ['production','charging','recovery'] as const)
+      check(time(ship.progress[job]) && ship.progress[job] < run.laser.tick*100 + r[job]*100)
+    if (ship.chargeTarget !== undefined) check(time(ship.chargeTarget) && ship.chargeTarget > 0 && ship.chargeTarget <= r.laser)
     check(new Set(ship.weapons.map((s) => s.id)).size === ship.weapons.length)
     for (const [i, s] of ship.weapons.entries()) {
       check(
@@ -242,46 +276,35 @@ export function decodeRun(raw: string, layout: Layout) {
       check(
         s.key
           ? run.targetKey(s.target, ship.owner) === s.key
-          : (data.rules >= 7 && s.target === '' && !s.fireAt && !s.approved && !s.ready) ||
+          : (data.rules >= 7 && s.target === '' && !s.fireAt && !s.ready) ||
               /^(E|W|NE|NW|SE|SW)$/.test(s.target) ||
               (/^H\d+$/.test(s.target) && cells[Number(s.target.slice(1)) - 1]),
       )
+      check(!('approved' in s) && !('chargeAt' in s) && !('legacyTotal' in s))
+      check(s.target ? s.storedOnly === true : s.storedOnly === undefined)
+      if (s.focus !== undefined) check(components.includes(s.focus) && !!s.key && /^[SC]\d+$/.test(s.target))
+      if (s.amount !== undefined) check(s.amount <= r.laser)
+      if (/^\d+$/.test(s.power)) check(Number(s.power) <= r.laser)
       if (s.power.endsWith('%')) check(parseInt(s.power) <= 100)
       if (s.amount !== undefined) check(!i && time(s.amount) && s.amount > 0)
-      for (const flag of [s.tracking, s.approved, s.ready])
+      for (const flag of [s.tracking, s.ready])
         if (flag !== undefined) check(typeof flag === 'boolean')
-      check(!s.approved || (s.power !== 'M' && s.power !== 'stored'))
-      if (s.storedOnly !== undefined)
-        check(data.rules >= 10 && s.storedOnly === true && s.target && !s.chargeAt && !s.approved &&
-          s.power !== 'M' && (!s.amount || s.amount <= ship.charge))
-      if (s.power === 'stored') check(!s.chargeAt && (!s.amount || s.amount === ship.charge || s.amount === ship.chargeTarget))
-      if (data.rules === 7 && !s.target) s.legacyTotal = true
-      if (data.rules === 8 && !s.target) s.legacyTotal ??= false
-      if (s.legacyTotal !== undefined) check(typeof s.legacyTotal === 'boolean' && !s.target)
-      if (!s.target)
-        check(
-          !s.key &&
-            !s.fireAt &&
-            !s.approved &&
-            !s.ready &&
-            s.power !== 'stored' &&
-            (s.legacyTotal === undefined || !s.amount || s.amount < ship.e + ship.charge),
-        )
-      if (i || ship.weaponHeld)
-        check(s.amount === undefined && !s.ready && !s.approved && !s.chargeAt && !s.fireAt)
-      if (s.chargeAt) check(!s.ready && s.amount && s.amount > ship.charge)
-      for (const deadline of [s.chargeAt, s.fireAt])
-        if (deadline !== undefined) check(!i && time(deadline) && deadline > run.now)
-      if (s.fireAt) check(s.ready && !s.chargeAt)
-      if (s.ready) check((s.storedOnly && s.amount && s.amount <= ship.charge) || s.amount === ship.charge || (s.approved && s.amount === ship.charge + 1))
+      if (s.target) {
+        check(s.power !== 'M' && (!s.amount || s.amount <= ship.charge))
+        if (s.amount && /^\d+$/.test(s.power)) check(s.amount === Number(s.power))
+      } else check(!s.key && s.power !== 'stored' && !s.ready && !s.fireAt)
+      if (i || ship.weaponHeld) check(s.amount === undefined && !s.ready && !s.fireAt)
+      if (s.fireAt !== undefined)
+        check(s.ready && time(s.fireAt) && s.fireAt > run.now && ship.integrity.Weapons)
+      if (s.ready) check(s.amount && s.storedOnly && s.amount <= ship.charge)
     }
     const active = reports.get(ship.owner)
     check(active && ids.delete(identity(ship)) && onBoard(ship.p) && !occupied.has(ship.p.i))
-    if (ship.alwaysRecharge !== undefined) check(typeof ship.alwaysRecharge === 'boolean')
+    if (ship.powerBlock !== undefined) check(typeof ship.powerBlock === 'string')
     if (ship.name !== undefined)
       check(typeof ship.name === 'string' && !!ship.name.trim() && [...ship.name].length <= 20)
     occupied.add(ship.p.i)
-    check(Number.isSafeInteger(ship.e) && ship.e > 0 && Array.isArray(ship.queue))
+    check(Array.isArray(ship.queue))
     ship.queue.forEach((order) => validateOrder(run, ship.owner, order))
     if (ship.personal) {
       check(Array.isArray(ship.personal.queue) && typeof ship.personal.held === 'boolean')
@@ -296,7 +319,7 @@ export function decodeRun(raw: string, layout: Layout) {
       check(!action && ship.queue.length && /^A\d+$/.test(report.ref))
       check(typeof report.text === 'string' && Array.isArray(report.choices))
       check(report.choices.every((choice) => typeof choice === 'string'))
-      if (report.choices.join() === 'Recharge,Remain,Cancel') report.choices.splice(1, 0, 'Always')
+      check(report.choices.every(choice => ['Wait','Navigate','Cancel','Move','Follow','Stop'].includes(choice)))
       if (report.choices.join() === 'Wait,Stop,Navigate') report.choices = ['Wait', 'Navigate', 'Cancel']
       report.ship = ship
       report.order = ship.queue[0]
@@ -327,7 +350,7 @@ export function decodeRun(raw: string, layout: Layout) {
         )
       if (action.to !== undefined) check(onBoard(action.to))
       if (action.kind === 'move') {
-        check(ship.queue.length && action.move && action.move.members[0] === identity(ship))
+        check(ship.e >= r.movement && ship.queue.length && action.move && action.move.members[0] === identity(ship))
         check(Number.isInteger(action.move.d) && action.move.d >= 0 && action.move.d < 6)
       } else check(!action.move)
     }
@@ -340,13 +363,13 @@ export function decodeRun(raw: string, layout: Layout) {
     check(state)
     for (const { shipId, ...card } of state.weaponAlerts ?? []) {
       const ship = run.ships.find((u) => u.owner === owner && u.id === shipId)
-      check(ship && card.weapon && card.weapon.id === ship.weapons[0]?.id && /^A\d+$/.test(card.ref))
+      check(ship && card.weapon && !card.weapon.lethal && card.weapon.id === ship.weapons[0]?.id && /^A\d+$/.test(card.ref))
       check(
         time(card.at) && card.at <= run.now && typeof card.text === 'string' && Array.isArray(card.choices),
       )
       check(
         card.choices.join() ===
-          (card.weapon.lethal ? 'Yes,Cancel' : ship.weapons[0].key ? 'Follow,Wait,Cancel' : 'Wait,Cancel'),
+          (ship.weapons[0].key ? 'Follow,Wait,Cancel' : 'Wait,Cancel'),
       )
       check(!reports.get(owner)!.some((r) => r.ref === card.ref))
       for (const [id, n] of Object.entries(card.weapon.amounts))
@@ -386,7 +409,7 @@ function restoreGroups(
           run.layout.ships.some((ship) => (ship.owner ?? 1) === owner && ship.id === member),
         ),
     )
-    if (group.alwaysRecharge !== undefined) check(typeof group.alwaysRecharge === 'boolean')
+    Reflect.deleteProperty(group, 'alwaysRecharge')
     check(!crew.groups.has(id))
     if (legacy) group.members = group.members.filter((member: string) => !assigned.has(member))
     check(new Set(group.members).size === group.members.length)

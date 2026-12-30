@@ -31,11 +31,11 @@ function insertDetour(ship: Pilot, path: Cell[]) {
 
 // Give a waiting neighbor a turn at a busy waypoint by rotating through
 // its cell. Every edge in the resulting cycle must have only one direction.
-function planCrossing(cycle: Pilot[], ships: Pilot[], rocks: number[]) {
+function planCrossing(cycle: Pilot[], ships: Pilot[], rocks: number[], cost: number) {
   const waiting = ships
     .filter(
       (u) =>
-        u.action?.kind === 'retry' &&
+        u.integrity.Engines && u.e >= cost && u.action?.kind === 'retry' &&
         u.action.to &&
         u.queue[0]?.formation === cycle[0].queue[0].formation &&
         !cycle.includes(u),
@@ -74,10 +74,10 @@ function planCrossing(cycle: Pilot[], ships: Pilot[], rocks: number[]) {
   return false
 }
 
-export function coordinateCrossings(ships: Pilot[], rocks: number[], startMove: (ship: Pilot) => void) {
+export function coordinateCrossings(ships: Pilot[], rocks: number[], startMove: (ship: Pilot) => void, cost: number) {
   const waiting = new Map(
     ships
-      .filter((u) => u.action?.kind === 'retry' && u.action.to && u.queue[0]?.formation)
+      .filter((u) => u.integrity.Engines && u.e >= cost && u.action?.kind === 'retry' && u.action.to && u.queue[0]?.formation)
       .map((u) => [u.p, u]),
   )
   if (!waiting.size) return
@@ -88,7 +88,7 @@ export function coordinateCrossings(ships: Pilot[], rocks: number[], startMove: 
       const index = chain.indexOf(current)
       if (index >= 0) {
         const cycle = chain.slice(index)
-        if (!planCrossing(cycle, ships, rocks)) break
+        if (!planCrossing(cycle, ships, rocks, cost)) break
         for (const u of cycle) {
           waiting.delete(u.p)
           startMove(u)
@@ -134,7 +134,7 @@ export function coordinateCrossings(ships: Pilot[], rocks: number[], startMove: 
         u.queue[0]?.formation &&
         u.queue[0].formation === leader.queue[0]?.formation,
     )
-    if (!follower) continue
+    if (!follower || !follower.integrity.Engines || follower.e < cost) continue
     startMove(follower)
     const action = follower.action!
     const delay = Math.max(0, leader.action!.at - action.at)

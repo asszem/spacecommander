@@ -1,8 +1,23 @@
+import { damageShip, discharge, type Impact } from './components'
+import { identity } from './players'
 import { movementProgress } from './movement'
 import { cells, rays, type Cell } from '../board'
 
 import type { Run, Pilot } from './sandbox'
-import { chargeTotal, fireAmount, powerFor, requestWeapon, removeShot, retire, type Shot } from './weaponOrders'
+import { fireAmount, powerFor, requestWeapon, removeShot, retire, type Shot } from './weaponOrders'
+
+const failure = {
+  Engines: 'Our engines are disabled. We cannot start another step.',
+  Weapons: 'Our weapons are disabled. We cannot charge or fire.',
+  'Shield generator': 'Our shield generator is disabled. The shield cannot recover.',
+  Reactor: 'Our reactor is disabled. We can only use stored energy.',
+}
+const impaired = {
+  Engines: 'Our next steps will be slower.',
+  Weapons: 'Our laser will take longer to charge.',
+  'Shield generator': 'Our shield will recover more slowly.',
+  Reactor: 'We are producing less energy.',
+}
 
 export const beamDuration = 500
 export const axes = ['E', 'NE', 'NW', 'W', 'SW', 'SE']
@@ -12,6 +27,8 @@ export type Beam = {
   to: Cell
   d: number
   power: number
+  absorbed?: number
+  hull?: number
   damage: number
   hit?: string
   killed: boolean
@@ -85,38 +102,24 @@ export function rotate(run: Run, delta: number) {
 export function weaponDeadline(run: Run, u: Pilot) {
   const shot = u.weapons[0]
   return Math.min(
-    u.refillAt ?? Infinity,
-    shot?.chargeAt ?? Infinity,
     shot?.fireAt ?? Infinity,
     shot?.ready && u.rotation ? run.now + Math.abs(u.rotation) : Infinity,
   )
 }
 export function busy(u: Pilot) {
   const shot = u.weapons[0]
-  return !!(u.refillAt || shot?.chargeAt || shot?.fireAt)
-}
-
-// Rest can restore free energy while a refill is paused at the reserve.
-function refill(run: Run, u: Pilot, goal: number) {
-  const canCharge = () => u.charge < goal && u.e > run.laser.reserve && !u.recover
-  if (canCharge() && u.refillAt === run.now) {
-    u.e--
-    u.charge++
-    u.refillAt = undefined
-  }
-  u.refillAt = canCharge() ? (u.refillAt ?? run.now + run.laser.charge) : undefined
+  return !!(shot?.fireAt || (u.chargeTarget && u.charge < u.chargeTarget))
 }
 
 function prepare(run: Run, u: Pilot) {
   const rules = run.laser
   const crew = run.crews.get(u.owner)!
-  if (u.weaponHeld) u.refillAt = undefined
   for (const s of u.weapons.slice()) {
     if (
       (s.group && !crew.groups.get(s.group)?.members.includes(u.id)) ||
       (s.key && !run.entity(s.target, u.owner, s.key))
     ) {
-      if (!s.group) tell(run, u, 'I cancelled the shot at ' + s.target + (s.storedOnly ? ' and kept the charge.' : ' and returned any stored energy.'))
+      if (!s.group) tell(run, u, 'I cancelled the shot at ' + s.target + ' and kept the charge.')
       removeShot(run, u, s)
     }
   }
@@ -124,104 +127,47 @@ function prepare(run: Run, u: Pilot) {
     const shot = u.weapons[0]
     const { d, angle } = aim(run, u, shot)
     orient(run, u, angle)
-    const available = u.e + u.charge
-    const amount =
-      shot.amount ??
-      (shot.storedOnly ? fireAmount(u.charge, shot.power) : !shot.target
-        ? chargeTotal(available, u.charge, shot.power, rules.reserve, shot.legacyTotal)
-        : shot.power === 'stored' ? (u.chargeTarget ?? u.charge) : powerFor(available, shot.power, rules.reserve))
-    if (shot.storedOnly && (amount <= 0 || amount > u.charge)) {
+    if (!shot.target) {
+      const amount = (shot.amount ??= powerFor(run.systems.laser, shot.power))
+      u.chargeTarget = amount
+      if (u.charge > amount) {
+        const lost = discharge(run, u, u.charge - amount)
+        if (lost) tell(run, u, 'Our battery was full. We vented ' + lost + ' energy.')
+      }
+      if (u.charge < amount) return
+      u.weapons.shift()
+      continue
+    }
+    if (!u.integrity.Weapons) {
+      shot.fireAt = undefined
+      shot.ready = false
+      for (const card of crew.weaponAlerts)
+        if (card.weapon?.id === shot.id && card.weapon.amounts[u.id]) retire(run, card, 'Weapons disabled')
+      return
+    }
+    const amount = shot.amount ?? fireAmount(u.charge, shot.power)
+    if (amount <= 0 || amount > u.charge) {
       removeShot(run, u, shot)
       tell(run, u, 'I cancelled the shot because there was not enough stored charge.')
       continue
     }
-    const setting = !shot.target && shot.legacyTotal === undefined
-    const automatic = setting || (!shot.storedOnly && shot.power === 'stored' && u.chargeTarget)
-    if (!automatic) u.refillAt = undefined
-    if (!shot.storedOnly && amount > 0 && amount < u.charge && (setting || shot.target)) {
-      u.e += u.charge - amount
-      u.charge = amount
-    }
-    if (automatic && amount > 0) {
-      shot.amount = amount
-      refill(run, u, amount)
-      if (u.charge < amount) return
-      if (setting) {
-        u.chargeTarget = amount
-        u.weapons.shift()
-        continue
-      }
-    }
-    if (!shot.target && shot.chargeAt && amount >= available) {
-      removeShot(run, u, shot)
-      tell(run, u, 'I cancelled charging and returned the energy to keep us alive.')
-      continue
-    }
-    if ((!shot.storedOnly && amount < u.charge) || (!shot.target && (amount >= available || amount === u.charge))) {
-      u.weapons.shift()
-      tell(run, u, 'I skipped the unsafe weapon order and kept the stored charge.')
-      continue
-    }
-    if (
-      amount <= 0 ||
-      amount > available ||
-      (amount === available && !shot.approved && (shot.amount !== undefined || shot.power === 'M'))
-    ) {
-      removeShot(run, u, shot)
-      tell(
-        run,
-        u,
-        'We cannot afford the shot at ' + shot.target + '. I cancelled it and returned the charge.',
-      )
-      continue
-    }
-    const card = crew.weaponAlerts.find((r) => r.weapon?.id === shot.id && r.weapon.amounts[u.id])
-    if (card?.weapon?.lethal) return
-    if (!shot.approved && amount === available) {
-      requestWeapon(run, u, shot, true, amount)
-      return
-    }
     shot.amount = amount
-    if (shot.target && d < 0 && !shot.group && !shot.tracking && !card)
-      requestWeapon(run, u, shot, false, amount)
+    const card = crew.weaponAlerts.find((r) => r.weapon?.id === shot.id && r.weapon.amounts[u.id])
+    if (shot.target && d < 0 && !shot.group && !shot.tracking && !card) requestWeapon(run, u, shot, amount)
     if (d >= 0 && card) {
       retire(run, card, 'Firing angle acquired')
       shot.tracking = true
     }
-    if (shot.storedOnly || u.charge === amount) shot.ready = true
-    if (!shot.ready) {
-      shot.chargeAt ??= run.now + rules.charge
-      if (shot.chargeAt > run.now) return
-      // An approved lethal shot spends the final point only when the beam exists.
-      if (u.e > 1) {
-        u.e--
-        u.charge++
-        shot.ready = u.charge === amount
-      } else shot.ready = true
-      shot.chargeAt = shot.ready ? undefined : run.now + rules.charge
-      if (!shot.ready) return
-    }
-    if (!shot.target) {
-      u.weapons.shift()
-      continue
-    }
+    shot.ready = true
     if (d < 0 || u.rotation) shot.fireAt = undefined
     else shot.fireAt ??= run.now + rules.launch
     return
   }
-  if (!u.weapons.length) refill(run, u, u.chargeTarget ?? 0)
   orient(run, u)
 }
 
 export function prepareWeapons(run: Run) {
-  for (const u of run.ships) {
-    const wasBusy = busy(u)
-    prepare(run, u)
-    if (busy(u) !== wasBusy && u.action?.kind === 'rest') {
-      u.action.start = run.now
-      u.action.at = run.now + run.laser.tick
-    }
-  }
+  for (const u of run.ships) prepare(run, u)
 }
 
 export function resolveWeapons(run: Run) {
@@ -240,14 +186,11 @@ export function resolveWeapons(run: Run) {
     return { ...u.p, x: u.p.x + f * (to.x - u.p.x), y: u.p.y + f * (to.y - u.p.y) }
   }
   const hits = new Map<Pilot | number, number>()
+  const damage = new Map<Pilot, ReturnType<typeof damageShip>>()
   const losses = new Map<Pilot | number, number>()
   for (const { u, shot, contact } of shots) {
     const power = shot.amount!
-    if (shot.storedOnly) u.charge -= power
-    else {
-      u.e -= power - u.charge
-      u.charge = 0
-    }
+    u.charge -= power
     removeShot(run, u, shot)
     run.completedOrders++
     if (contact.id) {
@@ -256,12 +199,22 @@ export function resolveWeapons(run: Run) {
     }
     run.crews.get(u.owner)!.events.push({
       sender: tacticalOfficer(u),
-      ack: 'We fired ' +
+      ack:
+        'We fired ' +
         power +
         ' energy at ' +
         shot.target +
-        (contact.id ? ' and hit ' + contact.id + '.' : '. The shot missed.') +
-        ' We have ' + u.charge + ' stored.',
+        (shot.focus ? ' focusing on ' + shot.focus : '') +
+        (contact.id
+          ? ' and hit ' +
+            contact.id +
+            (shot.focus && (!contact.ship || shot.key !== identity(contact.ship))
+              ? ' first. The hit was general.'
+              : '.')
+          : '. The shot missed.') +
+        ' We have ' +
+        u.charge +
+        ' stored.',
     })
   }
   for (const [target, total] of hits) {
@@ -270,14 +223,21 @@ export function resolveWeapons(run: Run) {
       losses.set(target, damage)
       run.asteroids[target] = run.rockEnergy(target) - damage
     } else {
-      const damage = Math.min(target.e, total)
-      losses.set(target, damage)
-      target.e -= damage
+      const impacts: Impact[] = shots
+        .filter((s) => s.contact.ship === target)
+        .map(({ u, shot }) => ({
+          power: shot.amount!,
+          source: identity(u),
+          focus: shot.key === identity(target) ? shot.focus : undefined,
+        }))
+      const loss = damageShip(target, impacts, run.systems)
+      damage.set(target, loss)
+      losses.set(target, loss.hull + loss.absorbed)
       const friendly = shots
         .filter((s) => s.contact.ship === target && s.u.owner === target.owner)
         .map((s) => s.u.id)
       const reaction = friendly.length
-        ? (damage > target.e ? 'What the hell, ' : 'Watch your fire, ') +
+        ? (loss.hull > target.hull ? 'What the hell, ' : 'Watch your fire, ') +
           friendly.join(', ') +
           '?! You hit us! '
         : ''
@@ -285,26 +245,48 @@ export function resolveWeapons(run: Run) {
         run,
         target,
         reaction +
-          'We lost ' +
-          damage +
-          ' energy. ' +
-          (target.e ? 'We have ' + target.e + ' left.' : 'We are going down!'),
+          'Our shield absorbed ' +
+          loss.absorbed +
+          ' damage. We lost ' +
+          loss.hull +
+          ' hull points. ' +
+          (target.hull
+            ? 'We have ' +
+              target.hull +
+              ' hull left.' +
+              loss.changes
+                .map(
+                  (k) =>
+                    '\n' +
+                    k +
+                    ' integrity is at ' +
+                    target.integrity[k] +
+                    '%. ' +
+                    (!target.integrity[k] ? failure[k] : impaired[k]),
+                )
+                .join('')
+            : 'We are going down!'),
       )
     }
   }
   const notified = new Set<string>()
   for (const { u, d, contact, shot } of shots) {
-    const left = contact.ship?.e ?? run.rockEnergy(contact.p.i)
+    const left = contact.ship?.hull ?? run.rockEnergy(contact.p.i)
     const killed = !!contact.id && !left
     const key = contact.ship ?? contact.p.i
-    const damage = losses.get(key) ?? 0
+    const lost = losses.get(key) ?? 0
+    const loss = contact.ship && damage.get(contact.ship)
     const observer = u.owner + '-' + contact.id
     if (contact.id && contact.ship?.owner !== u.owner && !notified.has(observer)) {
       notified.add(observer)
       const result = killed ? ' It was destroyed.' : contact.ship ? '' : ' ' + left + ' remains.'
       run.crews.get(u.owner)!.events.push({
         sender: tacticalOfficer(u),
-        ack: contact.id + ' lost ' + damage + ' energy' + (contact.ship ? ' in this volley.' : '.') + result,
+        ack:
+          contact.id +
+          ' lost ' +
+          (loss ? loss.absorbed + ' shield and ' + loss.hull + ' hull in this volley.' : lost + ' energy.') +
+          result,
       })
     }
     const first = !run.beams.some((b) => b.at === run.now && b.to.i === contact.p.i && b.hit)
@@ -314,14 +296,16 @@ export function resolveWeapons(run: Run) {
       to: contact.ship ? pose(contact.ship) : contact.p,
       d,
       power: shot.amount!,
-      damage: first ? damage : 0,
+      damage: first ? lost : 0,
+      absorbed: first ? loss?.absorbed : undefined,
+      hull: first ? loss?.hull : undefined,
       hit: contact.id,
       killed,
     })
   }
   run.beams = run.beams.slice(-256)
   return (
-    run.ships.some((u) => !u.e) ||
+    run.ships.some((u) => !u.hull) ||
     [...hits.keys()].some((target) => typeof target === 'number' && !run.rockEnergy(target))
   )
 }

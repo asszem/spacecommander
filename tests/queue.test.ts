@@ -94,8 +94,9 @@ test('moving an active order preserves the remaining distance after a committed 
 
 test('a queued weapon order reports its own position and preserves navigation', () => {
   const run = setup('S1')
-  send(run, 'S1WC100')
-  assert.match(send(run, 'S1WFE', 'queue'), /queued this order as WQ2.*WQ1 +Charge P100.*WQ2 +Fire E/s)
+  run.fleet[0].charge = 0
+  send(run, 'S1WC10')
+  assert.match(send(run, 'S1WFE', 'queue'), /queued this order as WQ2.*WQ1 +Charge P10.*WQ2 +Fire E/s)
   assert.equal(run.fleet[0].queue.length, 4)
 })
 

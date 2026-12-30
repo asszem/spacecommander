@@ -83,3 +83,8 @@ M1 · 006 Phase A
 - Added portable JSON Save game and Load game with validated crew histories and settings. Verified 202 tests, build, lint and Chromium download/import/reload.
 
 - Shift+Enter queues orders and reports their positions. Navigation details list orders and support Top, Bottom and Swap for ships, groups and suspended individual orders. Committed steps finish separately from queue numbering. Verified 210 tests, typecheck, lint, production build and Chromium queue controls.
+
+- 010 Phase A requested. Baseline sandbox has uncapped stationary recovery and no combined FF. Added configurable ship systems, integer production and proportional simultaneous impacts.
+- Resumed 010 Phase A after interruption. Integrated focused Fire and Follow and Fire with queues, previews, Tab, direct channels, status and private damage reports. Fixed step reservations on recovery, removed obsolete low-energy and sacrifice decisions, and added version 11 migration with legacy backups. Updated guides and mechanics.
+- Verified typecheck, lint, 211 unit checks, build and a keyboard-only Chromium encounter. Also tested legacy conversion and unsafe-order backups in isolated storage. Captain S1 at H88 and S2 at H90 flank Anna S1 at H89. The second manual save starts with Anna's reactor disabled, engines at 50%, 14 shield, 58 hull and 45 free energy.
+- Production browser suite passed after keeping sensor readings visible during focused previews and sampling repeated chat delivery per frame. Verified http://127.0.0.1:5174/ in isolated Chromium and left Vite running. Await playtest feedback before Phase B or any AI work.

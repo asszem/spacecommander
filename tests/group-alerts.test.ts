@@ -1,6 +1,5 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cells } from '../src/board'
 import { parse } from '../src/commands/sandbox'
 import { fresh, Run } from '../src/simulation/sandbox'
 import { encodeRun, decodeRun } from '../src/simulation/navigationSave'
@@ -55,41 +54,15 @@ test('a temporary personal order reports independently of the remaining group', 
   assert.equal(run.ships[0].report, personal)
 })
 
-test('different decisions stay separate and holding a group preserves its other alert', () => {
-  const run = new Run({ ...fresh(), ships: [{ id: 'S1', i: 82, e: 1 }, { id: 'S2', i: 86, e: 100 }] })
-  parse(run, 'G1Maa, G1 Npatrol H89 H90').commit!()
-  run.layout.rocks.push(...cells.map((p) => p.i).filter((i) => i !== 82 && i !== 86))
-  run.schedule(true)
-  run.advance(35000)
-  assert.equal(run.reports.length, 2)
-  const [energy, route] = run.ships.map((u) => u.report!)
-  assert.ok(energy.choices.includes('Recharge'))
-  assert.ok(route.choices.includes('Navigate'))
-  assert.match(parse(run, energy.ref + 'S').commit!(), /G1 resume/)
-  assert.ok(run.operations.get('G1')?.held)
-  assert.ok(run.ships.every((u) => u.held))
-  assert.deepEqual(run.reports, [route])
-})
-
-for (const group of [false, true]) {
-  test(`Always recharge repeats after reload for ${group ? 'group' : 'personal'} patrols only`, () => {
+for (const group of [false,true]) {
+  test(`Automatic power recovery survives reload on ${group?'group':'personal'} patrols`,()=>{
     const run = new Run({ ...fresh(), ships: [{ id: 'S1', i: 82, e: 1 }] })
     parse(run, group ? 'G1Maa, G1 Npatrol H84 H85' : 'S1 Npatrol H84 H85').commit!()
-    parse(run, group ? 'A1A' : 'A1 Always recharge').commit!()
-    assert.ok(run.ships[0].recover)
-    const saved = decodeRun(encodeRun(run), run.layout)
-    const ship = saved.ships[0]
-    assert.equal(!!ship.alwaysRecharge, !group)
-    assert.equal(!!saved.groups.get('G1')?.alwaysRecharge, group)
+    const saved = decodeRun(encodeRun(run),run.layout)
     saved.advance(11000)
-    assert.equal(ship.e, 12)
-    assert.ok(ship.action?.move)
-    saved.advance(11000)
-    assert.ok(ship.recover)
-    assert.equal(saved.reports.length, 0)
-    saved.advance(11000)
-    assert.ok(ship.action?.move)
-    assert.equal(saved.events.length, 0)
+    assert.ok(saved.ships[0].e > 1)
+    assert.ok(saved.ships[0].action?.move)
+    assert.equal(saved.reports.length,0)
   })
 }
 

@@ -17,7 +17,7 @@ function snapshot() {
   run.switchTo(2)
   run.crew.history.push('Second crew')
   parse(run, 'G1MAS1').commit!()
-  parse(run, 'G1WC30').commit!()
+  parse(run, 'G1WC10').commit!()
   run.paused = false
   run.advance(5)
   run.paused = true

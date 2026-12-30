@@ -18,6 +18,11 @@ const explanations: Record<string, string> = {
   Management: 'Change names or group membership.',
   Travel: 'Move in a direction or travel to a destination.',
   Direction: 'Choose a heading and how many hexes to travel.',
+  'Follow and Fire': 'Follow a target and fire once when aligned.',
+  Focus: 'Trade hull damage for damage to a specific ship system.',
+  Engines: 'Slow the ship or disable its movement.',
+  'Shield generator': 'Reduce or stop shield recovery.',
+  Reactor: 'Reduce or stop energy production.',
   Follow: 'Stay beside the target as it moves.',
   Patrol: 'Repeat a route between waypoints.',
   Stop: 'Stop moving and hold the remaining orders.',
@@ -31,7 +36,7 @@ const explanations: Record<string, string> = {
   Power: 'Choose how much stored charge to fire.',
   Charge: 'Move free energy into the laser without firing.',
   Discharge: 'Return stored energy, cancel the active weapon order and hold the rest.',
-  Maximum: 'Use the most energy possible while keeping the reserve.',
+  Maximum: 'Maintain a full laser using available reactor energy.',
   Name: 'Enter a name of up to 20 characters.',
   Add: 'Add ships to this group or create it with those ships.',
   Remove: 'Release selected ships to resume their own orders.',
@@ -48,6 +53,7 @@ const explanations: Record<string, string> = {
 export function explainChoice(label: string, preview: Preview) {
   const path = preview.path ?? ''
   if (path.endsWith(' Weapons Queue')) return preview.text
+  if (label === 'Weapons' && path.includes('Focus')) return 'Slow laser charging or disable firing.'
   const firing = path.includes('Fire')
   if (label === 'Target') return firing
     ? 'Choose a ship, contact or object in line of sight.'
@@ -61,7 +67,7 @@ export function explainChoice(label: string, preview: Preview) {
   if (label.toLowerCase() === 'execute') return path.endsWith('Queue')
     ? 'Start the selected order now.'
     : 'Resume the simulation.'
-  if (label === '50%' || label === '30') return preview.text
+  if (label === '50%' || label === '10') return preview.text
   return explanations[label]
 }
 
@@ -91,7 +97,7 @@ export function explainMenu(preview: Preview, accepted: string, labels: string[]
   if (path.endsWith(' Follow'))
     return preview.aim ? preview.text : 'Choose a ship, contact or object to follow.'
   if (path.endsWith(' Discharge') && preview.commit)
-    return 'Enter returns all stored energy. Choose a percentage or amount to return less. This cancels the active weapon order and holds the rest.'
+    return preview.text + ' Enter returns all stored energy. Choose a percentage or amount to return less. This cancels the active weapon order and holds the rest.'
   if (preview.waypoints) return preview.note
   if (preview.commit || preview.sender || preview.text.includes('unavailable') || path.includes('Weapons'))
     return preview.text

@@ -106,6 +106,7 @@ test('travel directions lead to group priorities in direct channels and completi
 
 test('queue edits and shortcuts preserve their meaning', () => {
   const run = new Run(fresh())
+  run.fleet[0].charge = 0
   for (const input of ['S1NTE', 'S1NTW', 'S1WCP10', 'S1WCP20']) parse(run, input).commit!()
   for (const system of ['S1N', 'S1W']) {
     for (const queue of prefixes('Queue')) {

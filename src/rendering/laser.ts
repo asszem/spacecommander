@@ -7,7 +7,7 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 
 export function drawCharge(u: Pilot) {
   const shot = u.weapons[0]
-  const amount = shot?.amount ?? (u.refillAt && u.chargeTarget)
+  const amount = shot?.amount ?? (u.chargeTarget && u.charge < u.chargeTarget && u.chargeTarget)
   if (!amount) return
   c.save()
   const fraction = shot?.ready ? 1 : u.charge / amount
@@ -53,8 +53,10 @@ export function drawBeams(run: Run) {
         c.lineWidth = 4
         c.strokeStyle = '#130d16'
         c.fillStyle = '#ffba8d'
-        c.strokeText('−' + b.damage, 0, 0)
-        c.fillText('−' + b.damage, 0, 0)
+        const loss = b.hull === undefined ? '−' + b.damage :
+          [b.absorbed && '−'+b.absorbed+' shield', b.hull && '−'+b.hull+' hull'].filter(Boolean).join(' · ')
+        c.strokeText(loss, 0, 0)
+        c.fillText(loss, 0, 0)
       }
     }
     c.restore()

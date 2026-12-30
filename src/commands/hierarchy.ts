@@ -1,5 +1,6 @@
+import { components } from '../simulation/components'
 import { cancelWeapons } from '../simulation/weaponOrders'
-import { firePower, fireSummary } from './firePower'
+import { firePower, fireSummary, focusSuffix } from './firePower'
 import { directionPolicy } from './individual'
 import { membershipOrder } from './membership'
 import { isPrefix, prefixLength, queueArgument } from './prefix'
@@ -9,7 +10,7 @@ import { axes, lane, visibleFireHexes } from '../simulation/lasers'
 import { availableActions } from './spacing'
 
 export const levels: Record<string, Record<string, string>> = {
-  root: { S: 'Status', N: 'Navigation', W: 'Weapons', M: 'Management', H: 'Help' },
+  root: { S: 'Status', N: 'Navigation', W: 'Weapons', M: 'Management', FF: 'Follow and Fire', H: 'Help' },
   Navigation: {
     T: 'Travel',
     F: 'Follow',
@@ -31,6 +32,8 @@ const strip = (s: string) => s.replace(/^[\s-]+/, '')
 // Consume one level at a time. Leave the parameter text intact for names and IDs.
 // MA is the complete Management Add path, even though it also prefixes Management.
 export function readLevel(level: string, input: string) {
+  if (level === 'root' && /^f(?=\s*[sco]\s*\d)/i.test(input))
+    return { name: 'Follow and Fire', rest: input.slice(1) }
   const entries = Object.entries(levels[level])
   // Prefer the longest match (Recal... over Re...), but keep MA for Management Add.
   let best = 1
@@ -154,7 +157,7 @@ export function hierarchy(
       if (name === 'Resume' && group) return !!run.operations.get(id)?.held
       if (name === 'Stop' && group) return !!run.operations.get(id) && !run.operations.get(id)?.held
       if (name === 'Queue' && ids.length > 1) return false
-      return !!levels[name] || name === 'Travel' || name === 'Charge' || allowed.includes(name.toLowerCase())
+      return name === 'Follow and Fire' || !!levels[name] || name === 'Travel' || name === 'Charge' || allowed.includes(name.toLowerCase())
     })
     if (level === 'root' && canComm && !partial) options.push('Comm')
     if (level === 'Management' && (!group || joint) && !fresh) {
@@ -186,6 +189,27 @@ export function hierarchy(
     return invalid('Use ' + id + 'NT for Travel. Use Ship3 for a ship destination.')
   const addingNamedGroup = selected && /^man/i.test(body) && !/^management/i.test(body)
   const root = readLevel('root', addingNamedGroup ? 'm ' + body.slice(1) : body)
+  if (/^f$/i.test(body)) return menu('root','F')
+  if (root?.name === 'Follow and Fire' && !joint && !fresh && !selected) {
+    const args = strip(root.rest).replace(/^(?:sh(?:ip?)?|s)\s*(?=\d)/i,'S').replace(/^c\s+(?=\d)/i,'C')
+    const path = prefix + ' Follow and Fire'
+    const power = firePower(args)
+    const targetInput = (power?.rest ?? args).replace(/^t(?:a(?:r(?:g(?:et?)?)?)?)?\s*/i,'')
+    const target = /^[sco]\d+/i.exec(targetInput)?.[0]
+    if (!target) {
+      const options = [...run.fleet.map(u=>u.id), ...run.contacts, ...run.objects]
+        .filter(t=> !members.includes(t) && t.startsWith(targetInput.toUpperCase()))
+      return {...base,path,text:'Choose a target to follow and fire at once.',follow:true,
+        commandOptions:{address:power?.value ? path+' '+power.value+' Target' : path,options}}
+    }
+    const nav = hierarchy(run,groups,prefix+' Navigation Follow '+target,dispatch)
+    if (!nav.commit) return nav
+    const fire = hierarchy(run,groups,prefix+' Weapons Fire '+args,dispatch)
+    if (fire.commandOptions) fire.commandOptions.address = fire.commandOptions.address.replace('Weapons Fire','Follow and Fire')
+    const follow = nav.commit, shoot = fire.commit
+    return {...fire,path:fire.path?.replace('Weapons Fire','Follow and Fire') ?? path, resolvedCommand:path+' '+args, text:nav.text+' · '+fire.text,
+      commit:shoot ? mode=>run.batch(()=> follow(mode)+'\n'+shoot(mode)) : undefined}
+  }
   if (!root && !/^(?:di|q|[ewnpfragd]|move)/i.test(body))
     return { ...invalid('Command is not recognized.'), note: 'Command is not recognized.' }
   if (!root || /^fi/i.test(body))
@@ -249,7 +273,24 @@ export function hierarchy(
     return invalid()
   let fireMode = ''
   let power: string | undefined
+  let focusPath = ''
+  let focusOptions: string[] | undefined
+  let focusAddress = ''
   if (name === 'Fire') {
+    // Match Focus only after a ship/contact, never inside Full or a direction.
+    const focus = focusSuffix(args)
+    if (focus) {
+      focusAddress = prefix+' Weapons Fire '+focus.before+' Focus'
+      const label = strip(focus.suffix.slice(prefixLength(focus.suffix,'Focus')))
+      focusOptions = components.filter(k=> !label || isPrefix(label,k))
+      if (!label || focusOptions.length !== 1) return {
+        ...base,path:prefix+' Weapons Fire Focus',aim:{target:focus.target, key:run.targetKey(focus.target)},text:'Choose Engines, Weapons, Shield generator or Reactor.',
+        commandOptions:{address:focusAddress,options:focusOptions}
+      }
+      args = focus.before
+      focusPath = focusOptions[0]
+    }
+
     let fire = prefix + ' Weapons Fire'
     const selection = firePower(args)
     power = selection?.value
@@ -257,7 +298,7 @@ export function hierarchy(
     if (!args || selection) {
       if (/^\s*(?:p(?:o(?:w(?:e(?:r)?)?)?)?\s*)?-\s*\d/i.test(rest))
         return invalid('Power must be positive.')
-      const options = ['Full', '50%', '30']
+      const options = ['Full', '50%', '10']
       if (!power) return {
         ...base, path: fire, firePower: power,
         text: 'Full uses all stored charge. Choose a percentage or an exact amount to fire less.',
@@ -265,6 +306,8 @@ export function hierarchy(
       }
       if (/^\d/.test(power) && (!/^[1-9]\d*%?$/.test(power) || !Number.isSafeInteger(parseInt(power)) ||
           (power.endsWith('%') && parseInt(power) > 100))) return invalid('Choose a positive amount or 1–100%.')
+      if (/^\d+$/.test(power) && Number(power) > run.systems.laser)
+        return invalid('Laser capacity is ' + run.systems.laser + ' energy.')
       fire += (power === 'Full' ? ' ' : ' Power ') + power
       args = selection!.rest
       if (!args) return {
@@ -385,7 +428,7 @@ export function hierarchy(
   // Existing order handlers use the simulation's internal verbs. Only translate
   // after resolving a full path, so a system can never issue an order on its own.
   const verb = name === 'Travel' ? 'move' : name === 'Queue' && system === 'Weapons' ? 'QW' : name
-  const command = prefix + ' ' + verb + (args ? ' ' + args : '')
+  const command = prefix + ' ' + verb + (args ? ' ' + args : '') + (focusPath ? ':' + focusPath : '')
   const result = dispatch(command)
   if (urgent && name === 'Queue') {
     if (result.queueChoices)
@@ -421,6 +464,13 @@ export function hierarchy(
     result.commandOptions = { address: prefix, options: ['Status'] }
   if (name === 'Recalculate route')
     result.commandOptions = { address: prefix + ' Navigation', options: [name] }
+  if (name === 'Fire' && result.commit && result.aim?.target.match(/^[SC]\d+$/)) {
+    if (focusPath) {
+      result.commandOptions = {address:focusAddress,options:focusOptions!}
+      result.path = path + ' Focus ' + focusPath
+    } else result.commandOptions = {address:prefix+' Weapons Fire '+strip(rest),options:[...(power || /p/i.test(rest) ? [] : ['Power']),'Focus']}
+    result.resolvedCommand = prefix+' Weapons Fire '+strip(rest)
+  }
   result.resolvedCommand ??= command
   if (name === 'Travel') {
     if (!targeting) result.plot = path

@@ -1,4 +1,6 @@
-import { beamDuration, busy, prepareWeapons, resolveWeapons, rotate, weaponDeadline, type Beam } from './lasers'
+import { reportPowerBlock, systems, speed, accrue, powerDeadline, distribute } from './components'
+import { ships } from '../config'
+import { beamDuration, prepareWeapons, resolveWeapons, rotate, weaponDeadline, type Beam } from './lasers'
 import {removeLost} from './destruction'
 import type { Shot, WeaponAlert } from './weaponOrders'
 import { Players, identity, type Roster } from './players'
@@ -45,9 +47,8 @@ export type Order = {
   marks?: boolean[]
   past?: boolean[]
 }
-export type Pilot = Ship & {
+export type Pilot = Ship & ReturnType<typeof systems> & {
   chargeTarget?: number
-  refillAt?: number
   weapons: Shot[]
   weaponHeld?: boolean
   facing: number
@@ -68,8 +69,7 @@ export type Pilot = Ship & {
     to?: Cell
   }
   interrupt?: Order[]
-  recover?: boolean
-  alwaysRecharge?: boolean
+  powerBlock?: string
   vertical?: number
   next?: number
   held?: boolean
@@ -102,7 +102,7 @@ const center = cells.reduce((best, p) => {
 })
 export function fresh(): Layout {
   return {
-    ships: [{ id: 'S1', i: center.i, e: match.energy }],
+    ships: [{ id: 'S1', i: center.i, e: ships.battery }],
     rocks: [],
     seed: match.seed,
     objectIds: [],
@@ -113,8 +113,8 @@ export function pilot({ id, i, e, owner = 1 }: Layout['ships'][number]): Pilot {
   return {
     id, owner,
     p: cells[i],
-    e,
-    charge: 0, weapons: [], facing: 0, rotation: 0,
+    e: Math.min(e,ships.battery), ...systems(),
+    chargeTarget: ships.laser, charge: ships.laser, weapons: [], facing: 0, rotation: 0,
     xp: 0,
     weights: { aggression: 0, cohesion: 0 },
     policy: {},
@@ -129,7 +129,7 @@ export const describe = (o: Order) =>
         (o.origin && o.patrol.length === 1 ? hex(o.origin) + ' ↔ ' : '') +
         o.patrol.map(hex).join(' ↔ ') +
         (o.path?.length
-          ? ' · next ' + hex(o.path[o.marks!.indexOf(true)] ?? o.path.at(-1)!) + ' · ' + o.left + ' energy'
+          ? ' · next ' + hex(o.path[o.marks!.indexOf(true)] ?? o.path.at(-1)!) + ' · ' + o.left + ' hexes'
           : '')
       : o.goal
         ? 'Travel to ' + hex(o.goal)
@@ -174,6 +174,7 @@ export class Run extends Players {
   now = 0
   paused = false
   completedOrders = 0
+  systems = {...ships}
   laser = {...rules}
   nextShot = 1
   beams: Beam[] = []
@@ -194,10 +195,10 @@ export class Run extends Players {
     if (!this.paused || !this.crews.has(owner) || !cells[i] || this.layout.rocks.includes(i) ||
       this.ships.some(u => u.p.i === i) || this.layout.ships.some(s => s.i === i)) throw Error('Invalid placement.')
     const n = this.layout.ships.filter(s => (s.owner ?? 1) === owner).length + 1
-    const ship = { owner, id: 'S' + n, i, e: match.energy }
+    const ship = { owner, id: 'S' + n, i, e: this.systems.battery }
     this.layout.ships.push(ship)
     for (const p of this.players) if (p.id !== owner) p.contacts.push(identity(ship))
-    this.ships.push(pilot(ship))
+    this.ships.push({...pilot(ship),...systems(this.systems),e:ship.e,charge:this.systems.laser,chargeTarget:this.systems.laser})
     this.schedule(true)
   }
   removePlayer(id: number) {
@@ -306,7 +307,7 @@ export class Run extends Players {
     if (!retryObstacle(u, this.now, false, !!(peer || crowded))) this.block(u, reason)
     else if (u.action?.kind === 'retry') u.action.to = peer?.p
   }
-  private block(u: Pilot, reason: string, low = false, choices?: string[]) {
+  private block(u: Pilot, reason: string, choices?: string[]) {
     let i = 1
     const crew = this.crews.get(u.owner)!
     const active = this.alerts(u.owner)
@@ -319,7 +320,7 @@ export class Run extends Players {
     const text =
       `${opening} ${reason} We have ${u.e} energy left. ` +
       `Our current order is “${describe(order)}”. ` +
-      (low ? `Shall we recharge to ${match.recoveryReserve} energy and resume?` : 'How should we proceed?')
+      'How should we proceed?'
     u.action = undefined
     const card = attachReport(active, {
       ship: u,
@@ -327,7 +328,7 @@ export class Run extends Players {
       text: order.groupSender ? `${hex(u.p)} · ${u.e} energy · ${describe(order)}. ${reason}` : text,
       ref: 'A' + i,
       at: this.now,
-      choices: choices ?? (low ? ['Recharge', 'Always', 'Remain', 'Cancel'] : ['Wait', 'Navigate', 'Cancel']),
+      choices: choices ?? ['Wait', 'Navigate', 'Cancel'],
     })
     this.alertRevision++
     if (!active.includes(card)) crew.events.push(card)
@@ -340,12 +341,6 @@ export class Run extends Players {
   }
   answer(r: Report, reply: string, reportEveryMs = 0) {
     if (r.ship.owner !== this.active || !this.ships.includes(r.ship) || r.ship.report !== r || r.ship.queue[0] !== r.order) return 'That alert has expired, Captain.'
-    if (reply === 'always') {
-      if (!r.choices.includes('Always')) return 'That reply is unavailable, Captain.'
-      const owner = r.members ? this.groups.get(r.ship.duty!) : r.ship
-      if (!owner) return 'That alert has expired, Captain.'
-      owner.alwaysRecharge = true
-    }
     if (r.members) return groupReply(this, r, reply, reportEveryMs, (u) => this.answerOne(u, reply, reportEveryMs))
     return this.answerOne(r.ship, reply, reportEveryMs)
   }
@@ -365,7 +360,7 @@ export class Run extends Players {
     if (reply === 'stop' || reply === 'cancel') return this.issue(u, [], 'replace', reply === 'stop')
     if (reply === 'wait') {
       this.resolveReport(u, reply)
-      u.action = { kind: 'retry', start: this.now, at: this.now + rules.tick, elapsedMs: 0, reportEveryMs }
+      u.action = { kind: 'retry', start: this.now, at: this.now + this.laser.tick, elapsedMs: 0, reportEveryMs }
       this.schedule()
       const reports = reportEveryMs ? " I'll report back every " + intervalLabel(reportEveryMs) + " if it's still blocked." : ''
       return u.id + " · Understood, Captain. I'll wait for the route to clear and resume automatically." + reports
@@ -377,24 +372,12 @@ export class Run extends Players {
       return u.id + ' · ' + (found
         ? 'Yes, Captain. We found an open route and will continue the order.'
         : 'Yes, Captain. We will look for an open route and report back if the way stays blocked.')
-    } else if (reply === 'remain') u.held = true
-    else if (reply === 'recharge' || reply === 'always') u.recover = true
-    else return 'That reply is unavailable, Captain.'
-    this.resolveReport(u, reply === 'remain' ? 'Stay at position' : reply === 'always' ? 'Always recharge' : reply)
-    this.schedule()
-    if (reply === 'always')
-      return `${u.id} · We will recharge to ${match.recoveryReserve} energy and resume now and whenever our energy runs low on personal orders.`
-    return (
-      u.id +
-      ' · ' +
-      (reply === 'remain'
-        ? 'We will stay at our current position. Use ' + u.id + ' resume or stop.'
-        : 'We will recharge to ' + match.recoveryReserve + ' energy and resume.')
-    )
+    }
+    return 'That reply is unavailable, Captain.'
   }
   recalculateRoutes(members: string[]) {
     const pilots = this.fleet.filter((u) =>
-      members.includes(u.id) && u.queue.length && !u.held && !u.recover && !u.rest && !u.interrupt &&
+      members.includes(u.id) && u.queue.length && !u.held && !u.rest && !u.interrupt &&
       (!u.report || u.report.choices.includes('Navigate')))
     for (const u of pilots) {
       this.resolveReport(u, 'recalculate route')
@@ -438,7 +421,7 @@ export class Run extends Players {
     if (urgent) {
       this.resolveReport(u, orders.length ? 'replaced' : hold ? 'stop' : 'cancel')
       u.held = hold
-      u.rest = u.recover = false
+      u.rest = false
       u.wait = undefined
       const a = u.action
       if (a?.move && this.now > a.start) u.interrupt = orders
@@ -499,7 +482,7 @@ export class Run extends Players {
     )
   }
   private brake(): Pilot['action'] {
-    return { kind: 'brake', start: this.now, at: this.now + rules.brake }
+    return { kind: 'brake', start: this.now, at: this.now + this.laser.brake }
   }
   schedule(edited = false) {
     if (this.batching) return
@@ -521,9 +504,10 @@ export class Run extends Players {
     } finally {
       this.batching = false
     }
-    coordinateCrossings(this.ships, this.rocks, (u) => this.startMove(u))
+    coordinateCrossings(this.ships, this.rocks, (u) => this.startMove(u), this.systems.movement)
     reserveApproaches(this.ships, this.now)
     prepareWeapons(this)
+    for (const ship of this.ships) reportPowerBlock(this,ship)
     for (const [id, crew] of this.crews) reportWait(waiting.filter(u => u.owner === id), crew.events, true)
   }
   private prepare(u: Pilot, edited = false): void {
@@ -534,7 +518,7 @@ export class Run extends Players {
       if (u.action?.move && this.now > u.action.start) return
       if (u.report?.choices.join() === 'Cancel') return
       this.resolveReport(u, 'contact lost')
-      return this.block(u, 'We have lost contact with ' + contact + '.', false, ['Cancel'])
+      return this.block(u, 'We have lost contact with ' + contact + '.', ['Cancel'])
     }
     if (u.report || u.action?.kind === 'brake' || u.interrupt) return
     if (u.queue[0]?.recalculate && !u.action?.move) recalculateRoute(this, u)
@@ -544,10 +528,10 @@ export class Run extends Players {
     }
     const o = u.queue[0]
     const rest = () => {
-      if (u.action?.kind !== 'rest') u.action = { kind: 'rest', start: this.now, at: this.now + rules.tick }
+      if (u.action?.kind !== 'rest') u.action = { kind: 'rest', start: this.now, at: this.now + this.laser.tick }
     }
     if (u.held && u.action?.move && this.now > u.action.start) return
-    if (!o || u.held || u.rest || u.recover) return rest()
+    if (!o || u.held || u.rest) return rest()
     const a = u.action
     if (a?.kind === 'yield' && !o.path && !o.formation?.claimed) return
     // A faster member can finish while this ship is already on its final approach.
@@ -580,7 +564,6 @@ export class Run extends Players {
               hex(u.p) +
               (current ? ' to ' + hex(current) : ' and is no longer available') +
               '.',
-            false,
             current ? ['Follow', 'Move', 'Stop'] : ['Stop'],
           )
         }
@@ -599,13 +582,10 @@ export class Run extends Players {
         u.queue.shift()
         return this.prepare(u)
       }
-      if (persistent(o) && u.e <= 1) {
-        const owner = o.groupSender ? this.crews.get(u.owner)!.groups.get(u.duty!) : u
-        if (!owner?.alwaysRecharge) return this.block(u, 'We need more energy to continue safely.', true)
-        u.heading = undefined
-        u.recover = true
-        return rest()
-      }
+    }
+    if (!u.integrity.Engines || u.e < this.systems.movement) {
+      u.heading = undefined
+      return rest()
     }
     const to = step(u.p, direction(u, o, 0))
     if (!to && a?.reportEveryMs !== undefined) return this.obstructed(u, 'We have reached the edge of the board.')
@@ -623,12 +603,12 @@ export class Run extends Players {
       cruise = o.left > 1
     const prep =
       u.heading === undefined
-        ? rules.accelerate
+        ? this.laser.accelerate
         : u.heading === d || (o.d >= 6 && o.d < 8 && u.vertical === o.d)
           ? 0
-          : rules.turn
+          : this.laser.turn
     const start = this.now + prep,
-      at = start + rules.travel + (cruise ? 0 : rules.decelerate)
+      at = start + Math.ceil(this.laser.travel * 100 / speed(u,this.systems)) + (cruise ? 0 : this.laser.decelerate)
     const to = step(u.p, d)
     u.action = {
       kind: 'move',
@@ -673,41 +653,28 @@ export class Run extends Players {
     const end = this.now + Math.floor(delta)
     while (true) {
       const navigation = Math.min(...this.ships.map((u) => u.action?.at ?? Infinity))
-      const next=Math.min(navigation,...this.ships.map(u=>weaponDeadline(this,u)))
+      const next=Math.min(navigation,...this.ships.map(u=>Math.min(weaponDeadline(this,u),powerDeadline(this,u))))
       if (next > end) break
       accountWait(this.ships, next - this.now, this.layout.ms)
+      accrue(this,next-this.now)
       rotate(this,next-this.now)
       this.now = next
-      if(next<navigation&&!this.ships.some(u=>u.weapons[0]?.fireAt===next)){
-        prepareWeapons(this)
-        continue
-      }
       const due = this.ships.filter((u) => u.action?.at === next)
       const results = resolveMoves(this.ships, this.liveLayout, next)
       for (const u of due) {
         const a = u.action!
         // Recheck after every simultaneous arrival has updated the board.
-        if (a.kind === 'retry') {
-          // Keep the original one-tick rest bonus without delaying clearance.
-          if (!busy(u) && a.reportEveryMs !== undefined && next === a.start + rules.tick) u.e++
-          continue
-        }
+        if (a.kind === 'retry') continue
         u.action = undefined
         if (a.kind === 'rest') {
-          if(busy(u))continue
-          u.e++
           u.rest = false
-          if (u.e >= match.recoveryReserve) u.recover = false
           continue
         }
         if (!a.move) continue
         const p = results.find((v) => v.u === u)?.p
         const o = u.queue[0]
         if (p) {
-          if (!--u.e) {
-            this.crews.get(u.owner)!.events.push(u.id + ' ran out of energy and was lost at ' + hex(u.p) + '.')
-            continue
-          }
+          u.e -= this.systems.movement
           this.arrived(u, p)
         } else {
           u.heading = undefined
@@ -725,11 +692,12 @@ export class Run extends Players {
           u.heading = undefined
         }
       }
-      if(this.ships.some(u=>!u.e))removeLost(this,false)
+      for (const u of this.ships) distribute(this,u)
       if(resolveWeapons(this))removeLost(this,true)
       this.schedule()
     }
     accountWait(this.ships, end - this.now, this.layout.ms)
+    accrue(this,end-this.now)
     rotate(this,end-this.now)
     this.now = end
     this.beams=this.beams.filter(b=>this.now-b.at<beamDuration)

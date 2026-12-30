@@ -11,7 +11,7 @@ export type Message =
   | { command: string; recipient?: string; switchId?: number }
   | (BridgeMessage & { guide?: { heading: string; rows: string[] }[]; playerName?: string })
 export class Crew {
-  groups = new Map<string, { name: string; members: string[]; alwaysRecharge?: boolean }>()
+  groups = new Map<string, { name: string; members: string[] }>()
   operations = new Map<string, Operation>()
   released = new Map<string, number>()
   weaponAlerts: Report[] = []

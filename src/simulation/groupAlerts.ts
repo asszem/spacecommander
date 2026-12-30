@@ -1,4 +1,3 @@
-import { match } from '../config'
 import { resetDuty } from './groupOperations'
 import { intervalLabel } from './obstruction'
 import type { Pilot, Report, Run } from './sandbox'
@@ -8,9 +7,7 @@ function update(card: Report) {
   const first = members[0]
   card.ship = first.ship
   card.order = first.order
-  const prompt = card.choices.includes('Recharge')
-    ? `Shall we recharge to ${match.recoveryReserve} energy and resume?`
-    : 'How should we proceed?'
+  const prompt = 'How should we proceed?'
   card.text = ['Captain, we need instructions for our group order.',
     ...members.map(({ ship, text }) => ship.id + ' · ' + text), prompt].join('\n')
 }
@@ -56,19 +53,12 @@ export function groupReply(run: Run, card: Report, reply: string, interval: numb
       return
     }
     for (const { ship } of members) apply(ship)
-    if (operation && reply === 'remain') {
-      operation.held = true
-      for (const ship of run.fleet) if (ship.duty === id) ship.held = true
-    }
   })
   Object.assign(card, original)
   const ids = members.map(({ ship }) => ship.id).join(', ')
   switch (reply) {
     case 'cancel':
     case 'stop': return `I have cancelled the current order for ${id}.`
-    case 'remain': return `I will hold ${id} here. Use ${id} resume to continue.`
-    case 'always': return `Ships in ${id} will automatically recharge to ${match.recoveryReserve} energy and resume whenever energy runs low.\nRecharging now · ${ids}`
-    case 'recharge': return `${id} will resume once these ships recharge to ${match.recoveryReserve} energy.\n${ids}`
     case 'navigate': return `I will have these ships in ${id} look for an open route.\n${ids}`
     case 'wait': return `I will have the affected ships in ${id} wait for the route to clear and resume automatically.\n${ids}` +
       (interval ? '\nI will report back every ' + intervalLabel(interval) + ' while blocked.' : '')

@@ -409,7 +409,8 @@ function interpret(run: Run, input: string): Preview {
     const id = 'S' + cancel[1]
     const u = run.fleet.find((ship) => ship.id === id)
     if (!u) return { text: id + ' is unavailable.' }
-    const text = id + ' · Cancel all orders'
+    const overflow = Math.max(0, u.e + u.charge - run.systems.battery)
+    const text = id + ' · Cancel all orders and discharge the laser' + (overflow ? ' · Vent ' + overflow + ' excess energy' : '')
     return {
       u,
       text,
@@ -472,7 +473,7 @@ function interpret(run: Run, input: string): Preview {
     n: number | undefined,
     verb = ''
   const reply = () =>
-    ['wait', 'stop', 'navigate', 'recharge', 'always', 'remain', 'cancel', 'resume'].includes(verb)
+    ['wait', 'stop', 'navigate', 'cancel', 'resume'].includes(verb)
   const recognized = () =>
     [
       ref?.ref,
@@ -530,7 +531,7 @@ function interpret(run: Run, input: string): Preview {
     } else if ((token === 'hex' || token === 'hexes') && /^\d+$/.test(previous)) {
       if (token !== (n === 1 ? 'hex' : 'hexes')) return error('Use 1 hex or multiple hexes.')
     } else if (
-      ['move', 'm', 'wait', 'stop', 'navigate', 'recharge', 'always', 'remain', 'cancel', 'resume'].includes(
+      ['move', 'm', 'wait', 'stop', 'navigate', 'cancel', 'resume'].includes(
         token,
       ) &&
       !verb
@@ -631,11 +632,7 @@ function interpret(run: Run, input: string): Preview {
       sender: r.order.groupSender,
       groupMembers,
       recognized: recognized(),
-      note: searching
-        ? 'Search for an open route'
-        : verb === 'recharge' || verb === 'always'
-          ? r.text
-          : undefined,
+      note: searching ? 'Search for an open route' : undefined,
       completion,
       text:
         (r.order.groupSender ?? ship.id) +
@@ -646,17 +643,10 @@ function interpret(run: Run, input: string): Preview {
           ? ' ' +
             path.length +
             ' hexes · ' +
-            (path.length - r.order.left) +
-            ' extra energy · reserve ' +
-            (ship.e - path.length) +
-            (ship.e <= path.length
-              ? persistent(r.order)
-                ? ' · Safety stop'
-                : ' · Fatal step ' + ship.e
-              : '')
+            (path.length - r.order.left) * run.systems.movement +
+            ' extra energy before production'
           : ''),
       route: path,
-      danger: ship.e,
       commit: () => run.answer(r, verb, interval),
     }
   }
@@ -694,8 +684,7 @@ function interpret(run: Run, input: string): Preview {
       ? ' · Queued behind continuous order · use ! to clear the queue'
       : '') +
     (block ? ' · ' + run.obstacle(block, ship) + ' ahead' : '') +
-    (edge ? ' · Board edge' : '') +
-    (route.length >= ship.e ? ' · Fatal step ' + ship.e : '')
+    (edge ? ' · Board edge' : '')
   return {
     u,
     recognized: recognized() + suffix,
@@ -703,9 +692,7 @@ function interpret(run: Run, input: string): Preview {
       ? 'Board edge'
       : block
         ? run.obstacle(block, ship) + ' in the way'
-        : route.length >= ship.e
-          ? 'Insufficient energy'
-          : route.at(-1) === ship.p
+        : route.at(-1) === ship.p
             ? 'Already on this hex'
             : undefined,
     missing,
@@ -714,7 +701,6 @@ function interpret(run: Run, input: string): Preview {
       (urgent && ship.queue.length ? 'Clears queue and replaces ' + describe(ship.queue[0]) : '') + warning,
     text: title + suffix + warning,
     route,
-    danger: ship.e,
     issuedOrders: orders,
     commit: mode => issueNavigation(run, ship, orders, urgent, mode),
   }

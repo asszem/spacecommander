@@ -1,0 +1,19 @@
+{
+  "hull": 100,
+  "battery": 100,
+  "shield": 40,
+  "laser": 20,
+  "production": 5,
+  "charging": 5,
+  "recovery": 3,
+  "movement": 2,
+  "focusedHullPercent": 50,
+  "focusedDamage": 2,
+  "incidentalPercent": 25,
+  "minimumSpeedPercent": 50,
+  "$comments": {
+    "capacity": "Hull and shield in HP, battery and laser in energy. Zero shield disables shielding.",
+    "rates": "Production, laser charging and shield recovery per tick. Movement per successful hex.",
+    "damage": "Focused damage is integrity points per penetrating point. Percentages apply to penetration. Minimum speed is the engine speed just above zero integrity."
+  }
+}

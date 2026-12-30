@@ -9,7 +9,7 @@ export type Guide = { heading: string; rows: string[] }[]
 const examples: Record<string, string[]> = {
   status: ['[S]tatus · Check position, energy and orders. The ID alone also requests status.'],
   help: ['[H]elp · Show commands for this selection.'],
-  charge: ['[C]harge to 30 · Maintain 30 energy and refill after firing. A percentage or Maximum sets the level once.'],
+  charge: ['[C]harge to 10 · Maintain 10 energy and refill after firing. Percentages use laser capacity. Maximum restores full automatic charging.'],
   move: [
     '[T]ravel [D]irection [NE] 3 · Travel northeast. Distance defaults to one hex. Arrow keys plot a route and Backspace retraces a step.',
     '[T]ravel [D]irection [E] · For a ship in a group, you must choose [A]fter group orders, [N]ow, then rejoin or [L]eave group.',
@@ -19,10 +19,10 @@ const examples: Record<string, string[]> = {
   patrol: ['[P]atrol H12 H34 · Repeat a route. With one waypoint, return to the start.'],
   follow: ['[F]ollow S2 · Stay beside a ship or asteroid.'],
   fire: [
-    '[F]ire [P]ower 30 [T]arget C1 · Choose power first, then a visible target. Press Enter to fire.',
+    '[F]ire [P]ower 10 [T]arget C1 · Choose power first, then a visible target. Press Enter to fire.',
     '[F]ire 50% [H]ex 42 · Use the arrows, keypad or a click to aim. Choose [F]ull for all stored charge, a percentage of it or an exact stored amount.',
   ],
-  discharge: ['[D]ischarge [A]ll · Disable automatic charging and return all stored energy, a percentage (50%) or an amount (30). Cancel the active weapon order and hold the rest.'],
+  discharge: ['[D]ischarge [A]ll · Disable automatic charging and return all stored energy, a percentage (50%) or an amount (10). Cancel the active weapon order and hold the rest.'],
   'queue weapon': [
     '[W]eapons [Q]ueue · Inspect shots. WQ2 executes, WQ2D deletes and WQN advances or resumes.',
   ],
@@ -126,6 +126,10 @@ function orders(id: string, actions: string[], target = 'S2') {
           : row.replace('C1', action === 'fire' && !target ? 'E' : target)),
     )
   })
+  if (actions.includes('fire') && /^[SC]\d+$/.test(target))
+    rows.push(id + ' [W]eapons [F]ire ' + target + ' [F]ocus [E]ngines · Trade hull damage for system damage. Choose E for Engines, W for Weapons, S for Shield generator or R for Reactor.')
+  if (actions.includes('follow') && actions.includes('fire'))
+    rows.push(id + ' [FF] ' + target + ' · Follow and Fire once. Follow continues after the shot.')
   rows.push(
     id +
       (id.startsWith('G')
@@ -191,10 +195,8 @@ export function commandGuide(paused: boolean, topic = '', multiplayer = false): 
   ])
   add('Alert', 'Alert replies', [
     'A1 [F]ollow / [W]ait / [C]ancel · Pursue, keep your current course or cancel a shot.',
-    'A1 [Y]es / [C]ancel · Approve or decline a sacrificial shot.',
     'A1 [W]ait / [F]ind way / [C]ancel · Wait for clearance, detour or cancel a blocked order.',
     'A1 [W]ait 5s · Optionally report every 5 seconds. Use m for minutes.',
-    'A1 [R]echarge / [S]tay at position / [C]ancel · Respond to low energy.',
     'A1 [F]ollow / [M]ove / [S]top · Respond to a moved target. Only available replies appear.',
   ])
   add('Typing', 'Typing orders', [

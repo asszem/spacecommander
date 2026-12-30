@@ -136,6 +136,7 @@ test('urgent queue inspection clears only the specified queue', () => {
   run.paused = true
   const ship = run.fleet[0]
   parse(run, 'S1NTE').commit!()
+  ship.charge = 0
   parse(run, 'S1WC10').commit!()
   parse(run, 'S1WC20').commit!()
   const second = ship.weapons[1]

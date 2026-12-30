@@ -25,8 +25,8 @@ import { showShip } from './ui/shipStatus'
 import { Target, setFireHex } from './ui/target'
 import { showHint } from './ui/commandHint'
 import './ui/sandbox.css'
-import { load, loadProgress, save, saveProgress, hexNumbers, preserveCommand, shipModel } from './ui/layout'
-import { controls, match, defaults } from './config'
+import { load, loadProgress, save, saveProgress, checkpointOnExit, hexNumbers, preserveCommand, shipModel } from './ui/layout'
+import { controls, match } from './config'
 import { Run, describe, fresh, type Layout, type Report } from './simulation/sandbox'
 import { parse, splitOrders, type Preview } from './commands/sandbox'
 import { at, canvas, updateShipColors } from './rendering/arena'
@@ -841,24 +841,26 @@ const fileDialogOpen = gameFiles(portraits.length, () => encodeGame(run, {
 
 function advance(delta: number) {
   if (run.paused || fileDialogOpen()) return
-  fraction += (delta * defaults.rules.tick) / run.layout.ms
+  fraction += (delta * run.laser.tick) / run.layout.ms
   const n = Math.floor(fraction)
   fraction -= n
   const due = run.ships.some((u) => u.action && u.action.at <= run.now + n)
   const revision = run.alertRevision
   const completed = run.completedOrders
   const effects = run.beams.length > 0 || run.ships.some((u) => u.rotation || u.weapons.length)
-  const charge = run.fleet.find((u) => u.id === selected)?.charge
+  const power = run.ships.map(u => [u.e, u.shield, u.charge])
   run.advance(n)
   const waiting = due && run.ships.some((u) => u.action?.kind === 'retry')
   const alertsChanged = revision !== run.alertRevision
   const pending = [...run.crews.values()].some((crew) => crew.events.length)
-  if (alertsChanged || waiting || run.completedOrders !== completed || pending) saveProgress(run, add)
   if (alertsChanged || pending) refresh()
-  else if (due || (effects && (input.value || charge !== run.fleet.find((u) => u.id === selected)?.charge)))
+  else if (due || (effects && input.value) || run.ships.some((u,i) => u.e !== power[i][0] || u.shield !== power[i][1] || u.charge !== power[i][2]))
     interpret()
   else if (effects || run.ships.some((u) => u.action?.move)) paint()
+  // Refresh drains crew events into the private histories before checkpointing.
+  if (alertsChanged || waiting || run.completedOrders !== completed || pending) saveProgress(run, add)
 }
+window.addEventListener('pagehide', () => checkpointOnExit(run, add))
 document.onvisibilitychange = () => {
   previous = performance.now()
 }
@@ -908,6 +910,7 @@ Object.assign(window, {
           : {
               id: u.id,
               i: u.p.i,
+              hull:u.hull, shield:u.shield, integrity:u.integrity, chargeTarget:u.chargeTarget,
               e: u.e,
               charge: u.charge,
               facing: u.facing / run.laser.rotation,

@@ -62,7 +62,7 @@ test('obstructions preserve diagonal, cost and endpoint', () => {
   run.events.length = 0
   run.advance(1000)
   assert.equal(run.events.length, 0)
-  assert.equal(u.e, 399)
+  assert.equal(u.e, 100)
   layout.rocks.push(route[2].i)
   assert.ok(parse(run, 'A1 navigate').commit)
   assert.equal(u.report, report)
@@ -86,7 +86,7 @@ test('case, token order, IDs, invalid input and priority', () => {
   const run = new Run(layout)
   assert.equal(parse(run, 's1 NT 3 N').text, 'Ship S1 · Travel 3 hexes north')
   assert.equal(parse(run, 'E').execute, true)
-  assert.match(parse(run, 'S100 NT2 left!').text, /Immediately!.*Fatal step 2/)
+  assert.match(parse(run, 'S100 NT2 left!').text, /Immediately!$/)
   for (const s of [
     'S1 NTup north',
     'S1 NT0 E',
@@ -121,7 +121,7 @@ test('contested arrivals independent of order and compatible translations succee
     return run.ships.map((u) => [u.id, u.e, u.p.i, u.wait?.bonus]).sort()
   }
   assert.deepEqual(race(false, 'W'), race(true, 'W'))
-  assert.ok(race(true, 'E').every((s) => s[1] === 399))
+  assert.ok(race(true, 'E').every((s) => s[1] === 98))
 })
 function next(run: Run) {
   const ship = run.ships[0]
@@ -151,7 +151,7 @@ test('independent deadlines, pause and committed replacement with braking', () =
   assert.deepEqual(a.queue.map((order) => order.d), [3, 5])
   r.advance(1300)
   assert.equal(a.p.i, 87)
-  assert.equal(a.e, 398)
+  assert.equal(a.e, 98)
   assert.equal(b.p.i, 22)
 })
 test('a patrol starts without resume when stop left no other orders', () => {
@@ -198,7 +198,7 @@ test('return blockage preserves patrol, authorized detour retraces on next lap',
   next(r)
   r.advance(3000)
   assert.ok(u.report)
-  assert.equal(u.e, 395)
+  assert.equal(u.e, 100)
   send(r, 'A1 navigate')
   const path = [u.p, ...u.queue[0].path!]
   for (const p of path.slice(1)) {
@@ -210,7 +210,7 @@ test('return blockage preserves patrol, authorized detour retraces on next lap',
     assert.equal(u.p, p)
   }
 })
-test('Move replans, Follow holds, recharges, pursues and reports loss', () => {
+test('Move replans, Follow holds, recharges, pursues and survives low energy', () => {
   const l = fresh()
   l.ships.push({ id: 'S2', i: 92, e: 5 })
   const r = new Run(l),
@@ -227,47 +227,30 @@ test('Move replans, Follow holds, recharges, pursues and reports loss', () => {
   next(r)
   const e = u.e
   r.advance(1000)
-  assert.equal(u.e, e + 1)
+  assert.equal(u.e, Math.min(100,e + 5))
   send(r, 'S2 NTE')
   r.advance(1800)
   assert.equal(u.p.i, 92)
   r.ships[1].e = 1
   send(r, 'S2 NTE')
   r.advance(3000)
-  assert.match(u.report!.text, /lost/)
-  assert.equal(r.events.length, 2)
+  assert.ok(r.ships[1].e > 1)
+  assert.equal(u.queue[0].follow,'S2')
 })
-test('persistent safety, recovery, cancellation and expired references', () => {
-  for (const cmd of ['S1 Nf O1', 'S1 Np H94']) {
-    const l = fresh()
-    l.rocks.push(94)
-    l.ships[0].e = 2
-    const r = new Run(l),
-      u = r.ships[0]
-    send(r, cmd)
-    r.advance(5000)
-    assert.equal(u.e, 1)
-    const stale = parse(r, 'A1 cancel')
-    send(r, 'A1 recharge')
-    r.advance(11000)
-    assert.equal(u.e, 12)
-    r.advance(30000)
-    if (cmd.includes('f')) {
-      assert.equal(u.p.i, 93)
-      assert.ok(u.e > 12)
-      assert.match(send(r, 'S1 NTW'), /behind/)
-      send(r, 'S1 NTW!')
-      r.advance(1800)
-      assert.equal(u.p.i, 92)
-      assert.equal(u.queue.length, 0)
-    } else {
-      assert.equal(u.report?.ref, 'A1')
-      assert.match(stale.commit!(), /expired/)
-      assert.ok(u.report)
-      send(r, 'A1 cancel')
-      assert.equal(u.queue.length, 0)
-    }
-  }
+test('depleted engines wait for production and resume without a reply', () => {
+  const r = new Run(fresh())
+  const u = r.ships[0]
+  u.e = 0
+  send(r,'S1NTE')
+  r.advance(399)
+  assert.equal(u.e,1)
+  assert.equal(u.action?.kind,'rest')
+  r.advance(1)
+  assert.equal(u.action?.kind,'move')
+  r.advance(900)
+  assert.equal(u.p.i,88)
+  assert.equal(u.e,4)
+  assert.equal(r.reports.length,0)
 })
 test('reject malformed locations and self follow', () => {
   const r = new Run(fresh())
@@ -383,7 +366,7 @@ test('status reports live positions and pending instructions without advancing o
   send(r, 'S1 NTW')
   r.advance(5000)
   const snapshot = JSON.stringify([r.now, r.ships[0].queue, r.ships[0].e])
-  assert.match(send(r, 's1status'), /H89.*399 energy.*A1.*queued.*west/s)
+  assert.match(send(r, 's1status'), /H89.*100 energy.*A1.*queued.*west/s)
   assert.equal(send(r, 'status xo'), send(r, 'XO status'))
   assert.equal(JSON.stringify([r.now, r.ships[0].queue, r.ships[0].e]), snapshot)
   for (const invalid of ['FO', 'FO status', 'fo help', 'foh', 'status fo', 'S5 status', 'S1 status E', 'status', 'S1 status status'])
@@ -440,7 +423,7 @@ test('blocked moves resume when another ship clears the route, without losing th
     send(run, 'S2 NTE')
     run.advance(2000)
     assert.equal(ship.p.i, 88)
-    assert.equal(ship.e, 399)
+    assert.equal(ship.e, 98)
     assert.equal(ship.queue.at(-1)?.d, 3)
     assert.equal(run.events.length, 0)
   }
@@ -473,7 +456,7 @@ test('Find way retries detours and reports a persistent blockage once', () => {
   run.advance(1)
   assert.notEqual(run.reports[0], first)
   assert.match(run.reports[0].text, /waiting for.*still blocked/)
-  assert.equal(run.ships[0].e, 400)
+  assert.equal(run.ships[0].e, 100)
   run.advance(5000)
   assert.equal(run.events.length, 2)
   send(run, run.reports[0].ref + ' Find way')
@@ -505,22 +488,6 @@ test('ship-first alert addresses resolve only for the reporting ship', () => {
   assert.equal(parse(run, 'S1A1c').commit, undefined)
 })
 
-test('energy alerts accept Stay at position and the S shortcut without cancelling the queue', () => {
-  for (const reply of ['A1s', 'A1 stay', 'A1 Stay at position', 'S1A1s', 'A1 remain at position']) {
-    const layout = fresh()
-    layout.ships[0].e = 2
-    const run = new Run(layout)
-    send(run, 'S1 Np H94')
-    run.advance(5000)
-    const ship = run.ships[0]
-    const order = ship.queue[0]
-    assert.match(send(run, reply), /stay at our current position/)
-    assert.equal(ship.held, true)
-    assert.equal(ship.report, undefined)
-    assert.equal(ship.queue[0], order)
-  }
-})
-
 test('every displayed alert reply accepts all prefixes without Tab in its own context', () => {
   const layout = fresh()
   layout.ships[0].id = 'S5'
@@ -531,7 +498,6 @@ test('every displayed alert reply accepts all prefixes without Tab in its own co
   const report = run.reports[0]
   for (const [choices, labels] of [
     [['Wait', 'Navigate', 'Cancel'], ['Wait', 'Find way', 'Cancel order']],
-    [['Recharge', 'Always', 'Remain', 'Cancel'], ['Recharge and resume', 'Always recharge', 'Stay at position', 'Cancel order']],
     [['Follow', 'Move', 'Stop'], ['Follow', 'Move', 'Stop']],
   ]) {
     report.choices = choices

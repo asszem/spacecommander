@@ -83,9 +83,7 @@ Reserve the standalone token E for Execute, even when a ship is selected. Within
 
 ## 5. Navigation and energy
 
-Each successful step costs 1 available energy. Show the actual remaining value. “Δv reserve” can add atmosphere as a navigation label, with a brief explanation that this is the game's energy budget. A ship that reaches zero is destroyed. Spending the last point on movement destroys the ship at its origin before arrival. Warn about a potentially fatal route, including the step on which it would exhaust the ship. Keep the real rule testable.
-
-A failed movement costs zero, gains zero, loses momentum and consumes no requested step. **Recharge Energy** restores exactly 1 when a surviving ship spends the tick at rest. Idle ships rest when they have no order. No automatic escape, detour or tactical choice occurs.
+A successful step spends 2 battery energy. Turns, waiting and blocked attempts are free. The reactor continues running throughout. A ship waits automatically if it cannot pay, retaining its route and pending orders. Only hull loss destroys a ship. See section 7 for power and damage.
 
 | Input | Route |
 | --- | --- |
@@ -128,19 +126,19 @@ Accept `A3 wait` directly as well. Clicking a suggested response uses the same i
 
 Ships cannot pass through one another or swap hexes head-on. A column can follow its leader into vacated hexes. Three or more ships can rotate together if each ship has a distinct destination and uses a different edge. If one ship cannot depart, every ship depending on that departure waits. A shared destination still accommodates one ship in the center and up to six neighbors.
 
-Head-on group patrols look for a free route around each other while keeping their ordered waypoints. Each successful step, including a detour, costs one energy. If there is no passing space, the ships wait and request orders when the group timeout expires.
+Head-on group patrols look for a free route around each other while keeping their ordered waypoints. Each successful step, including a detour, costs two energy. If there is no passing space, the ships wait and request orders when the group timeout expires.
 
-In `configuration/match.json`, `groupWaitTicks` sets how long ships retry an unresolved group blockage before requesting orders. It defaults to 30 simulation ticks and must be a whole number at least as large as `obstacleWaitTicks`. Ordinary obstacles keep their shorter timeout. Low-energy alerts still take priority.
+In `configuration/match.json`, `groupWaitTicks` sets how long ships retry an unresolved group blockage before requesting orders. It defaults to 30 simulation ticks and must be a whole number at least as large as `obstacleWaitTicks`. Ordinary obstacles keep their shorter timeout.
 
 ### Trial meanings of the three replies
 
 | Reply | Outcome |
 | --- | --- |
-| Wait | Resume automatically when clear. Recover 1 energy after the first full tick of waiting. A3w waits silently. A3w5sec or A3w2min sends updates every 5 seconds or 2 minutes of running time while blocked. The shorter units s and m also work. Updates require no reply. |
+| Wait | Resume automatically when clear. A3w waits silently. A3w5sec or A3w2min sends updates every 5 seconds or 2 minutes of running time while blocked. The shorter units s and m also work. Updates require no reply. |
 | Stop | Abandon the remaining route and hold position. Keep later orders visible but suspended until the commander resumes or replaces them. |
 | Navigate | Find a legal path around the blockage to the original destination. Show distance, extra energy cost and projected remainder. The player explicitly authorizes this deterministic detour. |
 
-If no reply arrives, keep the blocked order suspended. **Trial.** Grant no recharge while awaiting instructions, avoid repeating identical requests each tick and let unrelated ships continue. If a route is impossible, explain why and keep the ship stopped. Do not silently substitute another destination. A moving ship that later blocks a detour can trigger a fresh report.
+If no reply arrives, keep the blocked order suspended. **Trial.** Avoid repeating identical requests each tick and let unrelated ships continue. If a route is impossible, explain why and keep the ship stopped. Do not silently substitute another destination. A moving ship that later blocks a detour can trigger a fresh report.
 
 ### Keeping short alert IDs safe
 
@@ -151,11 +149,21 @@ If no reply arrives, keep the blocked order suspended. **Trial.** Grant no recha
 
 ## 7. Laser combat in the continuous sandbox
 
-[008 Phase A](../prompts/008-fire.md) supersedes the older combat design below. Navigation, turning and charging run concurrently. Each ship has an independent weapon queue. See the [command reference](commands.md#lasers-and-the-weapon-queue) for targeting, power and replies.
+[010 Phase A](../prompts/010-ship-components.md) keeps the continuous clock and independent navigation and weapon queues. [Commands](commands.md#lasers-and-the-weapon-queue) cover targeting, charge and discharge. Human players order each shot.
 
-In configuration/combat.json, rules.charge costs 8 simulation units per energy point, rules.rotation costs 200 per 60° and rules.launch takes 80 after charge and aim are ready together. These settings and rules.reserve (10 for PM) and rules.asteroid (100 starting energy) are integers from 1 through 10000. Changes apply to new runs. The historical interval and surplus settings do not affect sandbox shots.
+### Power and timing
 
-Movement settles before firing at equal timestamps. All eligible shots launch together, then damage applies instantly to first contacts. Zero free energy destroys the object. Stored charge cannot absorb damage. A surviving emitter gets its store back on cancellation. A stationary ship may regenerate while holding a completed charge. Each approved sacrificial shot pays its final point at launch. No autonomous pursuit or repeat fire.
+New ships start full. `configuration/ships.json` sets hull (100 HP), shield (40 HP), battery (100 energy), laser (20 energy), movement (2 energy per successful hex), production (5 energy per tick), charging (5 points per tick) and recovery (3 shield HP per tick). Each laser or shield point costs one battery energy. Values are integers from 1 to 10000, except shield may be zero and movement cannot exceed battery capacity. Percent settings range from 1 to 100. The run snapshots settings. The clock uses 1000 integer units per tick, rotation takes 200 per 60°, launch takes 80 after alignment, and asteroids start at 100 HP (`combat.json`). Historical charge timing and reserve are unused.
+
+Each unit of time earns rate × integrity work. A point requires tick length × 100 work. Carry the remainder across deadlines, cap waiting work at one ready transfer and discard unused production at capacity. Reserve a step first, then alternate when both transfers are ready, starting with the laser. A lone ready consumer can use all available power. A pause freezes work. A full laser takes four healthy ticks from empty.
+
+### Damage and failures
+
+Settle movement and energy, launch all eligible shots against the same positions, then apply impacts. Beams stop at first contact, including friendly ships and asteroids. Split shield absorption in proportion to beam power. Round down, then assign remaining points by largest remainder with stable emitter identity breaking ties. A focus applies only to the intended ship. A committed shot survives destruction in the same volley.
+
+For **20 damage against 7 shield**, 13 penetrates. General removes **13 hull** and **4 integrity** (25% rounded up). The affected system cycles through Engines, Weapons, Shield generator and Reactor by hull damage already sustained, one band per laser capacity. Resolve these bands in the same stable order as shield shares. Focus removes **7 hull** (50% rounded up) and **26 integrity** from the chosen component (2 per penetrating point). Three unshielded full focused hits disable an intact system for 30 hull. Five general full hits destroy an unshielded ship. A full shield adds two hits without recovery.
+
+Only shields recover. Production, charging and shield recovery scale linearly with their component integrity. Engine travel speed is 50% plus half the remaining integrity, rounded down, with the lower bound set by minimumSpeedPercent. At zero integrity each system stops. A scheduled step finishes at its original time. Later steps wait, including group duties, until orders or membership change. Disabled weapons retain charge and pending shots but cancel launch preparation. Inspect and cancel with WQ, or discharge. A disabled reactor leaves the battery usable. A disabled generator leaves the current shield intact.
 
 ### Historical battle design
 

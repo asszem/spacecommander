@@ -80,7 +80,7 @@ test('obstacle alerts count running time across speed changes, pauses and saves'
   assert.equal(saved.reports.length, 0)
   saved.advance(1)
   assert.match(saved.reports[0].text, /waiting for 4 sec at H88.*asteroid.*H89/)
-  assert.equal(saved.ships[0].e, 400)
+  assert.equal(saved.ships[0].e, 100)
 })
 
 function blockedShip() {
@@ -140,7 +140,7 @@ test('Wait resumes the original queue on clearance without waiting for a reporti
     assert.match(parse(run, reply).commit!(), /resume automatically/)
     run.advance(30000)
     assert.equal(run.events.length, 0)
-    assert.equal(run.ships[0].e, 401)
+    assert.equal(run.ships[0].e, 100)
     run.layout.rocks.length = 0
     run.schedule(true)
     assert.equal(run.ships[0].action?.kind, 'move')

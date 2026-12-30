@@ -1,3 +1,5 @@
+import shipRules from '../configuration/ships.json'
+export { shipRules as ships }
 import match from '../configuration/match.json'
 import combat from '../configuration/combat.json'
 import ai from '../configuration/ai.json'
@@ -39,7 +41,7 @@ export function validate(s: Setup) {
   ] as const)
     check('match', key, Number.isInteger(n) && n >= min && n <= max)
   check('match', 'seed', typeof s.seed === 'string' && /^[\w-]{1,32}$/.test(s.seed))
-  check('match', 'version', s.version === 10)
+  check('match', 'version', s.version === 11)
   check('ai', 'fire', policies.includes(s.fire))
   for (const [key, value] of Object.entries(s.doctrineFire))
     check('ai', 'doctrineFire', doctrines.includes(key as Doctrine) && policies.includes(value))
@@ -48,7 +50,7 @@ export function validate(s: Setup) {
     'charge',
     'floor',
     'launch',
-    'rotation', 'reserve', 'asteroid',
+    'rotation', 'asteroid',
     'interval',
     'travel',
     'accelerate',
@@ -94,7 +96,6 @@ export function validateConfig(m = match, a = ai, c = controls, v = view) {
     Number.isSafeInteger(v.commandHistoryLimit) && v.commandHistoryLimit > 0,
   )
   for (const key of ['watch', 'command'] as const) check('presentation', key, v[key] >= 0.25 && v[key] <= 4)
-  check('match', 'recoveryReserve', Number.isSafeInteger(m.recoveryReserve) && m.recoveryReserve >= 2)
   check('match', 'obstacleWaitTicks', Number.isSafeInteger(m.obstacleWaitTicks) && m.obstacleWaitTicks >= 0)
   check('match', 'groupWaitTicks', Number.isSafeInteger(m.groupWaitTicks) && m.groupWaitTicks >= m.obstacleWaitTicks)
   check('match', 'reportCooldown', Number.isSafeInteger(m.reportCooldown) && m.reportCooldown > 0)
@@ -160,3 +161,16 @@ export const defaults = validate({
   presets: {},
   rotation: 0,
 })
+
+export function validateShips(s: typeof shipRules) {
+  for (const key of [
+    'battery', 'shield', 'hull', 'laser', 'movement', 'production', 'charging', 'recovery',
+    'focusedHullPercent', 'focusedDamage', 'incidentalPercent', 'minimumSpeedPercent',
+  ] as const) {
+    const n = s[key]
+    check('ships', key, Number.isInteger(n) && n >= (key === 'shield' ? 0 : 1) &&
+      n <= (key.endsWith('Percent') ? 100 : 10000))
+  }
+  check('ships', 'movement', s.movement <= s.battery)
+}
+validateShips(shipRules)

@@ -72,6 +72,7 @@ Press Enter on a live address for Status. From `S1N`, press Enter twice for **Tr
 | Weapons | W | Fire F, Charge C, Discharge D, Queue Q |
 | Management | M | Groups have Add A, Remove R, Combine C, Disband D and Name N. Ships have Name N, Add to group A or Transfer to group T and Leave group L when grouped. |
 | Weapons Fire | WF | Power P (optional label), then Target T or Hex H |
+| Follow and Fire | FF | Follow a target and attempt one shot. Optionally add Power and Focus. |
 | Help | H | Commands for this selection |
 | Comm | C | Open a direct channel to selected ships or one existing group |
 | Close | C | Return to the crew channel from a direct channel |
@@ -84,7 +85,7 @@ Enter `S1S2C`, `S1,S2Co`, `S1 S2 Com` or `Ship 1 Ship 2 Comm` for a shared chann
 
 Enter `G1C` or `Group 1 Comm` to speak to the G1 commander. The channel shows only exchanges with that group and its alerts. Use `S` for group status, `NTNE3` for group travel or `MAS2` to add S2. You can rename the group without leaving the channel. Disbanding it returns you to crew chat. The same Close shortcuts work in both channels.
 
-At the root, use `GL` to list groups, `XO` for fleet status, `XOH` for the guide or `XO Help Navigation` for a topic. Use `A1` for an alert. `H` toggles hex numbers and `HS1NT42` shows them temporarily. Alt+H and Alt+X toggle the same display. **Shift+Space** pauses or resumes even while typing. It leaves the draft unchanged. Plain Space also toggles playback when the input is empty. `E` resumes. Separate orders with commas and put Execute last, as in `S1NTE3,S1WC100,E`. An invalid part blocks submission.
+At the root, use `GL` to list groups, `XO` for fleet status, `XOH` for the guide or `XO Help Navigation` for a topic. Use `A1` for an alert. `H` toggles hex numbers and `HS1NT42` shows them temporarily. Alt+H and Alt+X toggle the same display. **Shift+Space** pauses or resumes even while typing. It leaves the draft unchanged. Plain Space also toggles playback when the input is empty. `E` resumes. Separate orders with commas and put Execute last, as in `S1NTE3,S1WCMax,E`. An invalid part blocks submission.
 
 ### Navigation
 
@@ -99,21 +100,25 @@ At the root, use `GL` to list groups, `XO` for fleet status, `XOH` for the guide
 
 ### Lasers and the weapon queue
 
-Charge stores energy without aiming or firing. In a direct channel, use `WCMax`, `WC30` or `WC30%`. The preview reads `Weapons › Charge to`. Both `to` and the older `Power` or `P` are optional. `S1WC30` sets the laser to maintain 30 energy. Lowering the level returns excess energy immediately when the order activates. `G1WC50%` sets each ship’s level to half its total free and stored energy, rounded down. `S1WCMax` sets the level to that total minus the reserve. Percentages and Maximum are evaluated once at activation.
+Ships start with a full **20** laser. Fire immediately with `S1WFC3`. Refill is automatic and never fires another shot. For the live store, target and pending shots use `S1WQ`. For component integrity, rates, hull, shield and shortages use `S1S`.
 
-After each shot the laser refills at normal speed to the same level. Charging pauses at the free energy reserve (10 by default) and resumes when energy becomes available. Stationary ships can recover while paused. Stored energy cannot absorb damage. Check `S1WQ` for progress. The setting survives reload. Charging never fires a shot by itself.
+**Charge** sets a persistent refill level when the order reaches the front. `S1WC10` and `G1WC50%` maintain 10 on each ship. Percentages use laser capacity, rounded down. `S1WCMax` restores the full 20. The optional words **to**, **Power** and **P** are accepted. Lowering the level immediately returns excess to the battery up to capacity. The preview shows any energy that must be vented. The reactor runs while flying, aiming and firing. A step takes priority, then ready laser and shield transfers share scarce energy. Pause freezes all progress.
+
+**Focus** applies to one shot at a ship or contact. Press Enter without a suffix for General. Append **F** and **E**ngines, **W**eapons, **S**hield generator or **R**eactor to trade penetrating hull damage for system damage. `S1WFC3FE`, `s1 wea fir c3 foc eng` and `S1 Weapons Fire C3 Focus Engines` are equivalent. Try `S1WF10TC3FS` or `G1WFC3P50%FW`. In a direct channel omit the recipient. After a target, F opens Focus. In the power position F means Full. Directions and hexes cannot take Focus. A blocker takes a general hit. [Damage examples](game-mechanics-plan.md#7-laser-combat-in-the-continuous-sandbox) explain the trade.
+
+**Follow and Fire** combines a persistent Follow with one independent shot. Use `S1FFC3`, `G1FFC3FR` or `Follow and Fire C3 Focus Reactor` in a direct channel for the last example. A root prefix such as `S1FolC3` also orders a shot. Use `S1NFC3` to follow only. Inspect or change the two queues separately. If a ship loses its firing angle, it keeps the prepared amount. A group member waits for alignment independently.
 
 The assistant shows current stored charge while aiming. For multiple ships it sums potential damage after rounding each shot down. Queued shots use projected charge once aimed. The tactical officer reports remaining charge after firing.
 
-For `S1WF`, choose **Full** (`F`, `Fu`, `Ful`, `Full`), **50%** or **30**. Full fires all stored charge. A percentage uses that share of the store rounded down, and a number spends exactly that many points. Each shooter must have enough charge to fire at least one point and cover the requested amount. Unused charge stays stored. Maximum is available only for Charge. The word **Power** is optional. The older `St` shortcut still means Full. After aiming, press **Enter** to fire.
+For `S1WF`, choose **Full** (`F`, `Fu`, `Ful`, `Full`), **50%** or **10**. Full fires all stored charge. A percentage uses that share of the store rounded down, and a number spends exactly that many points. Each shooter must have enough charge to fire at least one point and cover the requested amount. Unused charge stays stored. Maximum is available only for Charge. The word **Power** is optional. The older `St` shortcut still means Full. After aiming, press **Enter** to fire.
 
-`S1WF30T` lists the first ship, contact or object on each firing line. For multiple shooters the target must be visible to all of them. `S1WF30TC3` and `S1 Weapons Fire Power 30 Target C3` are equivalent. In a direct channel, use `WF30TC3`.
+`S1WF10T` lists the first ship, contact or object on each firing line. For multiple shooters the target must be visible to all of them. `S1WF10TC3` and `S1 Weapons Fire Power 10 Target C3` are equivalent. In a direct channel, use `WF10TC3`.
 
 `S1WF50%H` highlights hexes visible to every shooter up to and including the first ship or asteroid. Aim with the arrow keys, numeric keypad, a click or a number. For example, `S1WF50%H42` fires at a fixed position. Escape backs out of the target before the power setting.
 
-Target-first shortcuts use the same rules. `S1WFC3` fires Full and `S1WFC3P30` spends 30 stored energy. A queued Charge can supply a subsequent shot, as in `S1WC100,S1WFC3P50%`. Power is evaluated when the shot becomes active. During automatic refill, Full uses what is already stored. Fire keeps the configured refill level. Aim at S3, C3, O2, a hex or one of E, NE, NW, W, SW and SE. The first object on the ray takes the hit.
+Target-first shortcuts use the same rules. `S1WFC3` fires Full and `S1WFC3P10` spends 10 stored energy. A queued Charge can supply a subsequent shot, as in `S1WCMax,S1WFC3P50%`. Power is evaluated when the shot becomes active. During automatic refill, Full uses what is already stored. Fire keeps the configured refill level. Aim at S3, C3, O2, a hex or one of E, NE, NW, W, SW and SE. The first object on the ray takes the hit.
 
-`S1WD` offers All, 50% and 30. Press Enter on `S1WD` or use `S1WDA` for All. `S1WD50%` returns half the stored energy, rounded down. `S1WD30` returns exactly 30. Percentages from 1% to 100% and positive whole amounts must return at least one point and cannot exceed the store. Any discharge disables automatic charging immediately, cancels the active weapon order and holds remaining weapon orders. Each ship keeps its unused charge.
+`S1WD` offers All, 50% and 10. Press Enter on `S1WD` or use `S1WDA` for All. `S1WD50%` returns half the stored energy, rounded down. `S1WD10` returns exactly 10. Percentages from 1% to 100% and positive whole amounts must return at least one point and cannot exceed the store. Any discharge disables automatic charging immediately, cancels the active weapon order and holds remaining weapon orders. Each ship keeps its unused charge.
 
 ### Queue controls
 
@@ -138,11 +143,11 @@ NQ1 and WQ1 identify the first orders. Type `S1NQ` or `G1NQ` to see the full lis
 
 Positions update immediately, even when a ship must finish a step already underway. Tab offers only actions that change the selected position. Shortcuts and unambiguous prefixes work without Tab. For example, `S1NQ3S2`, `s1 nav que 3 sw 2` and `S1 Navigation Queue 3 Swap 2` are equivalent. In S1’s direct channel use `NQ3S2`. Top, Bottom and Swap apply to navigation only and cannot be combined with `!`.
 
-Deleting a future shot leaves current charge intact. Use one `!` before the selector, immediately after it or at the end of the order. For example, `!S1NTDE3`, `S1!NTDE3` and `S1NTDE3!` all replace the navigation queue with three steps east. In a direct channel, use `!NTDE3`. A committed step finishes first.
+Deleting a future shot leaves current charge intact. Deleting an unfinished Charge stops automatic transfers and leaves the partial store available. Use one `!` before the selector, immediately after it or at the end of the order. For example, `!S1NTDE3`, `S1!NTDE3` and `S1NTDE3!` all replace the navigation queue with three steps east. In a direct channel, use `!NTDE3`. A committed step finishes first.
 
 An urgent weapon order replaces the weapon queue independently of navigation. `S1WDAll!` clears pending weapon orders and discharges the laser. Urgent queue execution keeps the selected order and discards the others. Using `!` with Inspect or Delete clears the whole indicated queue. An urgent alert reply such as `!A1 Cancel order` discards later orders before resolving the alert. `G1NS!` stops and clears group navigation. Urgent Resume or Recalculate keeps the current order and clears later orders. For immediate commands such as `!S1 Status`, `!S1C` or `!G1MN Blue`, the recipient cancels orders before carrying out the command. Put the marker first when entering a name so a final exclamation mark can remain part of the name. Invalid drafts leave queues intact.
 
-`S1!` cancels all ship orders and disables automatic charging. `G1!` cancels group orders and releases personal queues.
+`S1!` cancels all ship orders, discharges the store and disables automatic charging. `G1!` cancels group orders and releases personal queues.
 
 ### Management and group priority
 
@@ -157,9 +162,9 @@ An urgent weapon order replaces the weapon queue independently of navigation. `S
 
 ## Alert replies
 
-Active alerts keep their routes and firing targets on the map even when the command field is empty. Active alerts use yellow text and highlight the alert ID. Command Details identifies who needs a reply. Group commanders send alerts for group orders. Each alert lists the affected ships. Ships that need the same decision share one alert, even if they stop at different times. Different choices, such as a blocked route and low energy, get separate alerts. A group member executing a personal order still sends its own alert.
+Active alerts keep their routes and firing targets on the map even when the command field is empty. Active alerts use yellow text and highlight the alert ID. Command Details identifies who needs a reply. Group commanders send alerts for group orders. Each alert lists the affected ships. Ships that need the same decision share one alert, even if they stop at different times. Different choices get separate alerts. A group member executing a personal order still sends its own alert.
 
-Use `A1`, `G1A1` or `G Blue Wing A1` to inspect a group alert. Append the reply as usual, for example `G1A1W`. The group must own the alert. Use `G1MA` for Add. Wait, Find way, Recharge, Move and Follow apply to the listed ships. Stay at position holds the group until `G1NR` (use the actual group ID). Cancel order and Stop end the current group order for everyone and release the next order. The group commander also sends wait updates and clearance messages.
+Use `A1`, `G1A1` or `G Blue Wing A1` to inspect a group alert. Append the reply as usual, for example `G1A1W`. The group must own the alert. Use `G1MA` for Add. Wait, Find way, Move and Follow apply to the listed ships. Cancel order and Stop end the current group order for everyone and release the next order. The group commander also sends wait updates and clearance messages.
 
 The alert determines the meaning of each shortcut. Select a ship or group to see active alert IDs in Command Details. Type `A1` to inspect the alert or `S5A1` to verify that a personal alert belongs to S5. Both forms accept the same replies. For example, `S5A1F` finds a way around an obstacle when A1 is S5’s blockage alert. Expired and mismatched alerts cannot be answered.
 
@@ -170,21 +175,17 @@ The alert determines the meaning of each shortcut. Select a ship or group to see
 | Route blocked | `A1W2m` | Wait and report every 2 minutes |
 | Route blocked | `A1F` | Find way around the obstacle |
 | Route blocked | `A1C` | Cancel order |
-| Low energy | `A1R` | Recharge and resume |
-| Low energy | `A1A` | Always recharge |
-| Low energy | `A1S` | Stay at position |
-| Low energy | `A1C` | Cancel order |
 | Target moved | `A1F` | Follow the target |
 | Target moved | `A1M` | Move to the target’s new position |
 | Target moved or lost | `A1S` | Stop |
 
-**Always recharge** (`A1A` or `A1 Always recharge`) recharges now and remembers the choice for future low-energy stops on patrol and follow orders. The affected ships stop at 1 energy, recharge to the recovery reserve (12 by default), then resume. A group choice applies to group orders, including future members. A personal choice applies only to that ship’s individual orders. The choice survives reload until restart. **Recharge and resume** applies once.
+Ships wait automatically for movement energy and resume the same route. A disabled engine or an empty battery with a disabled reactor can block travel indefinitely. Check Status and NQ. Cancel the order, release the ship from its group or discharge stored laser energy if power is the only issue.
 
 **Wait** keeps the original order and resumes automatically as soon as the route clears. An optional positive whole number with `s`, `sec`, `m` or `min` sets the reporting interval. For example, `A1W5sec` and `A1 Wait 5 sec` are equivalent. Reports repeat only while blocked, require no reply and pause with the simulation. Without an interval, the ship waits silently until clearance.
 
-**Find way** also accepts `A1N` or `A1 Navigate`. **Stay at position** holds the queue for a later Resume. The older `A1Rem` and `A1 Remain at position` still work. **Cancel order** releases the next queued order.
+**Find way** also accepts `A1N` or `A1 Navigate`. **Cancel order** releases the next queued order.
 
-For a shot without an angle, use the offered Follow, Wait or Cancel reply. In older saves, a pending sacrificial shot requires Yes (`A1Y`) or Cancel. Approval applies only to the live request and its stated energy.
+For a shot without an angle, use the offered Follow, Wait or Cancel reply.
 
 ## Ambiguities and limits
 
@@ -203,8 +204,8 @@ For a shot without an angle, use the offered Follow, Wait or Cancel reply. In ol
 | --- | --- |
 | S1NE3, S1NS3, S1MN3 | S1NTNE3, S1NTS3, S1NTN3 |
 | S1MS3, S1FS3, S1PH12 | S1NTShip3, S1NFS3, S1NPH12 |
-| S1FiC3P30, G1Di | S1WFC3P30, G1WD |
+| S1FiC3P10, G1Di | S1WFC3P10, G1WD |
 | S1Q2D, S1QW | S1NQ2D, S1WQ |
 | G1AS1, G1D, S1N Red | G1MAS1, G1MD, S1MN Red |
 
-Rules version 7 loads version 6 orders, deadlines and approvals directly. Historical chat stays intact. Earlier private command history is shown for editing on recall. Replace or edit an old draft before submitting it.
+Rules version 11 preserves compatible orders and never accepts a legacy lethal approval. See [save compatibility](../README.md#save-and-load). Historical commands remain editable on recall.

@@ -1,4 +1,4 @@
-import { firePower } from '../commands/firePower'
+import { firePower, focusSuffix } from '../commands/firePower'
 import { directionPolicy } from '../commands/individual'
 import { groupAddress } from '../commands/groupAddress'
 import { shipAddress, shipNames } from '../commands/shipAddress'
@@ -38,7 +38,8 @@ function parents(value: string, run: Run, direct: string) {
   const body = address ? add(address[4]) : input
   const root = readLevel('root', body)
   if (!root) return result
-  if (!levels[root.name]) return result
+  const combined = root.name === 'Follow and Fire'
+  if (!combined && !levels[root.name]) return result
   const tailAction = add(root.rest)
   if (!tailAction) return result
   const group = /^g/i.test(direct || address?.[2] || '')
@@ -50,9 +51,9 @@ function parents(value: string, run: Run, direct: string) {
     }
     if (/^[at]|^cr/i.test(tailAction) || (!group && /^c/i.test(tailAction))) return result
   }
-  const action = readLevel(root.name, tailAction)
+  const action = combined ? {name:'Fire', rest:tailAction} : readLevel(root.name, tailAction)
   if (!action) return result
-  let args = add(action.rest)
+  let args = combined ? tailAction : add(action.rest)
   if (action.name === 'Fire') {
     const power = firePower(args)
     if (power?.marker) add(power.tail)
@@ -71,6 +72,11 @@ function parents(value: string, run: Run, direct: string) {
       if (power) {
         add(power[0])
         add(power[2])
+      }
+      const focus = focusSuffix(args)
+      if (focus) {
+        add(focus.suffix)
+        add(focus.suffix.slice(prefixLength(focus.suffix,'Focus')))
       }
     }
   }

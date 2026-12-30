@@ -1,7 +1,7 @@
 import { queueBrowser } from './queue-browser'
 import { gameFileBrowser } from './game-file-browser'
 import { controls, view } from '../src/config'
-import { laserBrowser } from './laser-browser'
+import { laserBrowser, componentEncounter } from './laser-browser'
 import { playersBrowser } from './players-browser'
 import { chromium } from 'playwright'
 import { createServer } from 'node:http'
@@ -331,7 +331,7 @@ try {
   for (const [command, labels] of [
     ['s1nth42', ['S1', 'Navigation', 'Travel', 'Hex', '42']],
     ['S1 Navigation Travel Hex 42', ['S1', 'Navigation', 'Travel', 'Hex', '42']],
-    ['S1WFH42P30', ['S1', 'Weapons', 'Fire', 'Hex', '42', 'Power', '30']],
+    ['S1WFH42P10', ['S1', 'Weapons', 'Fire', 'Hex', '42', 'Power', '10']],
     ['S1MN North Star', ['S1', 'Management', 'Name', 'North Star']],
   ] as const) {
     await input.fill(command)
@@ -458,23 +458,23 @@ try {
   await input.press('Escape')
   assert.equal(await input.inputValue(), 's1n')
   await input.fill('S1WF')
-  assert.deepEqual(await options.allTextContents(), ['Full', '50%', '30'])
-  await input.fill('S1WF30')
+  assert.deepEqual(await options.allTextContents(), ['Full', '50%', '10'])
+  await input.fill('S1WF10')
   assert.deepEqual(await options.allTextContents(), ['Target', 'Hex'])
   assert.equal(await ready.count(), 0)
-  await input.fill('S1WF30H')
+  await input.fill('S1WF10H')
   assert.ok((await state()).overlay > 0 && (await state()).overlay < 176)
   await input.press('ArrowRight')
-  assert.equal(await input.inputValue(), 'S1WF30H' + (start + 2))
+  assert.equal(await input.inputValue(), 'S1WF10H' + (start + 2))
   await input.press('ArrowRight')
-  assert.equal(await input.inputValue(), 'S1WF30H' + (start + 3))
+  assert.equal(await input.inputValue(), 'S1WF10H' + (start + 3))
   await place(0)
-  assert.equal(await input.inputValue(), 'S1WF30H' + (start + 3))
+  assert.equal(await input.inputValue(), 'S1WF10H' + (start + 3))
   await place(1)
   assert.ok((await input.inputValue()).trim().endsWith('H' + (start + 2)), await input.inputValue())
-  assert.deepEqual(await crumbs.allTextContents(), ['S1', 'Weapons', 'Fire', 'Power', '30', 'Hex', String(start + 2)])
-  assert.equal(await ready.count(), 0)
-  assert.match(await details.innerText(), /0 stored/)
+  assert.deepEqual(await crumbs.allTextContents(), ['S1', 'Weapons', 'Fire', 'Power', '10', 'Hex', String(start + 2)])
+  assert.ok(await ready.isVisible())
+  assert.match(await details.innerText(), /10 stored/)
   for (const draft of ['S1NT', 'H', 'HS1', 'h']) {
     await input.fill('')
     await input.pressSequentially(draft)
@@ -590,7 +590,7 @@ try {
   assert.equal((await ship()).report, undefined)
   await advance(2700)
   assert.equal((await ship()).i, start + 2)
-  assert.equal((await ship()).e, 398)
+  assert.equal((await ship()).e, 100)
   const ref = (await ship()).report
   assert.equal(ref, 'A1')
   const alert = page.locator('#chat article.alert:not(.done)').last()
@@ -667,7 +667,7 @@ try {
   await input.press('Tab')
   assert.equal(await input.inputValue(), 'A1 Find way ')
   assert.match((await recognized.textContent()) ?? '', /Find Way/)
-  assert.match((await state()).preview, /3 hexes.*1 extra energy.*395/)
+  assert.match((await state()).preview, /3 hexes.*2 extra energy/)
   await page.screenshot({ path: '/tmp/navigation-crew.png' })
   await send('S1C')
   await tab('A', 'A1 ')
@@ -680,18 +680,18 @@ try {
   await input.fill('')
   await advance(2330)
   assert.equal((await ship()).i, start + 4)
-  assert.equal((await ship()).e, 395)
+  assert.ok((await ship()).e >= 98 && (await ship()).e <= 100)
   await click('restart')
   await send('g1Mas1nBlue Wing, g1 NTE 4')
   await send('S1 NTNW')
   for (let i = 0; i < 4; i++) await tick()
   await advance(2700)
-  assert.equal((await ship()).e, 398)
+  assert.equal((await ship()).e, 100)
   assert.equal(await heading.innerText(), "G1 'Blue Wing' commander needs your reply to alert A1.")
   assert.equal(await alert.locator('.chat-ship').first().textContent(), 'S1')
   await page.getByRole('button', { name: 'Wait', exact: true }).click()
   await advance(950)
-  assert.equal((await ship()).e, 399)
+  assert.equal((await ship()).e, 100)
   await advance(3700)
   assert.equal((await ship()).report, undefined)
   assert.match(await page.innerText(received), /wait for the route to clear/)
@@ -1153,9 +1153,9 @@ try {
   const pair = (await state()).ships
   assert.equal(new Set(pair.map((s: { i: number }) => s.i)).size, 2)
   assert.ok(pair.every((s: { report?: string }) => !s.report))
-  assert.equal(pair.find((s: { i: number }) => s.i === start + 1).e, 399)
+  assert.ok(pair.find((s: { i: number }) => s.i === start + 1).e >= 98)
   await advance(2800)
-  assert.equal((await state()).ships.find((s: { report: string }) => s.report).e, 400)
+  assert.equal((await state()).ships.find((s: { report: string }) => s.report).e, 100)
   await click('restart')
   await place(3, 'rock')
   await place(-6, 'rock')
@@ -1205,18 +1205,18 @@ try {
   await page.reload()
   assert.equal(await page.evaluate(() => localStorage.getItem('hex-fleet.navigation.v1')), null)
   await advance(1500)
-  assert.equal((await ship()).e, 2)
+  assert.ok((await ship()).e >= 6)
   await input.fill('S1 NT')
   await input.press('ArrowRight')
   await input.press('ArrowRight')
-  assert.equal(await input.inputValue(), 'S1 Navigation Travel E 1')
+  assert.equal(await input.inputValue(), 'S1 Navigation Travel E 2')
   await input.fill('S1 NTE 2')
-  assert.match((await state()).preview, /Fatal step 2/)
+  assert.doesNotMatch((await state()).preview, /Fatal step 2/)
   await input.press('Enter')
   await advance(2600)
-  assert.equal((await state()).ships.length, 0)
-  await place(2, 'ship')
-  assert.equal((await ship()).id, 'S2')
+  assert.equal((await ship()).i, start + 2)
+  assert.equal((await ship()).hull, 100)
+
   await click('new')
   await send('S1 Np H92')
   await page.selectOption('#ms', '900')
@@ -1244,7 +1244,7 @@ try {
   assert.equal(await page.innerText('#channel'), 'Direct Comm Channel')
   assert.notEqual(await channelColor(), fleetColor)
   assert.doesNotMatch(await page.innerText('#chat'), /S2 Bridge|First Officer/)
-  assert.deepEqual(await options.allTextContents(), ['Status', 'Navigation', 'Weapons', 'Management', 'Help', 'Close'])
+  assert.deepEqual(await options.allTextContents(), ['Status', 'Navigation', 'Weapons', 'Management', 'FF Follow and Fire', 'Help', 'Close'])
   await input.fill('NT')
   for (const id of ['S2', 'S1']) {
     await input.press('Space')
@@ -1357,7 +1357,7 @@ try {
   await input.fill('')
   await page.locator('canvas').screenshot({ path: '/tmp/ship-status-map.png' })
   const latest = page.locator(received)
-  assert.match(await latest.innerText(), /S3 Bridge.*H120.*400 energy.*Patrol.*queued.*H121/s)
+  assert.match(await latest.innerText(), /S3 Bridge.*H120.*100 energy.*Patrol.*queued.*H121/s)
   assert.equal(
     await latest
       .locator('.chat-ship')
@@ -1365,7 +1365,7 @@ try {
       .evaluate((node) => getComputedStyle(node).color),
     shipInk,
   )
-  assert.equal(await latest.locator('.chat-value').first().textContent(), '400 energy')
+  assert.equal(await latest.locator('.chat-value').first().textContent(), '100 energy')
   assert.ok((await latest.locator('br').count()) >= 3)
   await page.locator('#chat').screenshot({ path: '/tmp/space-chat-status.png' })
   await tab('XO he', 'XO Help ')
@@ -1416,6 +1416,7 @@ try {
     const key = 'space-commander.navigation.v1'
     const layout = JSON.parse(localStorage.getItem(key)!)
     layout.ships[1].i = 81
+    layout.ms = 1000
     layout.ships[1].e = layout.ships[2].e = 2
     layout.rocks = [0]
     delete layout.objectIds
@@ -1429,63 +1430,18 @@ try {
   await send('E')
   await page.locator('#chat').evaluate((node) => (node.scrollTop = 0))
   await advance(2000)
-  await page.waitForFunction(() => {
-    const log = document.getElementById('chat')!
-    return log.scrollTop > 0 && log.scrollTop + log.clientHeight < log.scrollHeight - 2
-  }, undefined, { timeout: 2000 })
-  await page.waitForFunction(() => {
-    const log = document.getElementById('chat')!
-    return log.scrollHeight - log.clientHeight - log.scrollTop < 2
-  }, undefined, { timeout: 3000 })
-  assert.deepEqual(
-    (await state()).ships.slice(1).map((u: { e: number }) => u.e),
-    [1, 1],
-  )
   await page.reload()
-  assert.equal((await state()).ships.filter((s: { report?: string }) => s.report).length, 2)
-  assert.deepEqual(await replyButtons.allTextContents(), [
-    'Recharge and resume',
-    'Always recharge',
-    'Stay at position',
-    'Cancel order',
-  ])
-  await tab('A1a', 'A1 Always recharge ')
-  await tab('A1r', 'A1 Recharge and resume ')
-  await tab('A1re', 'A1 Recharge and resume ')
-  await tab('A1s', 'A1 Stay at position ')
-  await tab('A1st', 'A1 Stay at position ')
-  for (const phrase of ['Stay at position', 'Cancel order', 'Recharge and resume']) {
-    await input.fill('A1 ' + phrase.slice(0, -2))
-    await input.press('Tab')
-    assert.equal(await input.inputValue(), 'A1 ' + phrase + ' ')
-  }
-  await input.press('Enter')
-  await page.getByRole('button', { name: 'Recharge and resume', exact: true }).click()
-  await advance(10500)
   for (const u of (await state()).ships.slice(1)) {
     assert.equal(u.report, undefined)
-    assert.ok(u.e >= 10)
+    assert.ok(u.e > 2)
     assert.equal(u.queue.length, 1)
   }
   await click('restart')
   await send('G1MAS2S3, G1 Npatrol H110 H120')
   await send('E')
   await advance(2000)
-  const groupAlert = page.locator('#chat article.group-alert:not(.done)')
-  assert.equal(await groupAlert.count(), 1)
-  assert.match(await groupAlert.innerText(), /G1 commander.*S2.*S3/s)
-  assert.equal(
-    await groupAlert.evaluate((node) => getComputedStyle(node).color),
-    'rgb(255, 227, 120)',
-  )
-  await input.fill('g1a1')
-  assert.match((await state()).preview, /G1 commander needs your reply to alert A1/)
-  await tab('g1a1r', 'A1 Recharge and resume ')
+  assert.ok((await state()).ships.slice(1).every((u:{e:number,report?:string})=> u.e>2 && !u.report))
   await send('G1C')
-  await tab('A', 'A1 ')
-  await groupAlert.getByRole('button', { name: 'Always recharge', exact: true }).click()
-  assert.match(await latest.innerText(), /G1 commander.*recharge.*S2.*S3/s)
-  assert.equal(await groupAlert.count(), 0)
   await send('MD')
   assert.equal(await page.innerText('#channel'), 'Crew channel')
   await click('kavics')
@@ -1542,7 +1498,7 @@ try {
   assert.equal(await savedModel(), null)
   assert.equal(await page.textContent('#kavics'), 'Kavics')
   assert.equal(await page.inputValue('#ms'), '900')
-  assert.equal((await ship()).e, 400)
+  assert.equal((await ship()).e, 100)
   assert.equal(await page.evaluate(() => localStorage.getItem('hex.practice')), 'untouched')
   assert.equal(await page.evaluate(() => localStorage.getItem('space-commander.navigation.v1')), null)
   await input.press('ArrowUp')
@@ -1662,15 +1618,20 @@ try {
   const repeatedAt = Date.now()
   await input.press('Enter')
   const repeatedReplies = page.locator('#chat article').filter({ hasText: /now, then rejoin G1/ })
-  await repeatedReplies.first().waitFor()
+  // Sample on each animation frame. Locator polling can skip the interval
+  // between two replies when their randomized delays are both short.
+  const firstDelivery = await page.waitForFunction(() =>
+    [...document.querySelectorAll('#chat article')].filter(card =>
+      card.textContent?.includes('now, then rejoin G1')).length)
   assert.ok(Date.now() - repeatedAt >= view.shipReplyDelayMs.min - 5)
-  assert.equal(await repeatedReplies.count(), 1)
+  assert.equal(await firstDelivery.jsonValue(), 1)
   await repeatedReplies.nth(1).waitFor()
   assert.deepEqual(await page.locator('#chat article').evaluateAll(cards =>
     cards.slice(-4).map(card => card.classList.contains('outgoing'))), [true, true, false, false])
   await queueBrowser(page)
   await playersBrowser(page)
   await laserBrowser(page)
+  await componentEncounter(page)
   await gameFileBrowser(page)
   assert.deepEqual(errors, [])
   console.log('Navigation browser checks passed')

@@ -31,7 +31,7 @@ function check(condition: unknown): asserts condition {
 
 export function decodeGame(raw: string, models: number) {
   const { format, version, settings, histories, game } = JSON.parse(raw)
-  check(format === 'space-commander' && version === 1 && game.rules === match.version)
+  check(format === 'space-commander' && version === 1 && [10,match.version].includes(game.rules))
   check(typeof settings.preserve === 'boolean' && typeof settings.hexes === 'boolean')
   check(Number.isInteger(settings.model) && settings.model >= 0 && settings.model <= models)
   check(typeof settings.channel === 'string' && Number.isFinite(settings.fraction) &&
@@ -107,7 +107,7 @@ export function gameFiles(models: number, snapshot: () => string, restore: (data
     try {
       data = decodeGame(await file.text(), models)
     } catch {
-      error.textContent = 'Could not load this file. Choose a valid, compatible Space Commander JSON save.'
+      error.textContent = 'Could not load this file. Choose a valid, compatible Space Commander JSON save. For older games, clear pending weapons and energy decisions in the original version and save again.'
       return
     }
     if (!dialog.open || input.files?.[0] !== file) return

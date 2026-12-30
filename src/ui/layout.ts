@@ -53,21 +53,62 @@ export function save(layout: Layout | null, warn: (s: string) => void) {
 }
 
 const progressKey = 'space-commander.run.v1'
+let lastSnapshot: string | null = null
+let savedLayout: string | null = null
+let protectedSave = false
+
+function backup(raw: string, warn: (s: string) => void) {
+  protectedSave = true
+  const base = progressKey + '.pre-components'
+  let key = base
+  for (let n = 2; localStorage.getItem(key) && localStorage.getItem(key) !== raw; n++) key = base + '.' + n
+  localStorage.setItem(key, raw)
+  protectedSave = false
+  warn('Previous run backed up as ' + key + '. Battery and laser stores are capped at the new limits.')
+}
+
 export function loadProgress(layout: Layout, warn: (s: string) => void) {
   try {
     const raw = localStorage.getItem(progressKey)
-    if (raw) return decodeRun(raw, layout)
+    if (raw) {
+      lastSnapshot = raw
+      savedLayout = localStorage.getItem(key)
+      let backedUp = false
+      try {
+        if (JSON.parse(raw).rules < 11) {
+          backup(raw, warn)
+          backedUp = true
+        }
+        return decodeRun(raw, layout)
+      } catch (error) {
+        if (!backedUp && !protectedSave) backup(raw, warn)
+        throw error
+      }
+    }
   } catch {
-    warn('Saved progress unavailable or incompatible. Starting from the saved layout.')
+    warn('Saved progress unavailable or incompatible. Restarting the saved layout. Use the original game version to recover incompatible orders.')
   }
 }
 
 export function saveProgress(run: Run | null, warn: (s: string) => void) {
   try {
-    if (run) localStorage.setItem(progressKey, encodeRun(run))
+    if (protectedSave) return warn('Could not back up the original run. Autosave is off. Use Save game.')
+    lastSnapshot = run ? encodeRun(run) : null
+    savedLayout = localStorage.getItem(key)
+    if (lastSnapshot) localStorage.setItem(progressKey, lastSnapshot)
     else localStorage.removeItem(progressKey)
   } catch {
     warn('Could not update saved progress. Reloading may lose changes.')
+  }
+}
+
+// Retain fractional work on reload without overwriting a different tab's game.
+export function checkpointOnExit(run: Run, warn: (s: string) => void) {
+  try {
+    if (lastSnapshot && localStorage.getItem(progressKey) === lastSnapshot &&
+      localStorage.getItem(key) === savedLayout) saveProgress(run, warn)
+  } catch {
+    warn('Storage unavailable. Progress may be lost.')
   }
 }
 

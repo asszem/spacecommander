@@ -3,9 +3,9 @@ import type { Ship } from '../simulation/state'
 import type { Setup } from '../config'
 export type Burn = { members: string[]; d: number; cruise?: boolean }
 export type Arrival = Burn & { key: string; at: number }
-export function arrivals(batch: Arrival[], units: Map<string, Ship>, s: Setup, tick: number, at: number) {
+export function arrivals(batch: Arrival[], units: Map<string, Ship>, s: Setup, tick: number, at: number, alive = (u: Ship) => u.e > 0) {
   const key = new Map([...units].map(([id, ship]) => [ship, id]))
-  const board = new Map([...units.values()].filter((u) => u.e).map((u) => [u.p.i, u]))
+  const board = new Map([...units.values()].filter(alive).map((u) => [u.p.i, u]))
   const claims = new Map<number, Ship[]>(),
     moves = new Map<Ship, { a: Arrival; p?: Cell }>()
   const blocked = new Set<Arrival>(),
@@ -18,7 +18,7 @@ export function arrivals(batch: Arrival[], units: Map<string, Ship>, s: Setup, t
         continue
       }
       const p = step(u.p, a.d)
-      if (!u.e || !p) blocked.add(a)
+      if (!alive(u) || !p) blocked.add(a)
       moves.set(u, { a, p })
     }
   // Prune entire dependency chains before drawing and again after contested claims.
@@ -76,7 +76,7 @@ export function arrivals(batch: Arrival[], units: Map<string, Ship>, s: Setup, t
   }
   prune()
   return [...moves]
-    .filter(([u]) => u.e)
+    .filter(([u]) => alive(u))
     .map(([u, { a, p }]) => {
       const note = odds.get(u)
       if (blocked.has(a)) {

@@ -83,14 +83,13 @@ export function location(run: Run, raw: string, urgent: boolean): Preview {
       : u.queue.some(persistent)
         ? ' · Queued behind continuous order · use ! to clear the queue'
         : '')
-  const cost = ahead.length + copy.left
+  const cost = (ahead.length + copy.left)*run.systems.movement
   const note =
     error ??
     (copy.path?.length ? ' → ' + hex(copy.path.at(-1)!) : '') +
       ' · ' +
       cost +
-      ' energy' +
-      (cost >= u.e ? (persistent(order) ? ' · Safety stop' : ' · Fatal step ' + u.e) : '')
+      ' energy before production'
   return {
     u,
     text: text + note,
@@ -99,7 +98,6 @@ export function location(run: Run, raw: string, urgent: boolean): Preview {
     patrolStart: patrol ? ahead.length : undefined,
     route: [...ahead, ...(copy.path ?? [])],
     approach: copy.approach ? ahead.length + copy.approach : 0,
-    danger: u.e,
     issuedOrders: [order],
     commit: mode => issueNavigation(run, u, [order], urgent, mode),
   }

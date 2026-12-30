@@ -7,7 +7,7 @@ export function resolveMoves(ships: Pilot[], layout: Layout, at: number) {
   const batch = ships.flatMap(({ action }) =>
     action?.move && action.at === at && !layout.rocks.includes(action.to?.i ?? -1) ? [action.move] : [],
   )
-  return arrivals(batch, new Map(ships.map((u) => [identity(u), u])), { ...defaults, seed: layout.seed }, at, at)
+  return arrivals(batch, new Map(ships.map((u) => [identity(u), u])), { ...defaults, seed: layout.seed }, at, at, () => true)
 }
 
 // Resolve scheduled steps on copies so previewing a draw cannot spend wait bonuses or change headings.
@@ -18,7 +18,7 @@ export function movingShips(ships: Pilot[], layout: Layout) {
   const copies = ships.map((u) => ({ ...u, nav: u.nav && { ...u.nav } }))
   for (const at of [...deadlines].sort((a, b) => a - b)) {
     for (const { u, p } of resolveMoves(copies, layout, at)) {
-      if (!p || !--u.e) continue
+      if (!p) continue
       u.p = p
       moving.add(identity(u as Pilot))
     }

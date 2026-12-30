@@ -1,9 +1,9 @@
+import { components, speed } from '../simulation/components'
 import { scheduledOrders } from '../simulation/groupOperations'
 import { busy } from '../simulation/lasers'
 import { weaponStatus } from '../simulation/weaponOrders'
 import { commandGuide, guideText, selectionHelp, helpTopics } from './help'
 import { intervalLabel } from '../simulation/obstruction'
-import { match } from '../config'
 import { describe, hex, type Pilot, type Report, type Run } from '../simulation/sandbox'
 import { orderMap } from './orderMap'
 import type { Preview } from './sandbox'
@@ -30,18 +30,20 @@ export function shipDetails(u: Pilot, paused: boolean) {
           ? 'Braking'
           : u.held
             ? 'On hold'
-            : u.recover
-              ? 'Recharging to ' + match.recoveryReserve
-              : u.rest || u.action?.kind === 'retry'
-                ? 'Waiting'
-                : u.action?.kind === 'rest'
-                  ? active?.follow
-                    ? 'Adjacent · Recharging'
-                    : 'Idle · Recharging'
-                  : 'In progress'
+            : u.rest || u.action?.kind === 'retry'
+              ? 'Waiting'
+              : u.action?.kind === 'rest'
+                ? active?.follow
+                  ? 'Adjacent'
+                  : 'Idle'
+                : 'In progress'
   const items = [
+    'Hull ' + u.hull + ' · Shield ' + u.shield,
     u.e + ' energy',
-    u.weapons.length || u.charge || u.chargeTarget ? (u.weapons.length ? 'WQ1 · ' : '') + weaponStatus(u) : '',
+    ...components.filter((k) => u.integrity[k] < 100).map((k) => k + ' ' + u.integrity[k] + '%'),
+    u.weapons.length || u.charge || u.chargeTarget
+      ? (u.weapons.length ? 'WQ1 · ' : '') + weaponStatus(u)
+      : '',
     u.duty === 'now'
       ? 'Individual assignment'
       : u.duty
@@ -58,7 +60,22 @@ export function shipDetails(u: Pilot, paused: boolean) {
 function summary(u: Pilot, run: Run) {
   const [active, ...remaining] = orderMap(run, u)
   const lines = [`We are at ${hex(u.p)} with ${u.e} energy remaining.`]
-  if ((u.charge || u.chargeTarget) && !u.weapons.length) lines.push(weaponStatus(u))
+  const r = run.systems
+  lines.push(
+    `Our hull is at ${u.hull}/${r.hull} and our shield is at ${u.shield}/${r.shield}.`,
+    `Our reactor produces ${(r.production * u.integrity.Reactor) / 100} energy per tick. We reserve ${r.movement} for a step, then alternate ready laser and shield transfers when power is scarce.`,
+    `Our travel speed is ${speed(u, r)}%. We can charge ${(r.charging * u.integrity.Weapons) / 100} laser points and restore ${(r.recovery * u.integrity['Shield generator']) / 100} shield points per tick.`,
+    components.every((k) => u.integrity[k] === 100)
+      ? 'All four systems are at 100% integrity.'
+      : 'Component integrity · ' +
+          components
+            .map((k) => k + ' ' + (u.integrity[k] ? u.integrity[k] + '%' : 'disabled (0%)'))
+            .join(' · '),
+  )
+  if (!u.e && !u.integrity.Reactor) lines.push('We have no power for movement, charging or shield recovery.')
+  if (!u.weapons.length) lines.push(weaponStatus(u))
+  if (u.weapons.length || !u.chargeTarget)
+    lines.push('Automatic laser refill is ' + (u.chargeTarget ? 'set to ' + u.chargeTarget : 'off') + '.')
   if (u.weapons.length) {
     lines.push(
       'Here is our weapon queue.\n' +
@@ -69,7 +86,7 @@ function summary(u: Pilot, run: Run) {
               (i + 1) +
               ' · ' +
               (i
-                ? (s.target ? 'Fire ' + s.target : 'Charge') +
+                ? (s.target ? 'Fire ' + s.target + (s.focus ? ' Focus ' + s.focus : '') : 'Charge') +
                   (s.power === 'stored' ? ' · stored charge' : ' P' + s.power)
                 : weaponStatus(u)),
           )
@@ -101,13 +118,19 @@ function summary(u: Pilot, run: Run) {
   else if (u.action?.kind === 'yield') lines.push('We are waiting for another ship to take position.')
   else if (u.action?.kind === 'brake') lines.push('We are braking.')
   else if (u.held) lines.push('We are holding position until you tell us to resume.')
-  else if (busy(u) && u.action?.kind === 'rest')
+  else if (u.powerBlock) lines.push(u.powerBlock)
+  else if (u.queue[0]?.left && u.e < r.movement && !u.action?.move)
+    lines.push(
+      u.integrity.Reactor
+        ? 'We are waiting for enough energy to move.'
+        : 'We cannot move. Our reactor is disabled and we lack power.',
+    )
+  else if (busy(u) && u.action?.kind === 'rest' && u.integrity.Weapons && (u.e || u.integrity.Reactor))
     lines.push(
       u.weapons[0]?.target
         ? 'We are stationary while we prepare to fire.'
         : 'We are stationary while we charge the laser.',
     )
-  else if (u.recover) lines.push(`We are recharging to ${match.recoveryReserve} energy.`)
   else if (u.action?.kind === 'retry') {
     lines.push('We are waiting for the route to clear.')
     if (u.action.reportEveryMs)
@@ -115,22 +138,18 @@ function summary(u: Pilot, run: Run) {
   } else if (u.rest) lines.push('We are waiting before trying again.')
   else if (u.action?.kind === 'rest')
     lines.push(
-      u.queue[0]?.follow
-        ? `We are recharging alongside ${u.queue[0].follow}.`
-        : 'We are idle and recharging.',
+      u.queue[0]?.follow ? `We are holding position alongside ${u.queue[0].follow}.` : 'We are idle.',
     )
   else lines.push('We are underway.')
   if (u.interrupt)
-    lines.push(
-      active && !u.held ? 'We will switch orders after this step.' : 'We will stop after this step.',
-    )
+    lines.push(active && !u.held ? 'We will switch orders after this step.' : 'We will stop after this step.')
   if (remaining.length)
     lines.push(
       'We have queued these orders.\n' +
         remaining.map((o) => 'NQ' + (o.index + 1) + ' · ' + o.description).join('\n'),
     )
   else if (!u.weapons.length) lines.push('No further orders are queued.')
-  return lines.join(' ')
+  return lines.join('\n')
 }
 
 export function statusRequest(group: boolean, count: number) {

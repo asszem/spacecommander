@@ -1,5 +1,5 @@
 {
-  "version": 10,
+  "version": 11,
   "columns": 16,
   "rows": 11,
   "players": 4,
@@ -8,7 +8,6 @@
   "seed": "ORION-42",
   "limit": 600,
   "tickMs": 900,
-  "recoveryReserve": 12,
   "obstacleWaitTicks": 3,
   "groupWaitTicks": 30,
   "reportCooldown": 2000,

@@ -46,7 +46,7 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
     for (const [i, p] of route.entries()) {
       const obstacle = run.obstacle(p, u)
       const color =
-        obstacle || i + 1 >= u.e
+        obstacle
           ? '#ff846e'
           : i < (draft ? ((order ?? preview).approach ?? 0) : (u.queue[0]?.approach ?? 0))
             ? '#dd96ff'
@@ -57,7 +57,7 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
       line(last, p, color, 0.055)
       if (patrolStart !== undefined && i >= patrolStart) patrolArrow(last, p, color)
       else dot(p.x, p.y, 0.1, color)
-      if (obstacle || i === route.length - 1 || i + 1 === u.e) {
+      if (obstacle || i === route.length - 1) {
         dot(p.x, p.y, 0.7, color + '20')
         c.strokeStyle = color
         c.lineWidth = 0.06
@@ -230,6 +230,16 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
       c.font = 'bold .29px system-ui'
       c.strokeText(label, 0, -0.33, 1.25)
       c.fillText(label, 0, -0.33, 1.25)
+    }
+    // Paired left/right gauges leave the nose and group labels clear.
+    for (const [x, fraction, color] of [
+      [-0.62,u.hull/run.systems.hull,u.hull<=run.systems.hull/4?'#ff785f':'#88f2b0'],
+      [0.62,u.shield/(run.systems.shield || 1),'#71bcff'],
+    ] as const) {
+      c.fillStyle = '#283647'
+      c.fillRect(x-0.052,-0.32,0.104,0.64)
+      c.fillStyle = color
+      c.fillRect(x-0.052,0.32-fraction*0.64,0.104,fraction*0.64)
     }
     c.font = 'bold .4px system-ui'
     c.fillStyle = u.e <= 5 ? '#ff9672' : '#edf6ff'

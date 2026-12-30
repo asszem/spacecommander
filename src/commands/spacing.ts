@@ -147,7 +147,6 @@ export function shortcuts(input: string, alertChoices?: string[]) {
   if (!reply || !alertChoices) return input
   const matches = matchingReplies(alertChoices, reply[2])
   if (matches.length === 1) return reply[1] + ' ' + matches[0].toLowerCase()
-  if (reply[2] === 'rem') return reply[1] + ' remain'
   if (reply[2] === 's') return reply[1] + ' stop'
   return input
 }

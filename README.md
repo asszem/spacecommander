@@ -1,6 +1,6 @@
 # Space Commander
 
-[009 Phase A](prompts/009-command-hierarchy.md) command hierarchy for the [008 Phase A](prompts/008-fire.md) laser combat sandbox with [007 Phase A](prompts/007-players-and-ownership.md) local players and [006 Phase A](prompts/006-continuous-navigation-and-persistent-orders.md) superseding the timing and order rules in [mechanics 0.1.2](docs/game-mechanics-plan.md). Use Node 26 and npm (tested with 26.15 and 12.2).
+[010 Phase A](prompts/010-ship-components.md) adds ship systems to the continuous human-controlled sandbox. See [mechanics](docs/game-mechanics-plan.md#7-laser-combat-in-the-continuous-sandbox) and the [command guide](docs/commands.md). Use Node 26 and npm (tested with 26.15 and 12.2).
 
 ```sh
 npm ci
@@ -21,17 +21,17 @@ Reload restores the active player and private channels. Restart keeps the roster
 
 **Load game** pauses play while you choose a file. Confirm to replace the current game and local autosave. The saved clock resumes only if it was running when saved. Cancel or choose another file if validation fails. Unsubmitted input and open menus are not saved.
 
+Rules 11 adds hull, shield, component health, fractional work and allocation state. Older autosaves are copied under `space-commander.run.v1.pre-components` before conversion. Battery, stored laser and refill levels are capped at the new capacities. Pre-9 runs start with a full laser and automatic charging. Compatible version 10 stored shots keep their amounts. Incompatible pending charges, oversized shots, lethal approvals and low-energy decisions require the old version. Use the original file there, clear incompatible work, stop any unaffordable step and export again. For a backed-up autosave, restore its raw value to `space-commander.run.v1` with the matching original layout in the old version. The current game falls back to the authored layout if autosave migration fails. File imports leave the current game untouched on failure.
+
 ## Fire!
 
-Place an asteroid to the east of S1 on the same row. Try `S1WFO1P60` and `S1WFO1P40` and resume with `E`. The two hits destroy a fresh asteroid. Restart restores it. Use `S1WQ` to inspect shots and `S1WD` to return stored energy immediately.
-
-Try `S1FFC1P30` with a second player. Your ship follows C1, turns its nose while moving and fires once when aligned. Free energy and stored charge appear below the hull, separated by a vertical bar. Only free energy absorbs hits. Follow continues until interrupted or the target is destroyed. See [lasers and the weapon queue](docs/commands.md#lasers-and-the-weapon-queue).
+Place Anna’s S1 east of Captain’s S1. From Captain’s seat, `S1FFC1` follows Anna and fires once. Check `S1WQ` as the laser refills and try `S1WFC1FE` to target the engines. Press **Shift+Enter** to submit and clear. The left gauge shows hull and the right gauge shows shield. The numbers below the ship show free energy and stored laser charge. `S1S` reports the effects of damage. See [lasers and the weapon queue](docs/commands.md#lasers-and-the-weapon-queue).
 
 ## Command Panel
 
 Type `S1` to inspect Status, Navigation, Weapons, Management and Help. Follow and Fire appears when a target is available. Use Tab or Shift+Tab to cycle and Space to accept. Enter submits a complete order. Space in an empty field pauses or resumes.
 
-Try `S1NTE3` or use the keypad after `S1N`. Charge while traveling with `S1WCP100`, inspect `S1NQ` and `S1WQ`, then fire stored energy east with `S1WFE`. Use `G1MAA` to form a group and `G1NTW2` to travel west. See the [command reference](docs/commands.md) for plotting, alerts, queue controls and migration from 008.
+Try `S1NTE3` or use the keypad after `S1N`. Charge while traveling with `S1WC10`, inspect `S1NQ` and `S1WQ`, then fire stored energy east with `S1WFE`. Use `G1MAA` to form a group and `G1NTW2` to travel west. See the [command reference](docs/commands.md) for plotting, alerts, queue controls and migration from 008.
 
 ## Operate the battle
 
@@ -91,6 +91,7 @@ Edit JSON in `configuration/` and rebuild. Startup and tests use `src/config.ts`
 
 | File | Settings |
 | --- | --- |
+| ships.json | Sandbox hull, battery, laser and shield capacities, production, transfer rates, step cost and damage ratios. See [units and limits](docs/game-mechanics-plan.md#7-laser-combat-in-the-continuous-sandbox). |
 | match.json | Board dimensions (150–200 cells), players 2–6, ships 1–10, energy 1–500, seed of 1–32 letters/digits/underscores/hyphens, 1–5000 ticks, tick length in ms |
 | combat.json | Pierce or Refund, subtick timing, crew bonuses and alert thresholds. See [rules](docs/rules.md). |
 | ai.json | Default fire policy and doctrine overrides, AI burst and volley limits, doctrine and tactic descriptions, preferred range, dwell, inactivity threshold, policy bonus, variation and adaptation |

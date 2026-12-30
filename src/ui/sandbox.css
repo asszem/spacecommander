@@ -453,6 +453,10 @@ aside section:has(#switch-draft:not([hidden])) .command-suggestions {
   scrollbar-width: thin;
   color: #d3e6ee;
 }
+/* Keep contact readings visible while the longer order details scroll. */
+.assistant-briefing > .note:has(+ .note) {
+  flex: none;
+}
 .assistant-briefing:has(.warning) {
   background: #302719;
   border-color: #eab453;

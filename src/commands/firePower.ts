@@ -15,7 +15,7 @@ export function firePower(input: string) {
 }
 
 export function fireSummary(ships: Pilot[], power?: string, estimate = (u: Pilot) => u.charge) {
-  const charge = ships.map(u => u.id + ' has ' + u.charge + ' stored.').join(' ')
+  const charge = ships.map((u) => u.id + ' has ' + u.charge + ' stored.').join(' ')
   if (ships.length < 2) return charge
   const value = !power || power === 'Full' || power === 'Stored charge' ? 'stored' : power
   let total = 0
@@ -26,4 +26,20 @@ export function fireSummary(ships: Pilot[], power?: string, estimate = (u: Pilot
     total += amount
   }
   return charge + ' Total potential damage' + (power ? '' : ' at full power') + ' is ' + total + '.'
+}
+
+// A suffix can follow a ship ID or its optional power. Full and directions
+// remain unambiguous in the power and target positions.
+export function focusSuffix(args: string) {
+  const match =
+    /^(.*((?:s(?:h(?:ip?)?)?|c)\s*\d+)(?:\s*p(?:o(?:w(?:er?)?)?)?\s*(?:\d+%?|f(?:u(?:ll?)?)?))?)\s*(f.*)$/i.exec(
+      args,
+    )
+  if (!match) return
+  const [, before, id, suffix] = match
+  const target = id
+    .toUpperCase()
+    .replace(/^SH(?:IP?)?/, 'S')
+    .replace(/\s/g, '')
+  return { before, target, suffix }
 }
