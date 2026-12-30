@@ -1,8 +1,9 @@
+import { type RecipientPicker, recipientPicker } from './ui/recipient'
 import { CommandBack } from './ui/commandBack'
 import { commandResult } from './ui/commandDetails'
 import { portraits } from './rendering/kavics'
 import { contactPrefix, playerPrefix } from './commands/player'
-import { commandInk } from './ui/tint'
+import { commandInk, tintIds } from './ui/tint'
 import { identity } from './simulation/players'
 import { playerControls, placementOwner, showRoster } from './ui/players'
 import { groupAddress } from './commands/groupAddress'
@@ -28,6 +29,9 @@ import { cells, type Cell } from './board'
 const target = new Target()
 const commandBack = new CommandBack()
 let cycleStart = ''
+let picker: RecipientPicker | undefined
+let spaceDraft: string | undefined
+let resultDraft = ''
 const el = (id: string) => document.getElementById(id)!
 const input = el('command') as HTMLInputElement,
   chat = el('chat'),
@@ -66,6 +70,9 @@ function prepareCrews() {
 function resetInput(channel = '') {
   lastResult = ''
   commandBack.reset()
+  picker = undefined
+  spaceDraft = undefined
+  resultDraft = ''
   direct = channel
   chat.classList.toggle('direct', !!direct)
   el('channel').textContent = direct ? 'Direct Comm Channel' : 'Crew channel'
@@ -117,6 +124,7 @@ function renderChat(latest = false) {
       item,
       (ref) => {
         if (run.crew !== crew) return
+        picker = undefined
         input.value = ref + ' '
         input.dispatchEvent(new Event('input'))
         input.focus()
@@ -163,7 +171,33 @@ function paint() {
 function readCommand(value: string) {
   return direct ? directPreview(run, direct, value) : parse(run, value)
 }
+function enterAction() {
+  if (picker || !input.value.trim() || (preview.contactName && preview.completion)) return
+  const toggleHexes = !direct && input.value.trim().toLowerCase() === 'h'
+  return preview.commit || preview.execute || preview.comm || toggleHexes ? 'execute' : 'back'
+}
+
+function backOneLevel() {
+  input.value = commandHistory.browsing
+    ? commandHistory.finish()
+    : commandBack.back(input.value, run, direct)
+  input.dispatchEvent(new Event('input'))
+}
+
 function interpret() {
+  const draftLabel = el('switch-draft')
+  if (draftLabel.hidden === !!picker) {
+    draftLabel.hidden = !picker
+    draftLabel.textContent = picker?.draft ?? ''
+    if (picker) tintIds(draftLabel, true)
+    input.placeholder = picker ? 'Ship or group…' : direct ? 'Order ' + direct + ' or type Close…' : 'Type an order…'
+  }
+  if (picker) {
+    preview = picker.preview(run, input.value)
+    paintInput()
+    showHint(el('hint'), run, preview, input.value, [], 0, preview.text)
+    return
+  }
   if (!input.value) commandBack.reset()
   const atBottom = chat.scrollHeight - chat.clientHeight - chat.scrollTop < 10
   const draft = direct ? addressed(input.value, direct) : input.value
@@ -205,7 +239,7 @@ function interpret() {
   const alert = alertId && bindings.get(alertId)
   if (alert && !alert.answered && !alert.members && (!direct || alert.ship.id === direct))
     preview.alertSender = alert.ship
-  if (input.value) {
+  if (input.value && input.value !== resultDraft) {
     inspected = []
     lastResult = ''
   }
@@ -217,7 +251,7 @@ function interpret() {
   if (preview.u) selected = preview.u.id
   const ship = run.fleet.find((u) => u.id === selected) ?? run.fleet[0]
   showShip(el('orders'), ship, run.paused)
-  showHint(el('hint'), run, preview, expanded, cycle, index, lastResult)
+  showHint(el('hint'), run, preview, expanded, cycle, index, lastResult, enterAction())
   if (atBottom) chat.scrollTop = chat.scrollHeight
   paint()
 }
@@ -277,12 +311,27 @@ window.addEventListener(
 )
 
 document.addEventListener('keydown', (e) => {
-  if (e.code !== 'Space' || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
+  if (picker || e.code !== 'Space' || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
   if (e.target !== document.body && (e.target !== input || input.value)) return
   e.preventDefault()
   if (!e.repeat) pause(!run.paused)
 })
-function submit(value: string, clicked = false) {
+function submit(value: string, clicked = false, clear = false) {
+  if (picker && !clicked) {
+    const id = picker.selection(run, value)
+    if (!id) return
+    const draft = picker.replace(id)
+    picker = undefined
+    if (direct) {
+      resetInput(id)
+      renderChat(true)
+    }
+    commandBack.reset()
+    input.value = draft
+    input.dispatchEvent(new Event('input'))
+    input.focus()
+    return
+  }
   input.focus()
   cycle = []
   if (!direct && value.trim().toLowerCase() === 'h') {
@@ -353,12 +402,14 @@ function submit(value: string, clicked = false) {
   }
   if (!cmd.commit) {
     if (clicked) add(cmd.text)
-    else {
-      input.value = direct ? value : value.replace(hexPrefix, '')
-      interpret()
-    }
+    else if (!clear && enterAction() === 'back') backOneLevel()
+    else interpret()
     return
   }
+  // Only keep the active hierarchy. Never put completed batch orders back in the input.
+  const retain = !clicked && !clear && !cmd.execute && !cmd.report && (direct || cmd.path) &&
+    splitOrders(value, run.groups).length === 1
+  const parent = retain ? commandBack.back(value, run, direct) : ''
   const results: string[] = []
   for (const order of cmd.batch ?? [cmd]) {
     const ack = order.commit!()
@@ -375,7 +426,7 @@ function submit(value: string, clicked = false) {
   if (!clicked) {
     inspected = cmd.statusIds ?? []
     target.clear()
-    input.value = ''
+    input.value = resultDraft = parent
     bindings.clear()
   }
   if (cmd.execute) pause(false, lastResult)
@@ -388,6 +439,13 @@ function submit(value: string, clicked = false) {
   else chat.scrollTop = chat.scrollHeight
 }
 input.oninput = (event) => {
+  if (picker) return interpret()
+  if (resultDraft) {
+    inspected = []
+    lastResult = ''
+    resultDraft = ''
+  }
+  if (!(event instanceof InputEvent) || event.data !== ' ') spaceDraft = undefined
   commandHistory.finish()
   // Select only on entry into rename mode. Deletion and cursor edits stay native.
   const tail = splitOrders(direct ? addressed(input.value, direct) : input.value, run.groups).at(-1)!
@@ -409,6 +467,45 @@ input.oninput = (event) => {
 }
 input.onkeydown = (e) => {
   if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return
+  const previousSpace = spaceDraft
+  spaceDraft = undefined
+  if (e.key === 'Escape' && (picker || e.shiftKey)) {
+    e.preventDefault()
+    if (e.repeat) return
+    input.value = e.shiftKey ? '' : picker!.draft
+    picker = undefined
+    inspected = []
+    lastResult = ''
+    input.dispatchEvent(new Event('input'))
+    return
+  }
+  if (picker) {
+    if (e.key === 'Tab') {
+      e.preventDefault()
+      input.value = picker.tab(run, input.value, e.shiftKey)
+      interpret()
+    }
+    if (e.key === 'Enter' && e.repeat) e.preventDefault()
+    return
+  }
+  if (e.key === 'Enter' && e.shiftKey) {
+    e.preventDefault()
+    if (!e.repeat) submit(input.value, false, true)
+    return
+  }
+  if (e.key === ' ' && !e.repeat && input.value && input.selectionStart === input.value.length) {
+    const next = previousSpace && recipientPicker(run, previousSpace, direct)
+    if (next) {
+      e.preventDefault()
+      picker = next
+      cycle = []
+      target.clear()
+      input.value = ''
+      interpret()
+      return
+    }
+    spaceDraft = input.value
+  }
   if (e.key === ' ' && cycle.length) {
     e.preventDefault()
     if (cycle[index].label === 'Ship' && input.value.endsWith('Ship')) input.value += ' '
@@ -425,7 +522,7 @@ input.onkeydown = (e) => {
     const result = target.move(e, input, preview, run)
     if (result !== undefined) {
       commandHistory.finish()
-      if (result) showHint(el('hint'), run, { ...preview, note: result }, input.value)
+      if (result) showHint(el('hint'), run, { ...preview, note: result }, input.value, [], 0, '', enterAction())
       else {
         if (direct) input.value = withoutAddress(input.value)
         commandBack.remember(before, input.value, run, direct)
@@ -454,12 +551,7 @@ input.onkeydown = (e) => {
       inspected = []
       interpret()
     } else if (!input.value) el('restart').focus()
-    else {
-      input.value = commandHistory.browsing
-        ? commandHistory.finish()
-        : commandBack.back(input.value, run, direct)
-      input.dispatchEvent(new Event('input'))
-    }
+    else backOneLevel()
   }
   if (e.key === 'Tab') {
     e.preventDefault()

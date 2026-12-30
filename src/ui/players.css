@@ -88,10 +88,35 @@ aside h2 {
 .owned {
   border-radius: 3px;
 }
-.command-field {
-  position: relative;
+.command-entry {
   min-width: 0;
   flex: 1;
+}
+.command-field {
+  display: block;
+  position: relative;
+}
+#switch-draft:not([hidden]) {
+  display: block;
+  padding: 9px 12px;
+  font: 14px/1.4 monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 7em;
+  overflow: auto;
+  border-bottom: 1px solid #364d68;
+}
+.command-entry:has(#switch-draft:not([hidden])) {
+  background: #070f1e;
+  border: 1px solid #364d68;
+  border-radius: 7px;
+}
+.command-entry:has(#switch-draft:not([hidden])):focus-within {
+  outline: 2px solid var(--cyan);
+}
+#switch-draft:not([hidden]) + .command-field input {
+  outline: none;
+  border-color: transparent;
 }
 #command-ink {
   position: absolute;

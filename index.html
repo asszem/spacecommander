@@ -43,15 +43,18 @@
       <section>
         <div id="hint" aria-live="polite"></div>
         <form>
-          <span class="command-field"><input
-            aria-describedby="hint"
-            id="command"
-            aria-label="Command"
-            placeholder="Type an order…"
-            autocomplete="off"
-            spellcheck="false"
-            autofocus
-          /></span><button aria-label="Send order">↵</button>
+          <span class="command-entry">
+            <span id="switch-draft" hidden></span>
+            <span class="command-field"><input
+              aria-describedby="hint switch-draft"
+              id="command"
+              aria-label="Command"
+              placeholder="Type an order…"
+              autocomplete="off"
+              spellcheck="false"
+              autofocus
+            /></span>
+          </span><button aria-label="Send order">↵</button>
         </form>
       </section>
     </aside>

@@ -2,7 +2,11 @@
 
 Type a command in the Command Input and press **Enter**. Commands and shortcuts start with a capital letter. Input is case-insensitive. **Tab** cycles through suggestions, **Shift+Tab** cycles backward, and **Space** accepts the highlighted suggestion. Press **Enter** directly after a shortcut or an unambiguous command prefix. Required arguments still apply. Explicit shortcuts take priority.
 
-**Escape** goes back one level in the current draft. For example, `S1 Navigation Travel` returns to `S1 Navigation`, then `S1`, then an empty input. Compact shortcuts work the same way. Earlier orders in a batch stay intact. While browsing history, Escape restores the draft you were editing.
+The green **Enter to execute** hint appears when the draft is ready, including when optional choices remain. **Enter** sends a ship or group order and goes back one level, just like Escape. For example, `S1NTE2` returns to `S1NT`. Completed batches, alert replies and global commands clear the draft. **Shift+Enter** executes and clears. **Shift+Escape** clears without sending.
+
+Press **Space twice** at the end of an addressed draft to change its recipient. The original draft stays visible above the recipient search in the input box. Suggestions omit current recipients. Type a ship or group ID or a unique name, or cycle matches with Tab and Shift+Tab. Enter confirms the switch without executing. Escape restores the original draft. For example, switch `S1 Navigation Travel East 2` to `G2` to get `G2 Navigation Travel East 2`. Only the last order in a batch changes. In direct communication the channel changes with the recipient.
+
+**Escape** goes back one level in the current draft. When the hint says **Esc/Enter to go back**, Enter does the same without submitting anything. For example, `S1 Navigation Travel` returns to `S1 Navigation`, then `S1`, then an empty input. Compact shortcuts work the same way. Earlier orders in a batch stay intact. While browsing history, Escape restores the draft you were editing.
 
 Command Details explains the current menu and the option highlighted with Tab. After Enter, it shows the result or points to a longer report in chat. Start a new command or press Escape to clear the confirmation. An order can still be waiting in a queue after submission.
 
@@ -48,7 +52,7 @@ The **Command Panel** is the area below the Crew channel where you enter and rev
 
 ## Command hierarchy
 
-Enter a live address alone for Status. Select a system to see its actions. Enter on a system leaves the draft open. For example, type `S1`, then `N`, then `T`. The expanded form is `S1 Navigation Travel`. The same paths work with G1. Only available choices appear.
+Enter a live address alone for Status. Select a system to see its actions. Enter on a system returns to the selected address. For example, type `S1`, then `N`, then `T`. The expanded form is `S1 Navigation Travel`. The same paths work with G1. Only available choices appear.
 
 | Selection | Shortcut | Next actions in order |
 | --- | --- | --- |

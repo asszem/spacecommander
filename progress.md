@@ -71,3 +71,6 @@ M1 · 006 Phase A
 - Multiselect management. Comma-separated previews, membership-aware Add and Transfer, and Create with an unused ID suggestion. Preserved Combine and retain orders on joint MCr.
 - Escape now steps back through command levels while preserving earlier orders, typed shortcuts and history drafts. Verified 183 tests, build, lint and Chromium keyboard flows.
 - Transfer creates missing groups on submission. Navigation shows memberships and multi-ship Leave skips ungrouped ships. Verified 185 tests, lint, build and browser flows.
+- Enter steps back after single ship and group orders. Shift+Enter submits and clears, Shift+Escape clears, and Double Space switches recipient without sending. Added the green execution hint. Verified 187 tests and production browser flows.
+- Double Space keeps the original order visible inside the field and excludes current recipients from matches and Tab cycling. Verified 188 tests and production browser checks.
+- Incomplete commands now show Esc/Enter to go back and use the same parent navigation on Enter and Escape. Verified 188 tests, build, lint and production Chromium.

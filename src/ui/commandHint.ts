@@ -99,6 +99,19 @@ export function showHint(
   cycle: Choice[] = [],
   index = 0,
   result = '',
+  action?: 'execute' | 'back',
+) {
+  renderHint(target, run, preview, input, cycle, index, result)
+  if (action) {
+    const hint = document.createElement('span')
+    hint.className = action === 'execute' ? 'suggestion ready' : 'suggestion'
+    hint.textContent = action === 'execute' ? 'Enter to execute' : 'Esc/Enter to go back'
+    target.insertBefore(hint, target.querySelector('.note'))
+  }
+}
+
+function renderHint(
+  target: HTMLElement, run: Run, preview: Preview, input: string, cycle: Choice[], index: number, result: string,
 ) {
   target.replaceChildren()
   function recognizedLabel(value: string) {

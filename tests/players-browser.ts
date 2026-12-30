@@ -11,7 +11,7 @@ export async function playersBrowser(page: Page) {
   const advance = (n: number) => page.evaluate((n) => Reflect.get(window, 'advanceTime')(n), n)
   const send = async (command: string) => {
     await input.fill(command)
-    await input.press('Enter')
+    await input.press('Shift+Enter')
     assert.equal(await input.inputValue(), '', command)
   }
   async function place(i: number, owner?: string) {
@@ -77,10 +77,12 @@ export async function playersBrowser(page: Page) {
   await page.locator('aside').screenshot({ path: '/tmp/007-input.png' })
   await input.press('Enter')
   assert.deepEqual((await state()).ships[0].queue, ['Follow C1'])
+  assert.equal(await input.inputValue(), 'S1 Navigation Follow')
+  await input.press('Shift+Escape')
   assert.equal(await page.locator('#hint .missing').filter({ hasText: 'Player' }).locator('kbd').textContent(), 'P')
   await input.fill('Player An')
   await input.press('Enter')
-  assert.equal(await input.inputValue(), 'Player An')
+  assert.equal(await input.inputValue(), 'Player')
   await input.press('Shift+Tab')
   assert.equal(await input.inputValue(), 'Player Anna ')
   await input.press('Enter')

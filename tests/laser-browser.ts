@@ -25,7 +25,7 @@ export async function laserBrowser(page: Page) {
     JSON.parse(await page.evaluate(() => Reflect.get(window, 'render_game_to_text')()))
   const send = async (raw: string) => {
     await input.fill(raw)
-    await input.press('Enter')
+    await input.press('Shift+Enter')
     assert.equal(await input.inputValue(), '', raw)
   }
   async function step(n: number) {

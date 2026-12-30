@@ -287,6 +287,9 @@ article.outgoing {
   border-radius: 4px;
   padding: 3px 6px;
 }
+.suggestion.ready {
+  color: #7ef0b1;
+}
 .note {
   width: 100%;
   font-size: 13px;
