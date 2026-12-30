@@ -170,7 +170,7 @@ export function inquiry(run: Run, input: string): Preview {
     u,
     guide: sections,
     statusIds: guide ? undefined : [u.id],
-    text: u.id + (guide ? ' · Ship commands' : ' · Ship status'),
+    text: guide ? 'Press Enter to see ship commands.' : 'Press Enter to see ship status.',
     sender: bridge(u),
     commit: () => (sections ? guideText(sections) : summary(u, run)),
   }

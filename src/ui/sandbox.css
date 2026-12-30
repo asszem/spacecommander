@@ -315,6 +315,9 @@ article.outgoing {
   font-weight: 700;
 }
 
+#hint kbd.id-shortcut {
+  box-shadow: 0 0 0 1px #000;
+}
 
 #chat span {
   font-weight: 650;

@@ -1,3 +1,4 @@
+import { commandResult } from './ui/commandDetails'
 import { portraits } from './rendering/kavics'
 import { contactPrefix, playerPrefix } from './commands/player'
 import { commandInk } from './ui/tint'
@@ -37,6 +38,7 @@ let fraction = 0,
   previous = performance.now()
 const bindings = new Map<string, Report | null>()
 let direct = ''
+let lastResult = ''
 let selected = 'S1'
 let inspected: string[] = []
 let mapped: MappedOrder[] = []
@@ -59,6 +61,7 @@ function prepareCrews() {
   }
 }
 function resetInput(channel = '') {
+  lastResult = ''
   direct = channel
   chat.classList.toggle('direct', !!direct)
   el('channel').textContent = direct ? 'Direct Comm Channel' : 'Crew channel'
@@ -197,7 +200,10 @@ function interpret() {
   const alert = alertId && bindings.get(alertId)
   if (alert && !alert.answered && !alert.members && (!direct || alert.ship.id === direct))
     preview.alertSender = alert.ship
-  if (input.value) inspected = []
+  if (input.value) {
+    inspected = []
+    lastResult = ''
+  }
   mapped =
     preview.u && preview.queueIndex !== undefined
       ? orderMap(run, preview.u).filter((order) => order.index === preview.queueIndex)
@@ -206,7 +212,7 @@ function interpret() {
   if (preview.u) selected = preview.u.id
   const ship = run.fleet.find((u) => u.id === selected) ?? run.fleet[0]
   showShip(el('orders'), ship, run.paused)
-  showHint(el('hint'), run, preview, expanded, cycle, index)
+  showHint(el('hint'), run, preview, expanded, cycle, index, lastResult)
   if (atBottom) chat.scrollTop = chat.scrollHeight
   paint()
 }
@@ -233,7 +239,8 @@ function restart(layout: Layout, restored?: Run) {
   refresh()
   input.focus()
 }
-function pause(value: boolean) {
+function pause(value: boolean, message = '') {
+  lastResult = message || (value ? 'The simulation paused.' : 'The simulation resumed.')
   cycle = []
   run.paused = value
   saveProgress(run, add)
@@ -277,6 +284,7 @@ function submit(value: string, clicked = false) {
     commandHistory.record(value.trim())
     input.value = ''
     toggleHexes()
+    lastResult = showHexes ? 'Hex numbers are visible.' : 'Hex numbers are hidden.'
     interpret()
     return
   }
@@ -296,6 +304,7 @@ function submit(value: string, clicked = false) {
       },
     )
     resetInput(closing ? '' : recipient)
+    lastResult = closing ? 'You are back on the crew channel.' : 'Direct channel open. Orders now go to ' + recipient + '.'
     refresh()
     saveProgress(run, add)
     chat.scrollTop = chat.scrollHeight
@@ -317,19 +326,24 @@ function submit(value: string, clicked = false) {
   }
   if (cmd.switchId !== undefined) {
     changePlayer(cmd.switchId)
+    lastResult = 'You are now commanding as ' + run.player.name + '.'
+    interpret()
     return
   }
   if (cmd.playerChoices && cmd.commit) {
     const ack = cmd.commit()
     run.crew.history.push({ sender: firstOfficer, ack, playerName: run.player.name })
     rosterChanged()
+    lastResult = ack
+    interpret()
     input.focus()
     return
   }
   if (cmd.execute && !cmd.batch) {
     input.value = ''
+    lastResult = run.paused ? 'The simulation resumed.' : 'The simulation is already running.'
     if (!run.paused) add('Simulation already running.')
-    pause(false)
+    pause(false, lastResult)
     return
   }
   if (!cmd.commit) {
@@ -340,8 +354,10 @@ function submit(value: string, clicked = false) {
     }
     return
   }
+  const results: string[] = []
   for (const order of cmd.batch ?? [cmd]) {
     const ack = order.commit!()
+    results.push(commandResult(order, ack))
     const sender = order.sender ?? order.report?.order.groupSender
     if (sender) run.crew.history.push({ sender, ack, guide: order.guide })
     else
@@ -349,13 +365,15 @@ function submit(value: string, clicked = false) {
         order.u ? { sender: bridge(order.u), ack: ack.replace(/^S\d+ (?:· )?/, '') } : ack,
       )
   }
+  if (cmd.execute) results.push('The simulation resumed.')
+  lastResult = results.length > 2 ? results[0] + ' See chat for the other orders.' : results.join(' ')
   if (!clicked) {
     inspected = cmd.statusIds ?? []
     target.clear()
     input.value = ''
     bindings.clear()
   }
-  if (cmd.execute) pause(false)
+  if (cmd.execute) pause(false, lastResult)
   else {
     saveProgress(run, add)
     refresh()
@@ -424,7 +442,8 @@ input.onkeydown = (e) => {
   if (e.key === 'Enter' && e.repeat) e.preventDefault()
   if (e.key === 'Escape' && !e.isComposing && !e.repeat) {
     e.preventDefault()
-    if (!input.value && inspected.length) {
+    if (!input.value && (inspected.length || lastResult)) {
+      lastResult = ''
       inspected = []
       interpret()
     } else if (!input.value) el('restart').focus()

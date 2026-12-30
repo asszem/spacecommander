@@ -1,3 +1,4 @@
+import { explainChoice, explainMenu } from './commandDetails'
 import { shortcut } from '../commands/hierarchy'
 import { tint, tintIds } from './tint'
 import { color } from '../rendering/arena'
@@ -65,11 +66,11 @@ function commandLabel(input: string): string {
 
 function markShortcut(span: HTMLElement, display: string, choice: Choice, paused: boolean) {
   const { label, topic, reply } = choice
-  const idNumber = /^[SCG](\d+)\b/i.exec(label)?.[1]
-  if (!idNumber && /^(?:\d|Group number|Distance|[SGOHA]\d+)/i.test(label)) return
+  const idKey = /^[SG]\d+\b/i.exec(label)?.[0] ?? /^C(\d+)\b/i.exec(label)?.[1]
+  if (!idKey && /^(?:\d|Group number|Distance|[SGOHA]\d+)/i.test(label)) return
   const word = label.toLowerCase()
   let key = label[0]
-  if (idNumber) key = idNumber
+  if (idKey) key = idKey
   else if (topic) key = topicKey(label, paused)
   else if (!reply && shortcut(label)) key = shortcut(label)!
   else if (/^Ship\d+$/.test(label)) key = label
@@ -95,6 +96,7 @@ export function showHint(
   input: string,
   cycle: Choice[] = [],
   index = 0,
+  result = '',
 ) {
   target.replaceChildren()
   function recognizedLabel(value: string) {
@@ -110,7 +112,8 @@ export function showHint(
     if (!text) return
     const span = document.createElement('span')
     span.className = kind
-    span.textContent = text
+    // Shared summaries can also come from queue, alert and status reports.
+    span.textContent = choice ? text : text.replaceAll(' · ', ' — ')
     if (kind === 'note' && preview.playerChoices && preview.commit) {
       const player = run.players.find((p) => p.id === preview.switchId)
       if (player) {
@@ -123,7 +126,9 @@ export function showHint(
     else {
       if (choice) markShortcut(span, text, choice, run.paused)
       if (choice && /^[SGC]\d+/i.test(choice.label)) {
-        tint(span.querySelector('kbd') ?? span, color(choice.label.split(' ')[0]))
+        const key = span.querySelector('kbd') ?? span
+        tint(key, color(choice.label.split(' ')[0]))
+        if (/^[SG]/i.test(choice.label)) key.classList.add('id-shortcut')
       } else tintIds(span, kind === 'recognized' && !choice)
     }
     target.append(span)
@@ -142,9 +147,9 @@ export function showHint(
         'Alert ' +
         ref +
         (order.groupSender
-          ? ' · ' + order.groupSender.split(' ')[0]
+          ? ' for ' + order.groupSender.split(' ')[0]
           : members.length > 1
-            ? ' · ' + ship.id
+            ? ' for ' + ship.id
             : '')
       tintIds(badge)
       span.append(' ', badge)
@@ -178,37 +183,29 @@ export function showHint(
       const { label } = choice
       if (cycle.length && !selectingOrder && i + start === index) {
         const direction = short.indexOf(label.toLowerCase())
-        const groupChoice = /^[GS]\d+ '/.test(label)
-        const display = choice.color
+        const display = choice.color || /^[GS]\d+ '/.test(label)
           ? label
-          : groupChoice
-            ? label.replace(/^G/, 'Group').replace(/^S/, 'Ship')
-            : /^[GS]\d+$/.test(label)
-              ? recognizedLabel(label)
-              : direction >= 0
-                ? commandCase(headings[direction])
-                : longForm(label)
+          : /^[GS]\d+$/.test(label)
+            ? recognizedLabel(label).replace(/^(?:Group|Ship)\d+/, label)
+            : direction >= 0
+              ? commandCase(headings[direction])
+              : longForm(label)
         part('recognized', display, choice)
       } else part('missing', label, choice)
       if (!preview.report?.weapon && label.toLowerCase() === 'wait') part('suggestion', waitHint)
     })
-    if (cycle.length) part('suggestion', 'Tab / ⇧ Tab · Space to accept')
-    else if (
-      preview.playerChoices ||
-      preview.commit ||
-      preview.sender ||
-      preview.report ||
-      preview.text.includes('unavailable')
-    )
-      part('note', preview.text)
-    else if (preview.path?.endsWith('Weapons Fire')) part('note', preview.text)
-    else if (next.options.some((option) => option.label === 'Hex'))
-      part('note', 'Enter H42 or 42 to travel directly to hex 42.')
-    else if (preview.canTarget || preview.waypoints) part('note', preview.note)
-    else if (preview.path?.includes('Weapons')) part('note', preview.text)
+    if (cycle.length) {
+      part('suggestion', 'Tab / ⇧ Tab to cycle, Space to accept')
+      part('note', explainChoice(cycle[index].label, preview))
+    } else {
+      part('note', result || explainMenu(preview, next.accepted, next.options.map((o) => o.label)))
+    }
     return
   }
-  if (!input.trim()) return
+  if (!input.trim()) {
+    part('note', result)
+    return
+  }
   if (preview.playerChoices || preview.contactChoices) {
     part('note', preview.text)
     return
@@ -244,14 +241,14 @@ export function showHint(
     preview.canTarget
       ? preview.overlay
         ? 'Direction or H destination'
-        : 'Status · Navigation · Weapons · Management'
+        : 'Status, Navigation, Weapons or Management'
       : preview.missing,
   )
   if (preview.report?.choices.includes('Wait') && /\b(?:w|wait)\s*$/i.test(input))
     part('suggestion', waitHint)
   if (preview.completion && !input.endsWith(' '))
     part('suggestion', 'Tab ↹ ' + commandCase(preview.completion.trim()))
-  if (preview.waypoints && !preview.commit) part('note', preview.text + ' · ' + preview.note)
+  if (preview.waypoints && !preview.commit) part('note', preview.text + ' ' + preview.note)
   else if (preview.report || preview.commit || preview.execute || preview.invalidTarget)
     part('note', preview.report ? preview.text : preview.note)
   else if (!preview.canTarget && !cycle.length && (!preview.missing || preview.note === preview.text))
