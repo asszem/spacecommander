@@ -15,6 +15,12 @@ Each player sees their own S1 and other players’ ships as numbered contacts. C
 
 Reload restores the active player and private channels. Restart keeps the roster, starting ships and contact numbers. New sandbox keeps the players and gives the active player one centered S1 with fresh numbering. Reset local storage returns to a single Captain. Existing single-player saves belong to Captain.
 
+## Save and load
+
+**Save game** asks for a file name, appends `_sc-save.json` and downloads a JSON snapshot of the sandbox. The `metadata.savedAt` field records the save time in UTC. It includes the starting board, live ships and groups, pending orders, alerts, clock and speed, active player and channel, display preferences, and every player’s chat and command history. Keep the file private if the conversations are private.
+
+**Load game** pauses play while you choose a file. Confirm to replace the current game and local autosave. The saved clock resumes only if it was running when saved. Cancel or choose another file if validation fails. Unsubmitted input and open menus are not saved.
+
 ## Fire!
 
 Place an asteroid to the east of S1 on the same row. Try `S1WFO1P60` and `S1WFO1P40` and resume with `E`. The two hits destroy a fresh asteroid. Restart restores it. Use `S1WQ` to inspect shots and `S1WD` to return stored energy immediately.

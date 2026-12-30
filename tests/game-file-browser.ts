@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import type { Page } from 'playwright'
+
+export async function gameFileBrowser(page: Page) {
+  await page.evaluate(() => localStorage.clear())
+  await page.reload()
+  await page.click('#execute')
+  await page.click('#preserve-command')
+  await page.click('#kavics')
+  await page.selectOption('#ms', '1500')
+  const input = page.locator('#command')
+  await input.fill('G1MAS1')
+  await input.press('Shift+Enter')
+  const download = page.waitForEvent('download')
+  await page.click('#save-game')
+  const name = page.locator('#save-name')
+  await name.fill('   ')
+  await name.press('Enter')
+  assert.ok(await name.isVisible())
+  await page.click('#cancel-save')
+  await page.click('#save-game')
+  await name.fill('Orion')
+  await name.press('Enter')
+  const file = await download
+  assert.equal(file.suggestedFilename(), 'Orion_sc-save.json')
+  const buffer = await readFile(await file.path())
+  const save = JSON.parse(buffer.toString())
+  assert.equal(new Date(save.metadata.savedAt).toISOString(), save.metadata.savedAt)
+  const again = page.waitForEvent('download')
+  await page.click('#save-game')
+  await name.fill(file.suggestedFilename())
+  await page.click('#save-dialog button[type=submit]')
+  assert.equal((await again).suggestedFilename(), file.suggestedFilename())
+  assert.equal(save.game.groups[0][0], 'G1')
+  assert.equal(save.game.paused, true)
+  await page.click('#new')
+  await page.click('#preserve-command')
+  await page.click('#kavics')
+  await page.selectOption('#ms', '250')
+  await page.click('#load-game')
+  const choose = async (data: Buffer) => {
+    await page.setInputFiles('#game-file', { name: 'game.json', mimeType: 'application/json', buffer: data })
+    await page.click('#confirm-load')
+  }
+  await choose(Buffer.from('{}'))
+  await page.locator('#load-dialog').getByText(/Could not load/).waitFor()
+  assert.equal(await page.inputValue('#ms'), '250')
+  await choose(buffer)
+  await page.waitForSelector('#load-dialog', { state: 'hidden' })
+  for (const reload of [false, true]) {
+    if (reload) await page.reload()
+    assert.equal(await page.inputValue('#ms'), '1500')
+    assert.equal(await page.getAttribute('#preserve-command', 'aria-checked'), 'false')
+    assert.equal(await page.innerText('#kavics'), 'Kavics 1')
+    assert.equal(await page.innerText('#playback-action'), 'Resume')
+    assert.match(await page.innerText('#chat'), /G1MAS1/)
+    await input.press('ArrowUp')
+    assert.equal(await input.inputValue(), 'G1MAS1')
+  }
+}

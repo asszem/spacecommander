@@ -28,6 +28,8 @@
       <button id="preserve-command" role="switch" aria-checked="true">Preserve last command</button>
       <button id="kavics" aria-pressed="false">Kavics</button>
       <button id="players" aria-haspopup="dialog">Players</button>
+      <button id="save-game">Save game</button>
+      <button id="load-game" aria-haspopup="dialog">Load game</button>
       <button id="new">New sandbox</button>
       <button id="restart">↻ Restart scenario</button>
     </header>
@@ -60,6 +62,23 @@
       <select id="placement-owner" aria-label="Ship owner" hidden></select>
       <button id="ship">Add ship</button><button id="rock">Place asteroid here</button>
     </div>
+    <dialog id="save-dialog" aria-labelledby="save-title">
+      <h2 id="save-title">Save game</h2>
+      <form>
+        <label for="save-name">File name</label>
+        <div><input id="save-name" required autofocus maxlength="60" autocomplete="off" aria-describedby="save-suffix" /><span id="save-suffix">_sc-save.json</span></div>
+        <button id="cancel-save" type="button">Cancel</button>
+        <button type="submit">Save game</button>
+      </form>
+    </dialog>
+    <dialog id="load-dialog" aria-labelledby="load-title">
+      <h2 id="load-title">Load game</h2>
+      <p>Loading replaces the current game, settings and all players’ histories. Save first to keep a copy.</p>
+      <label>JSON save file <input id="game-file" type="file" accept=".json,application/json" /></label>
+      <p role="alert"></p>
+      <button id="cancel-load">Cancel</button>
+      <button id="confirm-load" disabled>Load game</button>
+    </dialog>
     <dialog id="history-dialog" aria-labelledby="history-title">
       <h2><span id="history-title"></span><button aria-label="Close history">×</button></h2>
       <p>No commands in this history.</p>

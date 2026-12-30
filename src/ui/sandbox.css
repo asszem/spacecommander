@@ -556,3 +556,20 @@ aside section:has(#switch-draft:not([hidden])) .command-suggestions {
 #history-dialog li::marker {
   color: var(--dim);
 }
+
+@media (max-width: 1480px) {
+  header {
+    gap: 7px;
+    padding-inline: 12px;
+    font-size: 13px;
+  }
+  header button,
+  header select,
+  #restart {
+    padding-inline: 8px;
+  }
+  header > strong {
+    font-size: 18px;
+    gap: 6px;
+  }
+}

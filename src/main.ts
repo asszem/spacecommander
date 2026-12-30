@@ -1,3 +1,4 @@
+import { encodeGame, gameFiles } from './ui/gameFile'
 import { tacticalOfficer } from './simulation/lasers'
 import { type RecipientPicker, recipientPicker } from './ui/recipient'
 import { CommandBack } from './ui/commandBack'
@@ -321,9 +322,9 @@ function refresh() {
   interpret()
   renderChat(latest)
 }
-function restart(layout: Layout, restored?: Run) {
+function restart(layout: Layout, restored?: Run, channel = '') {
   run = restored ?? new Run(layout)
-  resetInput()
+  resetInput(channel)
   fraction = 0
   previous = performance.now()
   if (![...ms.options].some((o) => +o.value === layout.ms))
@@ -807,8 +808,31 @@ canvas.onclick = (e) => {
   input.dispatchEvent(new Event('input'))
   input.focus()
 }
+const fileDialogOpen = gameFiles(portraits.length, () => encodeGame(run, {
+  preserve: preserve.getAttribute('aria-checked') === 'true',
+  hexes: showHexes,
+  model: portraitIndex,
+  channel: direct,
+  fraction,
+}, owner => commandsFor(owner).snapshot()), (data) => {
+  const { settings } = data
+  for (const owner of run.crews.keys())
+    if (!data.run.crews.has(owner)) commandsFor(owner).clear()
+  preserve.setAttribute('aria-checked', String(settings.preserve))
+  showHexes = settings.hexes
+  selectModel(settings.model)
+  restart(data.run.layout, data.run, settings.channel)
+  fraction = settings.fraction
+  for (const history of data.histories) commandsFor(history.owner).restore(history)
+  preserveCommand(add, settings.preserve)
+  hexNumbers(add, showHexes)
+  shipModel(add, portraitIndex)
+  save(run.layout, add)
+  saveProgress(run, add)
+})
+
 function advance(delta: number) {
-  if (run.paused) return
+  if (run.paused || fileDialogOpen()) return
   fraction += (delta * defaults.rules.tick) / run.layout.ms
   const n = Math.floor(fraction)
   fraction -= n

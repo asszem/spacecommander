@@ -1,3 +1,4 @@
+import { gameFileBrowser } from './game-file-browser'
 import { controls } from '../src/config'
 import { laserBrowser } from './laser-browser'
 import { playersBrowser } from './players-browser'
@@ -401,7 +402,7 @@ try {
   assert.equal((await input.inputValue()).trim(), 'S1 Navigation Travel')
   assert.deepEqual((await ship()).queue, [])
   await page.locator('header').screenshot({ path: '/tmp/space-header.png' })
-  assert.equal(await page.locator('header button').count(), 6)
+  assert.equal(await page.locator('header button').count(), 8)
   assert.equal(await page.locator('footer button').count(), 0)
   await tab('Ship1 NT', 'S1 Navigation Travel H')
   await input.press('Tab')
@@ -1635,6 +1636,7 @@ try {
   assert.equal(await input.inputValue(), '')
   await playersBrowser(page)
   await laserBrowser(page)
+  await gameFileBrowser(page)
   assert.deepEqual(errors, [])
   console.log('Navigation browser checks passed')
 } finally {

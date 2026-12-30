@@ -5,32 +5,36 @@ import { cells } from '../board'
 import { fresh, type Layout } from '../simulation/sandbox'
 const key = 'space-commander.navigation.v1'
 const legacyKey = 'hex-fleet.navigation.v1'
+export function validateLayout(v: Layout) {
+  const indices = [...v.rocks, ...v.ships.map((s) => s.i)]
+  if (
+    !Array.isArray(v.rocks) ||
+    (!v.roster && !v.ships.length) ||
+    !v.ships.every(s => Number.isSafeInteger(s.e) && s.e > 0) ||
+    indices.some((i) => !Number.isInteger(i) || !cells[i]) ||
+    new Set(indices).size !== indices.length ||
+    typeof v.seed !== 'string' ||
+    !v.seed ||
+    (v.objectIds !== undefined &&
+      (!Array.isArray(v.objectIds) ||
+        v.objectIds.length !== v.rocks.length ||
+        v.objectIds.some((id, j) => id !== 'O' + (j + 1)))) ||
+    !Number.isInteger(v.ms) ||
+    v.ms <= 0 ||
+    v.ms > 60000
+  )
+    throw Error()
+  validateRoster(v)
+  delete v.seconds
+}
+
 export function load(warn: (s: string) => void) {
   try {
     const current = localStorage.getItem(key)
     const raw = current ?? localStorage.getItem(legacyKey)
     if (!raw) return fresh()
     const v: Layout = JSON.parse(raw)
-    const indices = [...v.rocks, ...v.ships.map((s) => s.i)]
-    if (
-      !Array.isArray(v.rocks) ||
-      (!v.roster && !v.ships.length) ||
-      !v.ships.every(s => Number.isSafeInteger(s.e) && s.e > 0) ||
-      indices.some((i) => !Number.isInteger(i) || !cells[i]) ||
-      new Set(indices).size !== indices.length ||
-      typeof v.seed !== 'string' ||
-      !v.seed ||
-      (v.objectIds !== undefined &&
-        (!Array.isArray(v.objectIds) ||
-          v.objectIds.length !== v.rocks.length ||
-          v.objectIds.some((id, j) => id !== 'O' + (j + 1)))) ||
-      !Number.isInteger(v.ms) ||
-      v.ms <= 0 ||
-      v.ms > 60000
-    )
-      throw Error()
-    validateRoster(v)
-    delete v.seconds
+    validateLayout(v)
     if (current === null) save(v, warn)
     return v
   } catch {

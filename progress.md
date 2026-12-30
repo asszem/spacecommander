@@ -79,3 +79,5 @@ M1 · 006 Phase A
 - Stable four-row command panel with idle crew prompt, compact command trail, scrollable rows and ready button. Measured 245 px with stationary input at 1024×600, 1280×800 and 1600×800. Verified 188 tests, build, lint and Chromium.
 
 - Fire previews show live charge and summed potential damage. Tactical officers acknowledge shots and report results. Verified 200 tests, build, lint and Chromium.
+
+- Added portable JSON Save game and Load game with validated crew histories and settings. Verified 202 tests, build, lint and Chromium download/import/reload.

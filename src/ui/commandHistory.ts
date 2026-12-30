@@ -71,6 +71,17 @@ export class CommandHistory {
     }
   }
 
+  snapshot() {
+    return { entries: [...this.entries], legacy: this.legacy }
+  }
+
+  restore(data: ReturnType<CommandHistory['snapshot']>) {
+    this.finish()
+    this.entries = [...data.entries]
+    this.legacy = data.legacy
+    this.persist()
+  }
+
   private persist() {
     try {
       if (this.entries.length) localStorage.setItem(this.key + '.legacy', String(this.legacy))

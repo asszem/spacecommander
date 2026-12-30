@@ -1,3 +1,5 @@
+#save-dialog,
+#load-dialog,
 #history-dialog,
 #players-dialog {
   color: inherit;
@@ -7,10 +9,14 @@
   padding: 20px;
   width: min(590px, 94vw);
 }
+#save-dialog::backdrop,
+#load-dialog::backdrop,
 #history-dialog::backdrop,
 #players-dialog::backdrop {
   background: #040916ba;
 }
+#save-dialog h2,
+#load-dialog h2,
 #history-dialog h2,
 #players-dialog h2 {
   padding: 0 0 14px;
@@ -140,4 +146,28 @@ aside h2 {
   .show-ink:not(.composing) #command-ink {
     visibility: visible;
   }
+}
+
+#game-file { max-width: 100%; }
+#load-dialog [role="alert"] { color: #ffba97; }
+
+#save-dialog form {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+#save-dialog label,
+#save-dialog form div {
+  flex-basis: 100%;
+}
+#save-dialog form div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--dim);
+  margin-bottom: 8px;
+}
+#save-name {
+  flex: 1;
+  min-width: 0;
+  color: white;
 }
