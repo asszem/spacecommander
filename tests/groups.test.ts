@@ -121,7 +121,7 @@ test('XO lists named and separate groups as of the list command', () => {
   parse(run, 'g1Mas1s2, g1Mn Blue Team, g2Mas3').commit!()
   for (const command of ['g list', 'gl', 'g-list', 'Group list']) {
     const list = parse(run, command)
-    assert.equal(list.sender, 'First Officer (XO)')
+    assert.equal(list.sender, 'First Officer')
     assert.equal(list.commit!(), "G1 'Blue Team' includes S1 and S2.\nG2 includes S3.")
   }
   const batch = parse(run, 'g1Md, g list, g2Md')
@@ -196,7 +196,7 @@ test('group commands take priority and ambiguous fragments require a choice', ()
   const run = fleet()
   parse(run, 'g1Mas1nListOne, g2Mas2nListener').commit!()
   for (const input of ['gl', 'g list', 'Group list'])
-    assert.equal(parse(run, input).sender, 'First Officer (XO)')
+    assert.equal(parse(run, input).sender, 'First Officer')
   const ambiguous = parse(run, 'gList Md')
   assert.equal(ambiguous.commit, undefined)
   assert.deepEqual(ambiguous.groupChoices?.map((choice) => choice.value), ['G1 Md', 'G2 Md'])

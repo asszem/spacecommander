@@ -72,19 +72,18 @@ try {
     panel.querySelector('input')!.getBoundingClientRect().top,
   ])
   const layout = await panelLayout()
-  assert.equal(layout[0], 245)
-  assert.equal(await page.locator('.command-preview').innerText(), 'Your orders, Captain?')
+  assert.equal(await page.textContent('.assistant-sender'), 'Command Panel Assistant')
+  assert.equal(await page.locator('.command-preview').innerText(), 'Awaiting input')
   await page.locator('aside').screenshot({ path: '/tmp/console-idle.png' })
   const options = page.locator('#hint .missing')
   assert.deepEqual(await options.allTextContents(), ['Ship', 'Group', 'XO', 'H'])
   const details = page.locator('#hint .note')
   assert.match(await details.innerText(), /Choose a ship or group/)
   const suggestions = page.locator('.command-suggestions')
-  const idleHeight = await details.evaluate(node => node.clientHeight)
   assert.ok(await suggestions.evaluate(node => {
     const field = document.querySelector('#command')!.getBoundingClientRect()
     const row = node.getBoundingClientRect()
-    return row.left > field.right && row.top >= field.top && row.bottom <= field.bottom
+    return row.bottom < field.top && row.width === field.width
   }))
   await input.press('s')
   assert.ok((await options.allTextContents()).includes('S1'))
@@ -113,9 +112,9 @@ try {
   await input.press('Tab')
   assert.equal(await input.inputValue(), 'XO Status ')
   await input.fill('xo help')
-  assert.deepEqual(await panelLayout(), layout)
+  assert.equal((await panelLayout())[1], layout[1])
   assert.ok(await suggestions.evaluate(row => row.scrollHeight > row.clientHeight))
-  assert.ok(await details.evaluate(node => node.clientHeight) < idleHeight)
+  assert.ok((await panelLayout())[0] > layout[0])
   assert.ok(await details.evaluate(node => {
     const extra = document.createTextNode('Long description '.repeat(60))
     node.append(extra)
@@ -128,12 +127,20 @@ try {
   assert.ok(!(await options.allTextContents()).includes('Execute'))
   await send('XO help')
   assert.equal(await details.innerText(), 'The command guide is in chat.')
+  await page.locator('#chat').evaluate(node => { node.scrollTop = node.scrollHeight })
+  const lastMessageTop = () => page.locator('#chat article:last-child').evaluate(node => node.getBoundingClientRect().top)
+  const beforeGrowth = await lastMessageTop()
+  await input.fill('xo help')
+  const afterGrowth = await lastMessageTop()
+  assert.ok(afterGrowth < beforeGrowth)
+  await input.fill('')
+  assert.equal(await lastMessageTop(), afterGrowth)
   await input.fill('S1W')
   assert.match(await details.innerText(), /Charge the laser/)
   await input.fill('S1N')
   assert.ok(await suggestions.evaluate(node => node.getBoundingClientRect().width ===
     document.querySelector('#command')!.getBoundingClientRect().width))
-  assert.deepEqual(await panelLayout(), layout)
+  assert.equal((await panelLayout())[1], layout[1])
   await page.locator('aside').screenshot({ path: '/tmp/console-action.png' })
   assert.match(await details.innerText(), /Plan a route/)
   assert.doesNotMatch(await page.innerText('#chat article:last-child'), /^Execute$/m)
@@ -156,9 +163,9 @@ try {
   }, width)
   const normal = await measurePreview('500px')
   const wrapped = await measurePreview('200px')
-  assert.ok(wrapped.last > normal.last)
-  assert.equal(wrapped.first, normal.first)
-  assert.ok(wrapped.divider > normal.divider)
+  assert.ok(wrapped.last > wrapped.first)
+  assert.ok(wrapped.first < normal.first)
+  assert.ok(wrapped.divider <= normal.divider)
   assert.deepEqual(wrapped.rows, normal.rows)
   await input.press('Enter')
   assert.equal(await input.inputValue(), 'S1 NT')
@@ -185,7 +192,7 @@ try {
   await input.press('Space')
   await input.press('Enter')
   assert.equal((await state()).phase, 'paused')
-  assert.equal(await page.textContent('#chat article:first-child b'), 'First Officer (XO)')
+  assert.equal(await page.textContent('#chat article:first-child b'), 'First Officer')
   assert.match(
     await page.innerText('#chat article:first-child'),
     /All systems are nominal.*ready to go.*XO Help/s,
@@ -809,7 +816,7 @@ try {
   assert.ok((await options.allTextContents()).includes('List'))
   await tab('g li', 'G List ')
   await input.press('Enter')
-  assert.equal(await page.locator('#chat article:last-child b').innerText(), 'First Officer (XO)')
+  assert.equal(await page.locator('#chat article:last-child b').innerText(), 'First Officer')
   assert.match(await page.innerText('#chat article:last-child'), /G1 'Blue Fleet' includes S1 and S2/)
   await send('g1NRc')
   assert.equal(await input.inputValue(), 'g1N')
@@ -968,7 +975,7 @@ try {
   await input.fill('S1 Navigation Travel East 2')
   assert.equal(await page.locator('#hint .command-preview > :last-child').innerText(), 'Enter: Execute')
   assert.ok(await page.locator('#hint .command-suggestions .missing').count())
-  assert.equal(await page.locator('#hint > .command-preview + .note + .command-suggestions').count(), 1)
+  assert.equal(await page.locator('#hint > .assistant-briefing:has(.assistant-sender + .note) + .command-preview + .command-suggestions').count(), 1)
   const rows = await page.locator('#hint > *, #command').evaluateAll((nodes) =>
     nodes.map((node) => node.getBoundingClientRect().toJSON()))
   assert.equal(rows.length, 4)
@@ -1258,7 +1265,7 @@ try {
   await page.locator('#chat').screenshot({ path: '/tmp/space-chat-status.png' })
   await tab('XO he', 'XO Help ')
   await input.press('Enter')
-  assert.match(await latest.innerText(), /First Officer \(XO\).*Execute.*Status.*Travel.*Patrol.*Follow/s)
+  assert.match(await latest.innerText(), /First Officer.*Execute.*Status.*Travel.*Patrol.*Follow/s)
   assert.equal(await latest.locator('kbd').first().textContent(), 'S')
   assert.equal(await latest.locator('code .chat-ship').first().textContent(), 'S1')
   assert.ok(
@@ -1286,7 +1293,7 @@ try {
     await send(query)
     assert.match(
       await latest.innerText(),
-      /First Officer \(XO\).*S1 Bridge.*H88.*S2 Bridge.*H87.*S3 Bridge.*H120/s,
+      /First Officer.*S1 Bridge.*H88.*S2 Bridge.*H87.*S3 Bridge.*H120/s,
     )
   }
   assert.deepEqual((await state()).ships, beforeStatus)

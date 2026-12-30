@@ -118,6 +118,7 @@ function add(message: string | Report) {
 }
 function renderChat(latest = false) {
   const bottom = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 10
+  if (latest) chat.style.removeProperty('--chat-space')
   chat.replaceChildren()
   const crew = run.crew
   for (const item of crew.history) {
@@ -201,7 +202,6 @@ function interpret() {
     return
   }
   if (!input.value) commandBack.reset()
-  const atBottom = chat.scrollHeight - chat.clientHeight - chat.scrollTop < 10
   const draft = direct ? addressed(input.value, direct) : input.value
   const playerInput = playerPrefix.test(draft) || contactPrefix.test(draft)
   const commands = playerInput
@@ -254,7 +254,6 @@ function interpret() {
   const ship = run.fleet.find((u) => u.id === selected) ?? run.fleet[0]
   showShip(el('orders'), ship, run.paused)
   showHint(el('hint'), run, preview, expanded, cycle, index, lastResult, enterAction())
-  if (atBottom) chat.scrollTop = chat.scrollHeight
   paint()
 }
 function refresh() {

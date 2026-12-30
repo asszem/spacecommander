@@ -95,19 +95,6 @@ function markShortcut(span: HTMLElement, display: string, choice: Choice, paused
   }
 }
 
-function placeSuggestions(target: HTMLElement) {
-  const suggestions = target.querySelector<HTMLElement>('.command-suggestions')
-  if (!suggestions) return
-  target.classList.remove('inline-suggestions')
-  if (suggestions.classList.contains('ship-suggestions')) return
-  const available = suggestions.clientWidth
-  target.classList.add('measuring')
-  // Leave room for the input and gap even on narrow panels.
-  const fits = suggestions.childElementCount > 0 && suggestions.offsetWidth + 200 <= available
-  target.classList.remove('measuring')
-  target.classList.toggle('inline-suggestions', fits)
-}
-
 export function showHint(
   target: HTMLElement,
   run: Run,
@@ -123,14 +110,22 @@ export function showHint(
   command.className = 'command-preview'
   const suggestions = document.createElement('div')
   suggestions.className = 'command-suggestions'
-  panel.append(command)
-  renderHint({ command, suggestions, details: panel }, run, preview, input, cycle, index, result)
-  panel.append(suggestions)
+  const briefing = document.createElement('div')
+  briefing.className = 'assistant-briefing'
+  const sender = document.createElement('strong')
+  sender.className = 'assistant-sender'
+  sender.textContent = 'Command Panel Assistant'
+  briefing.append(sender)
+  renderHint({ command, suggestions, details: briefing }, run, preview, input, cycle, index, result)
+  if (!briefing.querySelector('.note')) {
+    const prompt = document.createElement('span')
+    prompt.className = 'note'
+    prompt.textContent = 'Your orders, Captain?'
+    briefing.append(prompt)
+  }
+  panel.append(briefing, command, suggestions)
   if (!command.hasChildNodes() && !input.trim() && !action) {
-    const wave = document.createElement('span')
-    wave.className = 'radio-wave'
-    wave.setAttribute('aria-hidden', 'true')
-    command.append(wave, 'Your orders, Captain?')
+    command.textContent = 'Awaiting input'
   } else if (!command.hasChildNodes() && action === 'execute') {
     command.textContent = input.trim() || 'Hex numbers'
   } else if (preview.statusIds && !cycle.length && /^!?[SG]\d+(?: [SG]\d+)*$/.test(preview.path ?? '')) {
@@ -156,11 +151,15 @@ export function showHint(
   const rows = Array.from(panel.children)
   if (rows.length === target.childElementCount &&
       rows.every((row, i) => row.isEqualNode(target.children[i]))) return
-  if (!target.childElementCount) {
-    new ResizeObserver(() => placeSuggestions(target)).observe(target.parentElement!)
-  }
+  const chat = document.getElementById('chat')!
+  const offset = chat.scrollTop
+  const following = chat.scrollHeight - chat.clientHeight - offset < 10
   target.replaceChildren(...rows)
-  placeSuggestions(target)
+  // Keep the last message at its current position until the briefing reaches it.
+  chat.style.removeProperty('--chat-space')
+  const bottom = chat.scrollHeight - chat.clientHeight
+  if (offset > bottom) chat.style.setProperty('--chat-space', (offset - bottom) + 'px')
+  chat.scrollTop = following ? Math.max(offset, bottom) : offset
   if (cycle.length) suggestions.scrollTop = suggestions.scrollHeight
   command.scrollTop = command.scrollHeight
 }
@@ -253,10 +252,6 @@ function renderHint(
           options: cycle,
         }
       : choices(run, input, preview)
-  if (preview.u || preview.statusIds?.some(id => id.startsWith('S')) ||
-      next.options.some(choice => /^S\d+\b/i.test(choice.label))) {
-    rows.suggestions.classList.add('ship-suggestions')
-  }
   // Keep the command visible while cycling names or IDs. Preserve the player's spelling.
   if (steps) part('recognized', steps[0].label)
   else if (preview.contactChoices) part('recognized', 'Contact')

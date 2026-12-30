@@ -47,7 +47,7 @@ export function chatText(parent: HTMLElement, text: string, multiline = false) {
 }
 
 export function chatMessage(parent: HTMLElement, text: string) {
-  chatText(parent, text, true)
+  chatText(parent, text.replaceAll(' · ', ' — '), true)
 }
 
 export function chatCommand(parent: HTMLElement, text: string) {

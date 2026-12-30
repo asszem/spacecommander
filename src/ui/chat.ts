@@ -49,7 +49,7 @@ export function chatCard(
     chatMessage(card, item.text)
     if (item.answered) {
       card.classList.add('done')
-      chatMessage(card, '\nAnswered · ' + item.answered)
+      chatMessage(card, '\nAnswered — ' + item.answered)
     } else {
       const select = document.createElement('button')
       select.className = 'alert-sender'

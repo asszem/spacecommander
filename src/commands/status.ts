@@ -139,7 +139,7 @@ export function statusRequest(group: boolean, count: number) {
     : 'Request a status report from the ship’s captain.'
 }
 
-export const firstOfficer = 'First Officer (XO)'
+export const firstOfficer = 'First Officer'
 
 export function inquiry(run: Run, input: string): Preview {
   const query = /^xo help(?: (.+))?$/.exec(input)
