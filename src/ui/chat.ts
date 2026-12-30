@@ -22,7 +22,7 @@ export function chatCard(
     title.textContent = 'Bridge'
     chatMessage(card, item)
   } else if ('sender' in item) {
-    chatText(title, item.sender)
+    chatText(title, item.sender, false, true)
     if (item.playerName) {
       const at = item.ack.lastIndexOf(item.playerName)
       const name = document.createElement('span')
@@ -42,10 +42,10 @@ export function chatCard(
       name.textContent = rename ? rest.replace(renameSuffix, '') : rest
       tint(name, item.switchId ? ownerColor(item.switchId) : playerColor)
       card.append(prefix[0], name, rename ? ' rename' : '')
-    } else chatCommand(card, item.command)
+    } else chatCommand(card, item.command, item.recognized)
   } else {
     card.className = 'alert'
-    chatText(title, alertTitle(item))
+    chatText(title, alertTitle(item), false, true)
     if (item.members || item.order.groupSender) card.classList.add('group-alert')
     chatMessage(card, item.text)
     if (item.answered) {

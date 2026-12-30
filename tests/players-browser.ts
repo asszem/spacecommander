@@ -11,7 +11,8 @@ export async function playersBrowser(page: Page) {
   const advance = (n: number) => page.evaluate((n) => Reflect.get(window, 'advanceTime')(n), n)
   const send = async (command: string) => {
     await input.fill(command)
-    await input.press('Shift+Enter')
+    await input.press('Enter')
+    if (await input.inputValue()) await input.press('Shift+Escape')
     assert.equal(await input.inputValue(), '', command)
   }
   async function place(i: number, owner?: string) {
@@ -77,6 +78,7 @@ export async function playersBrowser(page: Page) {
   await page.locator('aside').screenshot({ path: '/tmp/007-input.png' })
   await input.press('Enter')
   assert.deepEqual((await state()).ships[0].queue, ['Follow C1'])
+  assert.match(await page.locator('#chat .outgoing').last().innerText(), /Ship1 Navigation Follow Contact1/)
   assert.equal(await input.inputValue(), 'S1 Navigation Follow')
   await input.press('Shift+Escape')
   assert.equal(await page.locator('#hint .missing').filter({ hasText: 'Player' }).locator('kbd').textContent(), 'P')
@@ -121,11 +123,12 @@ export async function playersBrowser(page: Page) {
     (await state()).ships.map((u: { i: number }) => u.i),
     [91, 92],
   )
-  assert.match(await page.innerText('#chat'), /follow C1/i)
+  assert.match(await page.innerText('#chat'), /follow Contact1/i)
   await page.screenshot({ path: '/tmp/007-pursuit.png' })
   await page.reload()
   assert.equal((await state()).player, 'András')
   assert.deepEqual((await state()).ships[0].queue, ['Follow C1'])
+  assert.match(await page.locator('#chat').innerText(), /Ship1 Navigation Follow Contact1/)
   await input.press('ArrowUp')
   assert.equal(await input.inputValue(), 'Player Anna')
   await input.press('Escape')

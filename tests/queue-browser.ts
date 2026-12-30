@@ -23,7 +23,7 @@ export async function queueBrowser(page: Page) {
   assert.match(await details.innerText(), /NQ1.*east.*NQ2.*west.*NQ3.*H42/s)
   await page.locator('aside').screenshot({ path: '/tmp/space-queue.png' })
   await input.press('Enter')
-  assert.match(await latest.innerText(), /Aye, Captain.*orders.*NQ1.*east.*NQ3.*H42/s)
+  assert.match(await latest.innerText(), /Aye, Captain.*orders are on hold.*NQ1.*east.*NQ3.*H42/s)
   await input.fill('S1NQ1')
   assert.match(await details.innerText(), /NQ1.*2 hexes east/)
   await input.fill('S1NQ2Sw')

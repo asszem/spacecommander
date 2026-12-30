@@ -2,41 +2,17 @@
 
 ANDRÁS DO NOT BASSZ EL MORE TOKEN for UI amíg a gameplay FOS!
 
-Major UX simplification: ship cap 100 energy, laser cap 20 energy, set auto charge lasers to max. User dont have to worry about recharging.
-Ships can be destroyed by 5 good shoots. Also make energy recharge continous, even during movement, just slow it down.
-Ask AI to balance these, not yet considering shields
-
-
-
-
-Queue fixes
-feat!: shift-enter to Queue an order. Assing the next QID and add it to the Q
-fix: navigation queue when queue1 is selected, the command details should display what is it about, same with other queues
-fix: in queue order chat message should remove . dots, add a natural sounding intro, like "Aye captain, these are our orders"
-feat: Message queuing an order should display the actual current order and the que id of new task.  Something like: "Captain we have queued this action as NQ4" and then display the actual content of the queue, the new item at the last place
-feat!: selected queue actions - when a nq is selected (eg nq3), besides Delete command add Top, Bottom, Swap<number> commands. Top moves the top of the list, cancelling whatever the top was, bottom moves to the bottom of the list, and swap is changing with the number provided. Valid number options can be any que id except for itself. When queue order is changed, renumber them accordingly, so if nq3 was moved to top, it becomes nq1
-feat: when nq (navigation queue) is selected, the command details should list all queueus, so dont have to ask all the time
-
-Firing 
-feat: when firing, assistant should tell the current available charge for ship
-feat(UX): when multiple ships are selected to fire, comm assistant should display total distributed damage
-feat(ux): when firing, not the ship bride should be reporting in chat but S1 Weapon Commands or S1 Tactical Officer, or something like that
-balance(UX): laser recharging, ships max charge cap. 
 
 Alert
 fix: when alert was sent because of blocking, but user did not respond, then keep trying to find way automatically and report back again if not successfull
 
-feat: display group id below ship id for grouped ships on map
-feat: make ! work for every command to clear queue and immediatelly execute that command
-feat: chat message use player name instead of You
-feat: comm channel to multiselected ships
-feat: when a ship or group selector is typed, the up and down arrow only displays history for that specific object
-
 
 # bottom bar 
 feat: bottom bar only show data for actually selected ship or group. 
+Visually redesign bottom bar to be consistent in presentation.
 Values should be highlighted (numbers, IDs)
 Do not use . as a separator. 
+
 Ship
 Ship Name - Ship activity - Energy level - Energy Status - Laser Charge value - Laser Status - Active Nav Queue - Active Weapon Queue
 Ship1 - Idle - 371E - Discharging - 234 - Charging - Follow S2 - none

@@ -200,6 +200,12 @@ export function groupCommand(
       const guide = selectionHelp(run, id, pilots)
       return { sender, guide, text: sender + ' · Group commands', commit: () => guideText(guide) }
     }
+    if (/^(s|status)$/i.test(verb)) return {
+      sender,
+      statusIds: members,
+      text: sender + ' · Group status',
+      commit: () => groupSummary(run, id, pilots),
+    }
     const orders = members.map((ship) => shipCommand(ship + ' ' + verb))
     const { overlay, match, follow } = orders[0]
     // Keep individual routes for drawing without submitting members as separate commands.
@@ -215,15 +221,16 @@ export function groupCommand(
       sender,
       ...map,
       cursor: goal,
-      statusIds: orders[0].statusIds && members,
       text: sender + ' · ' + body.replace(/^move/i,'Travel') + ' · ' + members.join(', ') +
         (urgent ? ' · Clears all group and individual orders for these ships.' : ''),
       commit: mode => {
         if (first) {
-          enqueueGroup(run, id, orders[0].issuedOrders!, urgent)
+          enqueueGroup(run, id, orders[0].issuedOrders!, urgent, mode === 'queue')
           const action = first.d === 8 ? describe(first) : 'travel ' + describe(first)
           const cleared = urgent ? "I've cleared all group and individual orders for " + idList(members) + '. ' : ''
-          const waiting = pilots.some(u => u.duty && u.duty !== 'now' && u.duty !== id)
+          const waiting = run.operations.get(id)?.held
+            ? ' We will hold the queue until you send ' + id + 'NQ1E.'
+            : pilots.some(u => u.duty && u.duty !== 'now' && u.duty !== id)
             ? ' We will wait for shared ships to finish their other group orders.' : ''
           const destination = shared ? ` The first ship to reach ${hex(goal)} will take that hex. The others will take free neighboring hexes.` : ''
           const queue = run.operations.get(id)?.queue
@@ -231,8 +238,6 @@ export function groupCommand(
             return queuedReply(queue, orders[0].issuedOrders!, destination + waiting)
           return cleared + `I've ordered ${id} to ${action[0].toLowerCase() + action.slice(1)}.` + destination + waiting
         }
-        if (orders[0].statusIds) return groupSummary(run, id) + '\n' +
-          orders.map((order, i) => members[i] + ' Bridge\n' + order.commit!()).join('\n')
         const replies = commitMembers(run, orders).map((reply) => reply.replace(/^S\d+ · /, ''))
         if (!orders[0].sender && replies.every((reply) => reply === replies[0]))
           return (

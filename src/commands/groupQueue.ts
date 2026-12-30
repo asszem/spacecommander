@@ -1,13 +1,24 @@
 import { cancelWeapons } from '../simulation/weaponOrders'
-import type { Run } from '../simulation/sandbox'
+import type { Pilot, Run } from '../simulation/sandbox'
 import { navigationList, navigationQueue } from './queue'
 import type { Preview } from './sandbox'
 
-export function groupSummary(run: Run, id: string) {
+export function groupSummary(run: Run, id: string, ships: Pilot[]) {
   const operation = run.operations.get(id)
-  if (!operation) return id + ' has no group orders.'
-  return [id + (operation.held ? ' is on hold.' : ' has these orders.'),
-    navigationList(operation.queue)].join('\n')
+  const total = (value: (ship: Pilot) => number) => ships.reduce((sum, ship) => sum + value(ship), 0)
+  const lasers = ships.filter(ship => ship.integrity.Weapons > 0)
+  const power = lasers.reduce((sum, ship) => sum + ship.charge, 0)
+  const weaponOrders = new Set(ships.flatMap(ship =>
+    ship.weapons.filter(shot => shot.group === id).map(shot => shot.id)))
+  return [
+    `Captain, ${id} has ${ships.length} operational ship${ships.length === 1 ? '' : 's'}.`,
+    'Members: ' + ships.map(ship => ship.id + (ship.name ? " '" + ship.name + "'" : '')).join(', '),
+    `Total firepower: ${power} stored charge across ${lasers.length} working laser${lasers.length === 1 ? '' : 's'}.`,
+    `Combined reserves: ${total(ship => ship.e)} energy, ${total(ship => ship.shield)} shield and ${total(ship => ship.hull)} hull.`,
+    'Group weapon orders: ' + weaponOrders.size,
+    operation ? 'Group navigation' + (operation.held ? ' is on hold.' : ':') : 'We have no group navigation orders.',
+    operation && navigationList(operation.queue),
+  ].filter(Boolean).join('\n')
 }
 
 export function groupQueue(run: Run, id: string, body: string): Preview | undefined {

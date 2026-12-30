@@ -158,9 +158,9 @@ export function answerWeapon(run: Run, r: Report, reply: string) {
 
 // A shared emitter serves one group at a time. Preserve its personal request
 // behind all pending group work. Stored charge belongs to the ship.
-export function enqueueShot(run: Run, u: Pilot, shot: Shot) {
+export function enqueueShot(run: Run, u: Pilot, shot: Shot, append = false) {
   if (!run.fleet.includes(u)) return
-  if (!shot.group) {
+  if (append || !shot.group) {
     u.weapons.push(shot)
     return
   }

@@ -417,8 +417,8 @@ export function weaponCommand(
             storedOnly: charging ? undefined : true,
             group,
             tracking: !!group,
-          })
-          if (urgent || u.weapons.length === 1) u.weaponHeld = false
+          }, mode === 'queue')
+          if (urgent || u.weapons.length === 1) u.weaponHeld = !urgent && mode === 'queue'
         }
       })
       const queues = group ? [ships] : ships.map((u) => [u])
@@ -434,7 +434,9 @@ export function weaponCommand(
                 scope +
                 ' as WQ' +
                 (index + 1) +
-                '.\n' +
+                (members.some(u => u.weaponHeld && u.weapons[0]?.id === id)
+                  ? '. To start the held weapon queue, send ' + (group ?? members[0].id) + 'WQ1E.\n'
+                  : '.\n') +
                 list.map(weaponLine).join('\n'),
             ]
           })

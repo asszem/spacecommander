@@ -16,6 +16,7 @@ import { shipAddress, shipNames } from './commands/shipAddress'
 import { bridge, firstOfficer } from './commands/status'
 import { addressed, channelSender, directPreview, inChannel, recipientOf, withoutAddress } from './commands/comm'
 import { pendingReplies, queueReply, type Reply } from './ui/chatReplies'
+import { captainOrders } from './ui/chatText'
 import { showTyping, chatCard } from './ui/chat'
 import { showHistory } from './ui/historyDialog'
 import { CommandHistory, historyCommand, historySelector } from './ui/commandHistory'
@@ -23,7 +24,7 @@ import { expandCommand, hexPrefix, separateTokens } from './commands/spacing'
 import { commandCase, choices, type Choice } from './ui/completion'
 import { showShip } from './ui/shipStatus'
 import { Target, setFireHex } from './ui/target'
-import { showHint } from './ui/commandHint'
+import { setHintShift, showHint } from './ui/commandHint'
 import './ui/sandbox.css'
 import { load, loadProgress, save, saveProgress, checkpointOnExit, hexNumbers, preserveCommand, shipModel } from './ui/layout'
 import { controls, match } from './config'
@@ -40,6 +41,10 @@ let spaceDraft: string | undefined
 let lastEscape: number | undefined
 let resultDraft = ''
 const el = (id: string) => document.getElementById(id)!
+window.addEventListener('keydown', event => setHintShift(event.shiftKey), true)
+window.addEventListener('keyup', event => setHintShift(event.shiftKey), true)
+window.addEventListener('blur', () => setHintShift(false))
+
 const input = el('command') as HTMLInputElement,
   chat = el('chat'),
   menu = el('menu')
@@ -433,7 +438,7 @@ function submit(value: string, clicked = false, queue = false) {
     const sender = channelSender(run, recipient)
     if (!sender) return
     cmd.commit?.()
-    run.crew.history.push({ command: value.trim(), recipient })
+    run.crew.history.push({ command: value.trim(), recognized: captainOrders(run, cmd, value), recipient })
     recordReply({
       sender,
       ack: closing
@@ -458,7 +463,7 @@ function submit(value: string, clicked = false, queue = false) {
     const first = recipientOf(cmd)
     const recipient = direct || (orders.every((order) => recipientOf(order) === first) ? first : undefined)
     const full = direct ? addressed(command, direct) : command
-    run.crew.history.push({ command: full, recipient, switchId: cmd.switchId })
+    run.crew.history.push({ command: full, recognized: captainOrders(run, cmd, full), recipient, switchId: cmd.switchId })
     commandHistory.record(full)
   }
   if (cmd.switchId !== undefined) {

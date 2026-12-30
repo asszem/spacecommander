@@ -74,7 +74,10 @@ export function updateGroupQueue(run: Run, id: string, operation: Operation, aft
     resetDuty(run, id)
   }
   operation.queue = after
-  if (resume) operation.held = false
+  if (resume && operation.held) {
+    operation.held = false
+    for (const ship of run.fleet) if (ship.duty === id) ship.held = false
+  }
   run.schedule()
 }
 
@@ -91,9 +94,9 @@ function clearMembers(run: Run, members: string[], id: string) {
   }
 }
 
-export function enqueueGroup(run: Run, id: string, orders: Order[], urgent: boolean) {
+export function enqueueGroup(run: Run, id: string, orders: Order[], urgent: boolean, hold = false) {
   run.batch(() => {
-    const operation = run.operations.get(id) ?? { queue: [], held: false }
+    const operation = run.operations.get(id) ?? { queue: [], held: hold }
     if (urgent) {
       operation.queue = []
       operation.remaining = undefined
@@ -141,6 +144,8 @@ export function synchronize(run: Run, crew: Crew, fleet: Pilot[], replace: (u: P
       changed = true
       continue
     }
+    // A new held group queue must not interrupt individual assignments.
+    if (operation.held && operation.queue.length && !members.some(u => u.duty === id)) continue
     // A ship has one duty. New overlapping operations wait as a unit.
     // Joining two already active groups must not deadlock either operation.
     const busy = (u: Pilot) => u.duty && u.duty !== id && crew.operations.has(u.duty) &&

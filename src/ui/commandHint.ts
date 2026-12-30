@@ -96,6 +96,21 @@ function markShortcut(span: HTMLElement, display: string, choice: Choice, paused
   }
 }
 
+let shiftHeld = false
+
+function updateReadyBadge(ready: boolean) {
+  const badge = document.getElementById('command-ready')!
+  const label = ready ? (shiftHeld ? 'SHIFT-ENTER: QUEUE' : 'ENTER: EXECUTE') : ''
+  if (badge.textContent !== label) badge.textContent = label
+  badge.classList.toggle('queue', ready && shiftHeld)
+}
+
+export function setHintShift(held: boolean) {
+  if (held === shiftHeld) return
+  shiftHeld = held
+  updateReadyBadge(!!document.getElementById('command-ready')!.textContent)
+}
+
 export function showHint(
   target: HTMLElement,
   run: Run,
@@ -137,9 +152,7 @@ export function showHint(
   } else if (!command.hasChildNodes() && action === 'execute') {
     command.textContent = input.trim() || 'Hex numbers'
   }
-  const badge = document.getElementById('command-ready')!
-  const label = action === 'execute' ? 'ENTER: EXECUTE' : ''
-  if (badge.textContent !== label) badge.textContent = label
+  updateReadyBadge(action === 'execute')
   if (action && action !== 'execute') {
     const hint = document.createElement('span')
     hint.className = 'suggestion key-hint'

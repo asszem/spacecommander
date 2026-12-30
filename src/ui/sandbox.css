@@ -219,6 +219,9 @@ aside form {
 .command-field:has(#command-ready:not(:empty)) {
   --command-end: 126px;
 }
+.command-field:has(#command-ready.queue) {
+  --command-end: 156px;
+}
 #command-ready {
   position: absolute;
   right: 7px;

@@ -113,3 +113,50 @@ test('group members finish only the remaining distance after deferral and reload
   assert.equal(restored.fleet[0].p.i, start + 3)
   assert.equal(restored.operations.size, 0)
 })
+
+for (const id of ['S1', 'G1']) {
+  test(id + ' holds idle queues across saves and runs active orders in sequence', () => {
+    const run = new Run(fresh())
+    if (id === 'G1') send(run, 'G1MAA')
+    const start = run.fleet[0].p.i
+    run.fleet[0].charge = 0
+    assert.match(send(run, id + 'NTE2', 'queue'), /hold.*NQ1E/)
+    send(run, id + 'NTW1', 'queue')
+    assert.match(send(run, id + 'WC10', 'queue'), /held.*WQ1E/)
+    const restored = decodeRun(encodeRun(run), run.layout)
+    const ship = restored.fleet[0]
+    restored.advance(5000)
+    assert.equal(ship.p.i, start)
+    assert.equal(ship.charge, 0)
+    send(restored, id + 'NQ1E')
+    send(restored, id + 'NTE1', 'queue')
+    restored.advance(10000)
+    assert.equal(ship.p.i, start + 2)
+    assert.equal(ship.charge, 0)
+    send(restored, id + 'WQ1E')
+    restored.advance(5000)
+    assert.equal(ship.charge, 10)
+  })
+}
+
+test('holding a new group queue leaves personal navigation running', () => {
+  const run = new Run(fresh())
+  const ship = run.fleet[0]
+  const start = ship.p.i
+  send(run, 'S1NTE2')
+  send(run, 'G1MAA')
+  send(run, 'G1NTW1', 'queue')
+  run.advance(5000)
+  assert.equal(ship.p.i, start + 2)
+  send(run, 'G1NR')
+  run.advance(5000)
+  assert.equal(ship.p.i, start + 1)
+})
+
+test('queued group fire does not jump ahead of a personal shot', () => {
+  const run = new Run(fresh())
+  send(run, 'G1MAA')
+  send(run, 'S1WFEP5')
+  send(run, 'G1WFEP3', 'queue')
+  assert.deepEqual(run.fleet[0].weapons.map(shot => shot.power), ['5', '3'])
+})

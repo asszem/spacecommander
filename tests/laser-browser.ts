@@ -25,7 +25,8 @@ export async function laserBrowser(page: Page) {
     JSON.parse(await page.evaluate(() => Reflect.get(window, 'render_game_to_text')()))
   const send = async (raw: string) => {
     await input.fill(raw)
-    await input.press('Shift+Enter')
+    await input.press('Enter')
+    if (await input.inputValue()) await input.press('Shift+Escape')
     assert.equal(await input.inputValue(), '', raw)
   }
   async function step(n: number) {
@@ -151,7 +152,7 @@ export async function laserBrowser(page: Page) {
   await input.press('Enter')
   await page
     .locator('#chat article')
-    .filter({ hasText: /S1 Tactical Officer/i })
+    .filter({ hasText: /Ship1 Tactical Officer/i })
     .first()
     .waitFor()
   await step(310)
@@ -159,7 +160,7 @@ export async function laserBrowser(page: Page) {
   assert.equal((await state()).ships[2].shield, 30)
   await page
     .locator('#chat article')
-    .filter({ hasText: /S1 Tactical Officer.*We fired 10.*0 stored/is })
+    .filter({ hasText: /Ship1 Tactical Officer.*We fired 10.*0 stored/is })
     .first()
     .waitFor()
   await page
@@ -229,7 +230,8 @@ export async function componentEncounter(page: Page) {
       assert.ok(await page.locator('.assistant-briefing > .note').first()
         .evaluate(node => node.scrollHeight <= node.clientHeight))
     }
-    await page.keyboard.press('Shift+Enter')
+    await page.keyboard.press('Enter')
+    if (await page.locator('#command').inputValue()) await page.keyboard.press('Shift+Escape')
     assert.equal(await page.locator('#command').inputValue(), '', command)
   }
   const volley = async (command: string) => {

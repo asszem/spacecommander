@@ -54,7 +54,9 @@ function validMessage(item: Message) {
   if (typeof item === 'string') return true
   if ('command' in item)
     return (
-      typeof item.command === 'string' && (item.switchId === undefined || Number.isSafeInteger(item.switchId))
+      typeof item.command === 'string' &&
+      (item.recognized === undefined || (Array.isArray(item.recognized) && item.recognized.every(line => typeof line === 'string'))) &&
+      (item.switchId === undefined || Number.isSafeInteger(item.switchId))
     )
   return (
     'sender' in item &&

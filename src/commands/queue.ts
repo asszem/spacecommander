@@ -25,13 +25,13 @@ export function queuedReply(queue: Order[], orders: Order[], note = '') {
 }
 
 export function issueNavigation(run: Run, u: Pilot, orders: Order[], urgent: boolean, mode?: 'queue') {
-  const reply = run.issue(u, orders, urgent ? 'replaceAll' : 'append')
+  const reply = run.issue(u, orders, urgent ? 'replaceAll' : 'append', !urgent && mode === 'queue')
   if (urgent) return reply
   const queue = shipQueue(u)
   const first = queue.indexOf(orders[0])
   if (first < 0) return reply
   const note = u.personal ? ' We will resume individual orders after group duty.'
-    : u.held ? ' We will wait for you to resume the queue.'
+    : u.held ? ' We will hold the queue until you send ' + u.id + 'NQ1E.'
     : queue.slice(0, first).some(persistent) ? ' This is behind a continuous order. Use ! to replace it and clear the queue.'
     : ''
   if (!mode && first === 0 && !note && orders.length === 1) return reply
@@ -85,7 +85,7 @@ export function navigationQueue(run: Run, id: string, args: string, urgent: bool
   const queue = entries()
   const personal = !!u?.personal
   const held = state?.held ?? u?.held
-  const next = held && u ? 0 : 1
+  const next = held ? 0 : 1
   const prefix = id + 'NQ'
   const options = (labels: string[], position = '', swap = false) => u && !personal
     ? { queueChoices: labels.map(label => {
@@ -119,7 +119,7 @@ export function navigationQueue(run: Run, id: string, args: string, urgent: bool
   if (!order) return { u, text: id + ' has no order at ' + label + '.' }
   const selected = { u, queueIndex: index }
   const line = navigationLine(order, index)
-  const execute = !personal && (index > 0 || (!!held && !!u))
+  const execute = !personal && (index > 0 || !!held)
   const choices = [
     ...(execute ? ['Execute'] : []), 'Delete',
     ...(!urgent && index > 0 ? ['Top'] : []),

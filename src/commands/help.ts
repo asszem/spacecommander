@@ -111,6 +111,8 @@ export function topicKey(label: string, paused: boolean) {
 
 function orders(id: string, actions: string[], target = 'S2') {
   const rows = actions.flatMap((action) => {
+    if (action === 'status' && id.startsWith('G'))
+      return [id + ' [S]tatus · Check group members, total firepower, reserves and group orders.']
     const verb = action === 'move' ? 'travel' : action
     const system = Object.keys(levels).find((key) =>
       Object.values(levels[key]).some((v) => v.toLowerCase() === verb),
@@ -206,7 +208,7 @@ export function commandGuide(paused: boolean, topic = '', multiplayer = false): 
     ':history · Browse commands. Use S1 :history or G1 :history for one recipient. Add clear to erase that history.',
     'Up and Down after S1 or G1 recall only that recipient’s orders. Escape or Enter on an incomplete command · Go back one command level or restore your draft while browsing history.',
     'Tab / Shift+Tab · Cycle choices. Space accepts one.',
-    'Enter · Execute if ready, then go back one level. Shift+Enter queues an order and clears the input. Shift+Escape or a quick double Escape clears without executing.',
+    'Enter · Execute if ready, then go back one level. Shift+Enter queues an order and clears the input. An idle queue waits for Execute. Use S1NQ1E for navigation or S1WQ1E for weapons. Shift+Escape or a quick double Escape clears without executing.',
     'Double Space · Keep the draft and choose another ship or group. Enter switches. Escape cancels.',
   ])
   return guide
@@ -222,6 +224,7 @@ export function selectionHelp(run: Run, id: string, ships: Pilot[]): Guide {
   const group = id.startsWith('G')
   const target = run.fleet.find((u) => !ships.includes(u))?.id ?? run.contacts[0] ?? run.objects[0]
   const actions = availableActions(ships, group).filter((action) => !action.startsWith('follow') || target)
+  if (group && run.operations.get(id)?.held && !actions.includes('resume')) actions.push('resume')
   const rows = orders(id, actions, target ?? 'E')
   rows.push(id + ' [C]omm · Open a direct channel. Type Close to return to the crew channel.')
   if (group) return [{ heading: 'Groups', rows }]

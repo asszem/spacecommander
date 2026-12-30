@@ -66,6 +66,8 @@ export type Preview = {
   groupMembers?: string[]
   issuedOrders?: Order[]
   batch?: Preview[]
+  // Preserve command boundaries before splitting recipients and removing a trailing Execute.
+  commandParts?: Preview[]
   memberPreviews?: Preview[]
   approach?: number
   patrolStart?: number
@@ -203,7 +205,7 @@ function parseOrders(run: Run, input: string): Preview {
         groupMembers: [...members],
         memberPreviews: drafts,
         commit: ready
-          ? () => {
+          ? mode => {
               const added = new Map<string, Order[]>()
               run.batch(() => {
                 const addressed = new Set<string>()
@@ -212,7 +214,7 @@ function parseOrders(run: Run, input: string): Preview {
                   const omit = members.filter((member) => addressed.has(member))
                   if (omit.length < members.length) {
                     const orders = draft.issuedOrders!.map(order => ({ ...order, omit }))
-                    enqueueGroup(run, id, orders, urgent)
+                    enqueueGroup(run, id, orders, urgent, mode === 'queue')
                     added.set(id, orders)
                   }
                   for (const member of members) addressed.add(member)
@@ -358,6 +360,7 @@ function parseOrders(run: Run, input: string): Preview {
   const orders = (last.execute ? batch.slice(0, -1) : batch).flatMap((item) => item.batch ?? [item])
   return {
     ...last,
+    commandParts: batch,
     batch: orders,
     commit: mode => orders.map((item) => item.commit!(mode)).join('\n'),
   }

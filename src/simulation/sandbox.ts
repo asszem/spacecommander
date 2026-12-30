@@ -432,7 +432,7 @@ export class Run extends Players {
       }
     } else {
       // A stop can still be finishing its committed step with an empty replacement.
-      if (!active || (u.interrupt?.length === 0 && u.queue.length === 1)) u.held = false
+      if (!active || (u.interrupt?.length === 0 && u.queue.length === 1)) u.held = hold
       u.queue.push(...orders)
     }
     if (!this.batching) this.schedule()

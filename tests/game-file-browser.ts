@@ -54,7 +54,7 @@ export async function gameFileBrowser(page: Page) {
     assert.equal(await page.getAttribute('#preserve-command', 'aria-checked'), 'false')
     assert.equal(await page.innerText('#kavics'), 'Kavics 1')
     assert.equal(await page.innerText('#playback-action'), 'Resume')
-    assert.match(await page.innerText('#chat'), /G1MAS1/)
+    assert.match(await page.innerText('#chat'), /G1 Management Add Ship1/)
     await input.press('ArrowUp')
     assert.equal(await input.inputValue(), 'G1MAS1')
   }
