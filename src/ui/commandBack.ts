@@ -1,3 +1,4 @@
+import { firePower } from '../commands/firePower'
 import { directionPolicy } from '../commands/individual'
 import { groupAddress } from '../commands/groupAddress'
 import { shipAddress, shipNames } from '../commands/shipAddress'
@@ -37,7 +38,6 @@ function parents(value: string, run: Run, direct: string) {
   const body = address ? add(address[4]) : input
   const root = readLevel('root', body)
   if (!root) return result
-  if (root.name === 'Follow and Fire') add(root.rest)
   if (!levels[root.name]) return result
   const tailAction = add(root.rest)
   if (!tailAction) return result
@@ -52,7 +52,12 @@ function parents(value: string, run: Run, direct: string) {
   }
   const action = readLevel(root.name, tailAction)
   if (!action) return result
-  const args = add(action.rest)
+  let args = add(action.rest)
+  if (action.name === 'Fire') {
+    const power = firePower(args)
+    if (power?.marker) add(power.tail)
+    if (power) args = add(power.rest)
+  }
   if (!args) return result
   if (action.name === 'Travel' || action.name === 'Fire') {
     const label = /^h/i.test(args) ? 'Hex' : /^t/i.test(args) ? 'Target' : /^d(?!own)/i.test(args) ? 'Direction' : ''

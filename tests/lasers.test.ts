@@ -73,7 +73,7 @@ test('movement on the launch timestamp interrupts aim and keeps charge', () => {
   assert.equal(r.beams[0].power, 100)
   assert.equal(r.ships[0].charge, 0)
 })
-test('follow and fire is one shot, and Fire never reinterprets Follow', () => {
+test('Follow and Fire is unavailable and Follow takes no power', () => {
   const r = scenario()
   for (const raw of [
     'S1NFS2P30',
@@ -87,14 +87,8 @@ test('follow and fire is one shot, and Fire never reinterprets Follow', () => {
     'S1WFS2P30, C1E',
   ])
     assert.ok(!parse(r, raw).commit, raw)
-  send(r, 'S1 Follow and Fire S2 P 30')
-  r.advance(5000)
-  assert.equal(r.ships[0].queue[0].follow, 'S2')
-  assert.equal(r.ships[0].weapons.length, 0)
-  assert.equal(
-    r.crew.events.filter((e) => typeof e !== 'string' && 'ack' in e && e.ack.includes('We fired')).length,
-    1,
-  )
+  for (const input of ['S1FFS2P30', 'S1 Follow and Fire S2 P 30'])
+    assert.equal(parse(r, input).commit, undefined)
 })
 test('discharge restores energy immediately and holds only the weapon queue', () => {
   const r = scenario(91, 101)
@@ -227,7 +221,7 @@ test('a destroyed target releases pursuers, refunds pending shots and keeps loca
   r.paused = true
   r.addShip(85)
   r.paused = false
-  send(r, 'S3FFS2P100, S3NTShip2, S1WFS2P10')
+  send(r, 'S3NFS2, S3WFS2P100, S3NTShip2, S1WFS2P10')
   r.advance(160)
   assert.deepEqual(
     r.ships.map((u) => u.id),

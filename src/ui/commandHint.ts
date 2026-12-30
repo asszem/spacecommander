@@ -80,6 +80,7 @@ function markShortcut(span: HTMLElement, display: string, choice: Choice, paused
   else if (label === 'Create group' && /^G\d+ G\d+/.test(choice.value)) key = 'Cre'
   else if (!reply && shortcut(label)) key = shortcut(label)!
   else if (/^Ship\d+$/.test(label)) key = label
+  else if (word === 'stored charge') key = 'St'
   else if (word === 'xo' || short.includes(word)) key = label
   else if (word.startsWith('next h')) key = 'H'
   if (!key) return
@@ -103,7 +104,7 @@ export function showHint(
   cycle: Choice[] = [],
   index = 0,
   result = '',
-  action?: 'execute' | 'back',
+  action?: 'execute' | 'back' | 'escape',
 ) {
   const panel = document.createElement('div')
   const command = document.createElement('div')
@@ -116,6 +117,13 @@ export function showHint(
   sender.className = 'assistant-sender'
   sender.textContent = 'Command Panel Assistant'
   briefing.append(sender)
+  if (preview.sensorContact) {
+    const { id, energy, charge } = preview.sensorContact
+    const reading = document.createElement('span')
+    reading.className = 'note'
+    chatText(reading, `Sensor readings for ${id} show ${energy} energy and ${charge} weapon charge.`)
+    briefing.append(reading)
+  }
   renderHint({ command, suggestions, details: briefing }, run, preview, input, cycle, index, result)
   if (!briefing.querySelector('.note')) {
     const prompt = document.createElement('span')
@@ -134,18 +142,20 @@ export function showHint(
     status.textContent = 'Status'
     command.append(' ', status)
   }
-  if (action) {
+  const badge = document.getElementById('command-ready')!
+  const label = action === 'execute' ? 'ENTER: EXECUTE' : ''
+  if (badge.textContent !== label) badge.textContent = label
+  if (action === 'back' || action === 'escape') {
     const hint = document.createElement('span')
-    hint.className = action === 'execute' ? 'suggestion ready' : 'suggestion key-hint'
-    hint.textContent = action === 'execute' ? 'Enter: Execute' : 'Esc/Enter Back'
-    const row = action === 'execute' ? command : suggestions
+    hint.className = 'suggestion key-hint'
+    hint.textContent = action === 'escape' ? 'Esc Back' : 'Esc/Enter Back'
     const tab = suggestions.querySelector('.key-hint')
-    if (action === 'back' && tab) {
+    if (tab) {
       const keys = document.createElement('span')
       keys.className = 'key-hints'
       tab.replaceWith(keys)
       keys.append(tab, hint)
-    } else row.append(hint)
+    } else suggestions.append(hint)
   }
   // Simulation refreshes should not reset a scrolled list or repeat live announcements.
   const rows = Array.from(panel.children)
@@ -159,7 +169,8 @@ export function showHint(
   chat.style.removeProperty('--chat-space')
   const bottom = chat.scrollHeight - chat.clientHeight
   if (offset > bottom) chat.style.setProperty('--chat-space', (offset - bottom) + 'px')
-  chat.scrollTop = following ? Math.max(offset, bottom) : offset
+  const position = following ? Math.max(offset, bottom) : offset
+  if (chat.scrollTop !== position) chat.scrollTop = position
   if (cycle.length) suggestions.scrollTop = suggestions.scrollHeight
   command.scrollTop = command.scrollHeight
 }
@@ -236,7 +247,7 @@ function renderHint(
   const waitHint = 'Optional report interval (e.g. 5s or 2m)'
   const navigation = result ? undefined : navigationDetails(run, preview)
   const steps = previewTrail(run, preview, input)
-  const travel = preview.commit && steps?.[2]?.label === 'Travel' && steps[3]?.label === 'Direction'
+  const travel = (preview.commit || preview.needsTravelPolicy) && steps?.[2]?.label === 'Travel' && steps[3]?.label === 'Direction'
   // Tab can keep cycling the parent while the hint shows the selected item’s actions.
   const selectingOrder = !!cycle.length && (!!travel ||
     (preview.queueIndex !== undefined && /^(?:(?:s\d+nq)?\d+|next)$/i.test(cycle[index].label)))
@@ -299,7 +310,7 @@ function renderHint(
   }
   if (preview.path) {
     const detail = preview.recognized?.replace(
-      /^!?[sg]\d+\s+(?:move|patrol|follow and fire|follow|fire|charge|discharge|queue weapon|queue)\b\s*/i,
+      /^!?[sg]\d+\s+(?:move|patrol|follow|fire|charge|discharge|queue weapon|queue)\b\s*/i,
       '',
     )
     part(

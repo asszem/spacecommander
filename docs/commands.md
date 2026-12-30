@@ -2,11 +2,11 @@
 
 Type a command in the Command Input and press **Enter**. Commands and shortcuts start with a capital letter. Input is case-insensitive. **Tab** cycles through suggestions, **Shift+Tab** cycles backward, and **Space** accepts the highlighted suggestion. Press **Enter** directly after a shortcut or an unambiguous command prefix. Required arguments still apply. Explicit shortcuts take priority.
 
-The preview separates command levels with › and wraps to three lines before scrolling. Gold marks values such as headings, distances and names. Ship IDs keep their map colors. The Command Panel Assistant gives command details in a pinned bubble below the chat log. Messages move up as needed when it grows and stay in place when it shrinks. The preview sits directly above the suggestions and input. Long lists and reports scroll within their rows. A ship or group ID alone previews Status. The green **Enter: Execute** hint closes the preview when the draft is ready, even if optional choices remain. **Enter** sends a ship or group order and goes back one level, just like Escape. For example, `S1NTE2` returns to `S1NT`. Completed batches, alert replies and global commands clear the draft. **Shift+Enter** executes and clears. **Shift+Escape** or two quick presses of **Escape** clear the entire draft without sending. The first press goes back immediately. Holding Escape does not count as a second press. Set `doubleEscapeMs` in `configuration/controls.json` to a positive whole number of milliseconds (default 300).
+The preview separates command levels with › and wraps to three lines before scrolling. Gold marks values such as headings, distances and names. Ship IDs keep their map colors. The Command Panel Assistant gives command details in a pinned bubble below the chat log. Messages move up as needed when it grows and stay in place when it shrinks. The preview sits directly above the suggestions and input. Long lists and reports scroll within their rows. A ship or group ID alone previews Status. The green **ENTER: EXECUTE** hint glows on the right inside the input field when the draft is ready, even if optional choices remain. **Enter** sends a ship or group order and goes back one level, just like Escape. For example, `S1NTE2` returns to `S1NT`. Completed batches, alert replies and global commands clear the draft. **Shift+Enter** executes and clears. **Shift+Escape** or two quick presses of **Escape** clear the entire draft without sending. The first press goes back immediately. Holding Escape does not count as a second press. Set `doubleEscapeMs` in `configuration/controls.json` to a positive whole number of milliseconds (default 300).
 
 Press **Space twice** at the end of an addressed draft to open **Switch command target**. The original draft stays visible above the recipient search in the input box. Suggestions omit current recipients. Type a ship or group ID or a unique name, or cycle matches with Tab and Shift+Tab. Enter confirms the switch without executing. Escape restores the original draft. For example, switch `S1 Navigation Travel East 2` to `G2` to get `G2 Navigation Travel East 2`. Only the last order in a batch changes. In direct communication the channel changes with the recipient.
 
-**Escape** goes back one level in the current draft. When the hint says **Esc/Enter Back**, Enter does the same without submitting anything. For example, `S1 Navigation Travel` returns to `S1 Navigation`, then `S1`, then an empty input. Compact shortcuts work the same way. Earlier orders in a batch stay intact. While browsing history, Escape restores the draft you were editing.
+**Escape** goes back one level in the current draft. On an empty draft it keeps the command field focused. When the hint says **Esc/Enter Back**, Enter does the same without submitting anything. For example, `S1 Navigation Travel` returns to `S1 Navigation`, then `S1`, then an empty input. Compact shortcuts work the same way. Earlier orders in a batch stay intact. While browsing history, Escape restores the draft you were editing.
 
 Command Details lists a ship’s groups by ID and name only on initial selection and under Management. Navigation explains the current action and shows examples to type at that level. It also explains the current menu and the option highlighted with Tab. When Enter returns to a parent command, the panel immediately explains that command. The order acknowledgement stays in chat. When the draft clears, the panel shows the result or points to a longer report in chat. Start a new command or press Escape to clear the confirmation. An order can still be waiting in a queue after submission.
 
@@ -36,7 +36,7 @@ Each crew has its own S, G and A numbers, named ships and groups, history and al
 
 Type **Contact** or **C** to list other players by name. A unique prefix such as `cand` immediately shows András’s contact IDs. Enter expands it to `Contact András`. If several names match, choose one with Tab and Space. For example, `Contact András` might suggest `C1` and `C3`. This lookup issues no orders.
 
-Foreign ships appear as stable contacts in their owner's color. A ship you see as C1 could be its owner's S1. Travel, Follow, Fire and Follow and Fire accept contacts. `S1NTC1` records the contact’s current hex. `G1NFC1` tracks it as it moves. Use `S1NFC12` for compact entry. You cannot command a contact, inspect its private status or add it to a group. A lost contact’s number stays reserved until New sandbox.
+Foreign ships appear as stable contacts in their owner's color. A ship you see as C1 could be its owner's S1. Travel, Follow and Fire accept contacts. Select a contact on the map, type its ID or choose it with Contact to see sensor readings for free energy and stored weapon charge. These readings also appear when targeting a contact. `S1NTC1` records the contact’s current hex. `G1NFC1` tracks it as it moves. Use `S1NFC12` for compact entry. You cannot command a contact, inspect its private status or add it to a group. A lost contact’s number stays reserved until New sandbox.
 
 ## Command Panel terminology
 
@@ -60,8 +60,7 @@ Enter a live address alone for Status. Select a system to see its actions. Enter
 | Navigation | N | Travel T, Follow F, Patrol P, Stop S, Resume R, Queue Q, Recalculate route Rc (group) |
 | Weapons | W | Fire F, Charge C, Discharge D, Queue Q |
 | Management | M | Groups have Add A, Remove R, Combine C, Disband D and Name N. Ships have Name N, Add to group A or Transfer to group T and Leave group L when grouped. |
-| Weapons Fire | WF | Target T, Hex H |
-| Follow and Fire | FF | Target and Power |
+| Weapons Fire | WF | Power P (optional label), then Target T or Hex H |
 | Help | H | Commands for this selection |
 | Comm | C | Open a direct channel to one ship or existing group |
 | Close | C | Return to the crew channel from a direct channel |
@@ -78,7 +77,7 @@ At the root, use `GL` to list groups, `XO` for fleet status, `XOH` for the guide
 
 - Travel offers **Direction** (`D`), **Hex** (`H`) and **Target** (`T`) when targets are available. Choose Direction to see the eight headings. `S1NTDNW3` travels northwest three hexes. Typing H keeps the map’s hex numbers visible. Hex requires a destination number, as in `S1 Navigation Travel Hex 42`.
 - `S1NTE3` travels three hexes east. Use E, NE, NW, W, SW, SE, N or S. Distance defaults to one. `S1NTNE3, W 2` plots two legs.
-- A valid heading previews as **Travel › Direction › East**, for example. For a ship in a group, append **A**fter group orders (default), **N**ow, then rejoin or **L**eave group. `S1NTDEN` and `S1 Navigation Travel Direction East Now, then rejoin` are equivalent. Use a space to separate a partial heading from a policy if they overlap. Escape removes the policy first.
+- A valid heading previews as **Travel › Direction › East**, for example. For a ship in a group, you must choose **A**fter group orders, **N**ow, then rejoin or **L**eave group. Enter waits for this choice and Escape goes back. An urgent order (`!`) already specifies immediate execution. `S1NTDEN` and `S1 Navigation Travel Direction East Now, then rejoin` are equivalent. Use a space to separate a partial heading from a policy if they overlap. Escape removes the policy first.
 - `S1NTT` lists other ships, contacts and asteroids. `S1NTTS3` travels to S3’s current position. Inside Target, S means ship. Directly after Travel, `S1NTS3` still means south three.
 - `S1NTH42` and `S1NT42` select H42. `S1NTShip3`, `G1NTC3` and `S1NTO2` remember the current location. If still occupied by the target, stop adjacent. If it moved, choose a response to the alert.
 - `S1NFS3` tracks S3. Follow accepts ships, contacts and asteroids. `G1NPH12H34` patrols between waypoints, retracing the actual route. One waypoint returns to the activation hex.
@@ -89,15 +88,15 @@ At the root, use `GL` to list groups, `XO` for fleet status, `XOH` for the guide
 
 Charge stores energy without aiming or firing. In a direct channel, use `WCMax`, `WC30` or `WC30%`. The preview reads `Weapons › Charge to`. Both `to` and the older `Power` or `P` are optional. `S1WC100` adds 100 to the existing store. `G1WC50%` adds half of each ship’s free energy, rounded down. `S1WCMax` leaves the configured reserve. Percentages and Maximum are evaluated at activation. Queued charges add to the store in order. Stored energy cannot absorb damage. Stationary recovery resumes after charging.
 
-`S1WFT` lists the first ship, contact or object on each firing ray. For multiple shooters the target must be visible to all of them. Use `S1WFTarC3P30` or `S1 Weapons Fire Target C3 Power 30`. `S1WFH` shows the numbered map. Click a hex or enter its number, as in `S1WFHe42P30` or `S1 Weapons Fire Hex 42 Power 30`. Hex aims at a fixed position and uses normal firing angles and obstruction rules.
+`S1WF` asks for power first. Choose **Maximum**, **50%**, **30**, or **Stored charge** (`St`) when available. You can also type a percentage or an exact total. The word **Power** is optional. After aiming, press **Enter** to fire. Lethal shots still require confirmation.
 
-After choosing a target, hex or direction, select **Power** with `P` or Tab to see **Maximum**, **50%** and **30**. You can enter another percentage or whole amount. For example, `S1WFTS3P50%` and `S1 Weapons Fire Target S3 Power 50%` are equivalent. With stored charge, Enter orders a shot using that charge. Follow and Fire always requires Power.
+`S1WF30T` lists the first ship, contact or object on each firing line. For multiple shooters the target must be visible to all of them. `S1WF30TC3` and `S1 Weapons Fire Power 30 Target C3` are equivalent. In a direct channel, use `WF30TC3`.
 
-Direct Fire arguments remain available for queued shots and directions. `S1WFC3` spends stored charge once. A preceding queued Charge also qualifies. `S1WFC3P130` adds 30 to a store of 100 before firing. Totals below the store are rejected. Fire can target S3, C3, O2, a hex or one of E, NE, NW, W, SW and SE. The first object on the ray takes the hit. Charge must leave one free point. Explicit Fire with P100% requires separate approval.
+`S1WF50%H` highlights hexes visible to every shooter up to and including the first ship or asteroid. Aim with the arrow keys, numeric keypad, a click or a number. For example, `S1WF50%H42` fires at a fixed position. Escape backs out of the target before the power setting.
+
+Existing target-first shortcuts such as `S1WFC3P30` still work. Direct Fire arguments remain available for queued shots and directions. `S1WFC3` spends stored charge once. A preceding queued Charge also qualifies. `S1WFC3P130` adds 30 to a store of 100 before firing. Totals below the store are rejected. Fire can target S3, C3, O2, a hex or one of E, NE, NW, W, SW and SE. The first object on the ray takes the hit. Charge must leave one free point. Explicit Fire with P100% requires separate approval.
 
 `S1WD` offers All, 50% and 30. Press Enter on `S1WD` or use `S1WDA` for All. `S1WD50%` returns half the stored energy, rounded down. `S1WD30` returns exactly 30. Percentages from 1% to 100% and positive whole amounts must return at least one point and cannot exceed the store. Discharge takes effect immediately, cancels the active weapon order and holds remaining weapon orders. Each ship keeps its unused charge.
-
-`S1FFC3P30` independently follows C3 and orders one shot. Power is required. Follow continues after launch.
 
 ### Queue controls
 
@@ -119,12 +118,12 @@ NQ1 and WQ1 identify the first orders. Selecting a navigation queue position sho
 - For multiple groups, `G1G2MTG3` transfers live members and `G1G2MCreG4` creates a new group. Bare `MC` and `MCr` retain their Combine meanings here. Use `MCre` to see the suggested ID.
 - Use `G1MAS1S2`, `S1S2G1MA` or `G1MAA` (all live ships). Append `Name Blue Wing` during creation or send `G1MN Blue Wing`. Groups may overlap. `G1MRS2` removes S2. `S1ML` leaves all groups.
 - `G1MCG2` or `G1G2MC` combines into G1. Append R to retain orders (default) or C to clear. `G1MD` disbands G1.
-- `S1S2NTE3` and `G1G2NTE3` address each ship once. Group orders take priority. For a personal route like `S1NTH50`, append A for After group orders (default), N for Now, then rejoin or L for Leave group.
+- `S1S2NTE3` and `G1G2NTE3` address each ship once. For a mixed selection, the choice applies only to ships in groups. For a personal route like `S1NTH50`, choose A for After group orders, N for Now, then rejoin or L for Leave group.
 - `S1MN Red Falcon` sets a name of 1–20 characters. Use `SFalconNTW` or `GWingNQ` with a unique fragment of four or more characters. Three letters suggest IDs for Tab. Exact names take priority.
 
 ## Alert replies
 
-Active alerts use yellow text and highlight the alert ID. Command Details identifies who needs a reply. Group commanders send alerts for group orders. Each alert lists the affected ships. Ships that need the same decision share one alert, even if they stop at different times. Different choices, such as a blocked route and low energy, get separate alerts. A group member executing a personal order still sends its own alert.
+Active alerts keep their routes and firing targets on the map even when the command field is empty. Active alerts use yellow text and highlight the alert ID. Command Details identifies who needs a reply. Group commanders send alerts for group orders. Each alert lists the affected ships. Ships that need the same decision share one alert, even if they stop at different times. Different choices, such as a blocked route and low energy, get separate alerts. A group member executing a personal order still sends its own alert.
 
 Use `A1`, `G1A1` or `G Blue Wing A1` to inspect a group alert. Append the reply as usual, for example `G1A1W`. The group must own the alert. Use `G1MA` for Add. Wait, Find way, Recharge, Move and Follow apply to the listed ships. Stay at position holds the group until `G1NR` (use the actual group ID). Cancel order and Stop end the current group order for everyone and release the next order. The group commander also sends wait updates and clearance messages.
 
@@ -159,7 +158,6 @@ For a shot without an angle, use the offered Follow, Wait or Cancel reply. A sac
 | --- | --- |
 | S1S, S1NS, S1NTS3 | Status, Navigation Stop, Travel south three |
 | S1NTShip3, S1NFS3, S1WFS3 | Travel to the current location, follow or fire at S3 |
-| S1F | Suggest Follow and Fire. Use NF to follow or WF to fire. |
 | G1NR, G1NRc, G1MR | Resume, recalculate route, remove members. R never falls back to recalculation. |
 | S1MN3, S1MNE3 | Ambiguous old movement. Use S1MN 3 or S1MName3 for a numeric name. Compact alphabetic names still work. |
 | G1WD, G1MD | Discharge weapons, disband group |

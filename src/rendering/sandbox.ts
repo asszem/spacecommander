@@ -1,6 +1,6 @@
 import { drawPortrait, type Portrait } from './kavics'
-import { aim,lane } from '../simulation/lasers'
-import {  drawBeams, drawCharge, drawCrosshair, drawTargetLine  } from './laser'
+import { aim, lane } from '../simulation/lasers'
+import { drawBeams, drawCharge, drawCrosshair, drawTargetLine } from './laser'
 import { movementProgress } from './movement'
 import { drawOrderLabels, drawOrderRoutes, patrolArrow } from './orderMap'
 import type { MappedOrder } from '../commands/orderMap'
@@ -18,10 +18,24 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
     if (!to || !f) return u.p
     return { ...u.p, x: u.p.x + (to.x - u.p.x) * f, y: u.p.y + (to.y - u.p.y) * f }
   }
-  if (hover) dot(hover.x, hover.y, 0.78, '#78d8ff25')
+  if (preview.fireHexes) {
+    for (const i of preview.fireHexes) dot(cells[i].x, cells[i].y, 0.81, '#62e1ff30')
+  }
+  if (hover && (!preview.fireHexes || preview.fireHexes.has(hover.i))) dot(hover.x, hover.y, 0.78, '#78d8ff25')
   const inspected = new Set(mapped.map((order) => order.ship))
   for (const u of run.fleet) {
     const member = preview.groupMembers?.includes(u.id)
+    if (u.report && !mapped.some(order => order.ship === u.id && order.index === 0)) {
+      const current = u.queue[0]
+      if (current) {
+        const { route } = trace(u, [current])
+        const goal = current.follow ? run.entity(current.follow, u.owner, current.targetKey) : current.goal
+        drawOrderRoutes([{
+          index: 0, start: u.p, route, blocked: true, patrol: !!current.patrol,
+          targets: current.patrol ?? (goal ? [goal] : route.slice(-1)),
+        }])
+      }
+    }
     if (inspected.has(u.id) || (preview.u !== u && preview.alertSender !== u && !member)) continue
     const order = member ? (preview.memberPreviews ?? preview.batch)?.findLast((item) => item.u === u) : undefined
     const draft = order?.route ?? (preview.u === u && preview.route)
@@ -57,21 +71,39 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
   }
   drawOrderRoutes(mapped)
   // Mark the selected position even when a firing ray would hit an obstruction first.
-  const aimSpec = preview.aim
-  const destination = aimSpec?.key
-    ? run.entity(aimSpec.target, run.active, aimSpec.key)
-    : aimSpec?.target.startsWith('H') ? cells[Number(aimSpec.target.slice(1)) - 1] : undefined
-  const tracked = aimSpec?.key && destination && run.ships.find((ship) => ship.p === destination)
-  const marker = tracked ? position(tracked) : destination
-  for(const u of run.fleet){
-    if(preview.u!==u&&!preview.groupMembers?.includes(u.id)&&!inspected.has(u.id))continue
+  function targetPosition(spec: Preview['aim']) {
+    if (!spec) return
+    if (!spec.key) return spec.target.startsWith('H') ? cells[Number(spec.target.slice(1)) - 1] : undefined
+    const destination = run.entity(spec.target, run.active, spec.key)
+    const tracked = destination && run.ships.find(ship => ship.p === destination)
+    return tracked ? position(tracked) : destination
+  }
+  const marker = targetPosition(preview.aim)
+  const crosshairs = new Map<number, Cell>()
+  if (marker) crosshairs.set(marker.i, marker)
+  const firing = new Set<Pilot>()
+  for (const u of run.fleet) {
+    const shot = u.weapons[0]
+    if (shot && run.crew.weaponAlerts.some(({ weapon }) => weapon?.id === shot.id && weapon.amounts[u.id])) {
+      firing.add(u)
+      const target = targetPosition(shot)
+      if (target) {
+        crosshairs.set(target.i, target)
+        drawTargetLine(position(u), target)
+      } else {
+        const { d } = aim(run, u, shot)
+        if (d >= 0) drawTargetLine(position(u), lane(run, u, d).p)
+      }
+    }
+    if (preview.u !== u && !preview.groupMembers?.includes(u.id) && !inspected.has(u.id)) continue
     if (marker && (preview.u === u || preview.groupMembers?.includes(u.id))) {
       drawTargetLine(position(u), marker)
       continue
     }
-    const shot=preview.aim??u.weapons[0]
-    if(!shot)continue
-    const {d}=aim(run,u,shot)
+    if (firing.has(u) && !preview.aim) continue
+    const selectedShot = preview.aim ?? shot
+    if (!selectedShot) continue
+    const { d } = aim(run, u, selectedShot)
     if(d<0)continue
     const {p,id}=lane(run,u,d)
     c.save()
@@ -102,6 +134,7 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
     c.lineWidth = 2
     c.lineJoin = 'round'
     for (const p of cells) {
+      if (preview.fireHexes && !preview.fireHexes.has(p.i)) continue
       const hit = preview.match && preview.match.length > 1 && ('H' + (p.i + 1)).startsWith(preview.match)
       c.fillStyle = hit ? '#ffe09b' : '#96bce9'
       c.font = hit ? 'bold 16px system-ui' : '600 14px system-ui'
@@ -163,7 +196,7 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
       c.stroke()
     }
     dot(0, 0, 0.81, '#08182dea')
-    c.strokeStyle = sender ? '#ffe378' : own && u.report ? '#ff9672' : preview.u === u || preview.follow ? '#ffe09b' : ink
+    c.strokeStyle = sender ? '#ffe378' : own && (u.report || firing.has(u)) ? '#ff9672' : preview.u === u || preview.follow ? '#ffe09b' : ink
     c.lineWidth = 0.05
     c.stroke()
     if(own)drawCharge(u)
@@ -192,8 +225,9 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
     c.fillText(id, 0, -0.58, 1.22)
     c.font = 'bold .4px system-ui'
     c.fillStyle = u.e <= 5 ? '#ff9672' : '#edf6ff'
-    if (own) {
-      const energy = u.weapons.length || u.charge ? u.e + ' | ' + u.charge : String(u.e)
+    const scanned = preview.sensorContact?.id === id
+    if (own || scanned) {
+      const energy = scanned || u.weapons.length || u.charge ? u.e + ' | ' + u.charge : String(u.e)
       const energyY = pig ? 0.73 : 0.56
       if (pig) {
         c.strokeStyle = '#08182d'
@@ -206,7 +240,7 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
 
   drawBeams(run)
   drawOrderLabels(mapped)
-  if (marker) drawCrosshair(marker)
+  for (const target of crosshairs.values()) drawCrosshair(target)
   for (const point of preview.waypoints ?? []) {
     dot(point.x, point.y, 0.39, '#ffe09b33')
     c.strokeStyle = '#ffe09b'

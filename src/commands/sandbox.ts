@@ -2,7 +2,7 @@ import { hierarchy } from './hierarchy'
 import { weaponCommand } from './weapon'
 import { cancelWeapons } from '../simulation/weaponOrders'
 import { contactCommand, playerCommand } from './player'
-import { individual } from './individual'
+import { individual, policySuffix } from './individual'
 import { enqueueGroup } from '../simulation/groupOperations'
 import { queueCommand } from './queue'
 import { replyLabel, replyCommand, replyTitle, tokenizeReply } from './replies'
@@ -40,10 +40,14 @@ export type Preview = {
   comm?: string
   path?: string
   policy?: string
+  needsTravelPolicy?: boolean
   membershipNote?: string
   plot?: string
+  firePower?: string
+  fireHexes?: Set<number>
   aim?: { target: string; key?: string }
   switchId?: number
+  sensorContact?: { id: string; energy: number; charge: number }
   contactName?: string
   contactChoices?: Preview['playerChoices']
   playerChoices?: { label: string; value: string; color: string }[]
@@ -86,6 +90,16 @@ export type Preview = {
 export function parse(run: Run, input: string): Preview {
   const issuer = run.active
   const draft = playerCommand(run, input) ?? contactCommand(run, input) ?? parseOrders(run, input)
+  const order = (draft.issuedOrders ?? draft.memberPreviews?.[0]?.issuedOrders)?.[0]
+  const contact = draft.aim?.target ?? order?.follow ?? order?.entityId ??
+    (draft.contactName ? input.trim().match(/ (C\d+)$/i)?.[1] : input.trim())?.toUpperCase()
+  if (contact && /^C\d+$/.test(contact) && (!draft.contactName || draft.contactChoices?.some(c => c.label === contact))) {
+    const ship = run.ships.find(u => u.owner !== run.active && run.label(u) === contact)
+    if (ship) {
+      draft.sensorContact = { id: contact, energy: ship.e, charge: ship.charge }
+      if (!draft.path) draft.cursor = ship.p
+    }
+  }
   // Group edits and queue commands also carry authority, even without a pilot preview.
   for (const item of new Set([draft, ...(draft.batch ?? [])])) {
     const commit = item.commit
@@ -254,13 +268,24 @@ function parseOrders(run: Run, input: string): Preview {
     const orders = ids.map((id) =>
       individual(run, groups, id, urgent + id + ' ' + body, (value) => single(run, value)),
     )
+    // A shared travel choice only applies to the grouped ships in a mixed selection.
+    const policy = orders.find(order => order.policy)?.policy
+    const suffix = policy && /^move /i.test(body) && policySuffix(body.trimEnd())
+    if (suffix) {
+      const travel = body.trimEnd().slice(0, -suffix.length).trimEnd()
+      orders.forEach((order, i) => {
+        if (!order.policy) orders[i] = single(run, urgent + ids[i] + ' ' + travel)
+      })
+    }
     const invalid = orders.findIndex((order, i) => !order.commit || order.u?.id !== ids[i])
     const first = orders[0]
     const result = invalid < 0 ? first : orders[invalid]
     return {
       ...result,
-      commandOptions:
-        orders.every((order) => order.commandOptions) && first.commandOptions
+      policy: result.policy ?? policy,
+      commandOptions: result.needsTravelPolicy && result.commandOptions
+        ? { ...result.commandOptions, address: command.trim() }
+        : orders.every((order) => order.commandOptions) && first.commandOptions
           ? { ...first.commandOptions, address: command.trim() }
           : undefined,
       statusIds: result.statusIds && ids,

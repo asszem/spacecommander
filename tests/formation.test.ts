@@ -41,7 +41,7 @@ test('only one ship starts the final step and the claim survives reload', () => 
 
 test('later arrivals stay adjacent even after the first ship moves on', () => {
   const run = move([86, 80])
-  parse(run, 'S1 NTE 2').commit!()
+  parse(run, 'S1 NTE 2A').commit!()
   run.advance(2000)
   const saved = decodeRun(encodeRun(run), run.layout)
   saved.advance(20000)

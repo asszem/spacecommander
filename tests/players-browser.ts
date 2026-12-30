@@ -32,9 +32,8 @@ export async function playersBrowser(page: Page) {
 
   await page.click('#new')
   await input.press('Escape')
-  for (let i = 0; i < 3; i++) await page.keyboard.press('Shift+Tab')
-  assert.equal(await page.evaluate(() => document.activeElement?.id), 'players')
-  await page.keyboard.press('Enter')
+  assert.ok(await input.evaluate(node => node === document.activeElement))
+  await page.click('#players')
   const frozen = (await state()).time
   await advance(1000)
   assert.equal((await state()).time, frozen)
@@ -65,6 +64,7 @@ export async function playersBrowser(page: Page) {
   assert.equal(await page.locator('#hint .missing').textContent(), 'C1')
   await input.press('Tab')
   assert.equal(await input.inputValue(), 'Contact Anna C1 ')
+  assert.match(await page.innerText('#hint'), /Sensor readings for C1 show \d+ energy and \d+ weapon charge/)
   await input.fill('S1 Nf C')
   await input.press('Tab')
   assert.equal(await input.inputValue(), 'S1 Navigation Follow C1 ')

@@ -208,7 +208,7 @@ test('group commands take priority and ambiguous fragments require a choice', ()
 test('urgent group and selection orders replace only the recipients’ queues', () => {
   for (const command of ['!G1 NT H90', 'g1NTh90!', '!S1S2 NT H90', 'S1S2 NT H90!']) {
     const run = fleet()
-    parse(run, 'g1Mas1s2, S1 NTE 2, S2 NTNW, S3 NTE 2, S3 NTNW').commit!()
+    parse(run, 'g1Mas1s2, S1 NTE 2A, S2 NTNWA, S3 NTE 2, S3 NTNW').commit!()
     parse(run, command).commit!()
     for (const ship of run.ships.slice(0, 2)) {
       assert.equal(ship.queue.length, 1, command)
@@ -241,12 +241,13 @@ test('selected ships can name a group and move with compact distances or destina
   assert.deepEqual(run.groups.get('G2'), { members: ['S1', 'S2'], name: 'András' })
   parse(run, 'g3Mas3').commit!()
   for (const prefix of ['s2', 's1s2', 'g3', 'g2g3']) {
-    const move = parse(run, prefix + 'NTn3')
+    const policy = prefix.startsWith('s') ? 'A' : ''
+    const move = parse(run, prefix + 'NTn3' + policy)
     assert.ok(move.commit, move.text)
-    assert.equal(move.text, parse(run, prefix + ' NT n 3').text)
-    const destination = parse(run, prefix + 'NT3')
+    assert.equal(move.text, parse(run, prefix + ' NT n 3' + policy).text)
+    const destination = parse(run, prefix + 'NT3' + policy)
     assert.ok(destination.commit, destination.text)
-    assert.deepEqual(destination.cursor, parse(run, prefix + 'NTH3').cursor)
+    assert.deepEqual(destination.cursor, parse(run, prefix + 'NTH3' + policy).cursor)
   }
   parse(run, 'g2g3NTe2').commit!()
   parse(run, '!g2g3NTn3').commit!()
@@ -260,12 +261,12 @@ test('selected ships can name a group and move with compact distances or destina
 test('urgent group commands clear mixed queues and preserve orders submitted afterwards', () => {
   for (const command of ['G1!NTn3', 'G1 ! NT N 3', 'g1NTn3!', '!g1NTn3']) {
     const run = fleet()
-    parse(run, 'g1Mas1s2, g2Mas3, S1 NTE, G1 NTW, G2 NTNE, S2 NTNW').commit!()
+    parse(run, 'g1Mas1s2, g2Mas3, S1 NTEA, G1 NTW, G2 NTNE, S2 NTNWA').commit!()
     const draft = parse(run, command)
     assert.deepEqual(run.ships.map((ship) => ship.queue.length + (ship.personal?.queue.length ?? 0)), [2, 2, 1])
     assert.match(draft.text, /Clears all group and individual orders/)
     assert.match(draft.commit!(), /cleared all group and individual orders for S1 and S2/)
-    parse(run, 'S1 NTE').commit!()
+    parse(run, 'S1 NTEA').commit!()
     assert.deepEqual(run.ships.map((ship) => [...ship.queue, ...(ship.personal?.queue ?? [])].map(({ d, left }) => [d, left])), [
       [[6, 3], [0, 1]], [[6, 3]], [[1, 1]],
     ])
@@ -276,8 +277,8 @@ test('unique command prefixes can be submitted without Tab', () => {
   const run = fleet()
   parse(run, 'g1Mas1s2').commit!()
   for (const [partial, full] of [
-    ['s1sta', 'S1 status'], ['s1he', 'S1 help'], ['s1Ntrne3', 'S1 NT NE 3'],
-    ['s1Npa12', 'S1 Npatrol H12'], ['s1Nfos2', 'S1 Nfollow S2'], ['s1NTwe3', 'S1 NT west 3'],
+    ['s1sta', 'S1 status'], ['s1he', 'S1 help'], ['s1Ntrne3A', 'S1 NT NE 3A'],
+    ['s1Npa12', 'S1 Npatrol H12'], ['s1Nfos2', 'S1 Nfollow S2'], ['s1NTwe3A', 'S1 NT west 3A'],
     ['g1Mdisb', 'G1 Mdisband'], ['gli', 'G list'], ['xohg', 'XO help group'],
   ]) {
     const draft = parse(run, partial)
@@ -305,13 +306,13 @@ test('group route prefixes submit directly and held groups retain the resume sho
 
 test('a group ! releases the ships to their individual orders', () => {
   const run = fleet()
-  parse(run, 'g1Mas1s2, g2Mas3, S1 NTE, G1 NTW, G2 NTNE, S2 NTNW').commit!()
+  parse(run, 'g1Mas1s2, g2Mas3, S1 NTEA, G1 NTW, G2 NTNE, S2 NTNWA').commit!()
   const lengths = () => run.ships.map((ship) => ship.queue.length + (ship.personal?.queue.length ?? 0))
   const draft = parse(run, 'S2!')
   assert.deepEqual(lengths(), [2, 2, 1])
   assert.match(draft.commit!(), /cancel all orders/)
   assert.deepEqual(lengths(), [2, 0, 1])
-  parse(run, 'S2 NTNW').commit!()
+  parse(run, 'S2 NTNWA').commit!()
   const group = parse(run, 'G1!')
   assert.deepEqual(lengths(), [2, 1, 1])
   assert.match(group.commit!(), /cancel all group orders/)
@@ -372,7 +373,7 @@ test('both combine shortcuts preserve the first name, unique members and orders'
 test('urgent combines cancel orders on both sides and preserve later orders and outsiders', () => {
   for (const command of ['g1g2Mc!', 'g1Mcg2!', '!G1McG2', 'G1!G2Mc', 'G1G2!Mc', 'G1G2Mcc', 'G1 Mcombine G2 clear orders']) {
     const run = fleet()
-    parse(run, 'G1Mas1, G2Mas2, G3Mas3, G3 NTE, G1 NTE, G2 NTE, S1 NTW, S2 NTNE').commit!()
+    parse(run, 'G1Mas1, G2Mas2, G3Mas3, G3 NTE, G1 NTE, G2 NTE, S1 NTWA, S2 NTNEA').commit!()
     const draft = parse(run, command + ', G1 NTNW')
     assert.deepEqual(run.ships.map((u) => u.queue.length + (u.personal?.queue.length ?? 0)), [2, 2, 1])
     draft.commit!()

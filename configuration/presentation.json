@@ -2,14 +2,18 @@
   "developmentPlayback": true,
   "enemySchedule": true,
   "commandHistoryLimit": 100,
+  "shipReplyDelayMs": { "min": 350, "max": 850 },
   "historyTicks": 5,
   "title": "Space Commander",
   "colors": ["#55e8fd", "#ff8669", "#c098ff", "#fbd563", "#80f698", "#ff83cf"],
   "groupColors": ["#4782ff", "#dcefff", "#00afff", "#aa9aff", "#659ab6", "#87caff", "#7e79ed"],
-  "names": ["Vega", "Ember", "Lyra", "Sol", "Moss", "Rose"],
+  "names": ["Pickard", "Ozell", "Donald", "Kavics", "Blö", "Beűű"],
   "watch": 1.25,
   "command": 0.5,
   "volume": 0.4,
   "particles": 14,
-  "$comments": { "volume": "Initial gain 0–1" }
+  "$comments": {
+    "shipReplyDelayMs": "Inclusive random ship reply delay in milliseconds. Use positive integers with min below max.",
+    "volume": "Initial gain 0–1"
+  }
 }

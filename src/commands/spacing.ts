@@ -15,7 +15,7 @@ function uniquePrefix(prefix: string, words: readonly string[]) {
 
 export function actionOrder(group: boolean) {
   return [
-    'status', 'help', 'move', 'patrol', 'follow', 'fire', 'follow and fire', 'charge', 'discharge', 'queue weapon',
+    'status', 'help', 'move', 'patrol', 'follow', 'fire', 'charge', 'discharge', 'queue weapon',
     ...(group ? [] : ['queue']),
     'stop', 'resume',
     ...(group ? ['add', 'name', 'disband', 'recalculate route', 'combine', 'queue', 'remove'] : ['name']),

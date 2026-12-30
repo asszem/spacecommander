@@ -1,6 +1,4 @@
-import { cells } from '../board'
-import { enqueueGroup } from '../simulation/groupOperations'
-import { aim, axes, lane } from '../simulation/lasers'
+import { aim, axes, lane, visibleFireHexes } from '../simulation/lasers'
 import {
   answerWeapon,
   enqueueShot,
@@ -40,11 +38,11 @@ function weaponQueue(
     .map((u) => u.id + ' · ' + u.e + ' free · ' + weaponStatus(u))
     .concat(lines)
     .join('\n')
-  const prefix = address + ' Queue Weapon'
+  // The hierarchy supplies the breadcrumb. Use this path only for completions.
+  const prefix = address + ' Weapons Queue'
   if (!tail)
     return {
       text: summary,
-      recognized: prefix,
       note: summary,
       commit: () => summary,
       commandOptions: {
@@ -61,7 +59,6 @@ function weaponQueue(
   const text = (del ? 'Delete ' : 'Execute ') + lines[index]
   return {
     text,
-    recognized: prefix + ' ' + (next ? 'Next' : index + 1),
     note: text,
     commandOptions:
       match && !match[2]
@@ -119,7 +116,7 @@ export function weaponCommand(
   pendingCharge: Map<Pilot, number>,
   immediateCharge: Map<Pilot, number>,
 ): Preview | undefined {
-  if (/P(?:ower)?\s*-\s*\d/i.test(input) && /fi|ff|charge/i.test(input))
+  if (/P(?:ower)?\s*-\s*\d/i.test(input) && /fi|charge/i.test(input))
     return { text: 'Power must be positive.' }
   const raw = input
     .toUpperCase()
@@ -132,7 +129,7 @@ export function weaponCommand(
   if (!match) return
   const [, before, address, middle, body, end] = match
   if (raw.match(/^G\d+DIS$/)) return { text: 'Use Di to discharge or D to disband.' }
-  if (!/^(?:CHARGE|FI|FF|FOLLOWANDFIRE|Q(?:UEUE)?W|DI$|DISC|F(?:OLLOW)?[CSO]\d+P)/.test(body)) return
+  if (!/^(?:CHARGE|FI|Q(?:UEUE)?W|DI$|DISC|F(?:OLLOW)?[CSO]\d+P)/.test(body)) return
   const group = address.startsWith('G') ? address : undefined
   const ids = group ? groups.get(group)?.members : address.match(/S\d+/g)
   const ships = run.fleet.filter((u) => ids?.includes(u.id))
@@ -194,43 +191,42 @@ export function weaponCommand(
       },
     }
   }
-  const action = /^(CHARGE|FOLLOWANDFIRE|FF|FIRE|FIR|FI)(.*)$/.exec(body)
-  if (!action) return { text: 'Use WF to fire or FF to follow and fire. Follow takes no power.' }
-  const follow = action[1].startsWith('FF') || action[1].startsWith('FOLLOW')
+  const action = /^(CHARGE|FIRE|FIR|FI)(.*)$/.exec(body)
+  if (!action) return { text: 'Use WF to fire. Follow takes no power.' }
   const charging = action[1] === 'CHARGE'
   base.follow = !charging
-  const verb = (urgent ? '!' : '') + address + (follow ? ' Follow and Fire' : charging ? ' Charge' : ' Fire')
+  const verb = (urgent ? '!' : '') + address + (charging ? ' Charge' : ' Fire')
   const targets = charging
     ? []
     : [
         ...run.fleet.filter((u) => !ships.includes(u)).map((u) => u.id),
         ...run.contacts,
         ...run.objects,
-        ...(follow ? [] : [...axes, ...cells.map((p) => 'H' + (p.i + 1))]),
+        ...axes,
       ]
   const argument = charging ? action[2].replace(/^TO/, '') : action[2]
   const parameters = charging && !argument.startsWith('P') ? 'P' + argument : argument
   const [target, power, ...extra] = parameters.split(/P(?:O(?:W(?:ER?)?)?)?/)
-  if (!charging && !targets.includes(target)) {
+  if (target.startsWith('H')) {
+    base.overlay = true
+    base.fireHexes = visibleFireHexes(run, ships)
+    if (!/^H[1-9]\d*$/.test(target) || !base.fireHexes.has(Number(target.slice(1)) - 1))
+      return { ...base, text: 'Choose a highlighted hex in line of sight of every firing ship.' }
+  } else if (!charging && !targets.includes(target)) {
     const options = targets.filter((t) => t.startsWith(target))
     return {
       ...base,
-      overlay: target.startsWith('H'),
       text: options.length ? 'Choose a target.' : 'Choose a valid target other than the shooter.',
       recognized: verb,
       commandOptions: { address: verb, options },
     }
   }
   const key = run.targetKey(target)
-  if (target.startsWith('H') && ships.some((u) => u.p.i === Number(target.slice(1)) - 1))
-    return { text: 'Choose a hex other than the firing ship’s own.' }
   const spec = { target, key }
   if (!charging) base.aim = spec
-  base.overlay = target.startsWith('H')
   const prefix = charging ? verb : verb + ' ' + target
   const stored =
     !charging &&
-    !follow &&
     power === undefined &&
     ships.every((u) => {
       if (pendingCharge.has(u)) return !urgent && !!pendingCharge.get(u)
@@ -301,8 +297,7 @@ export function weaponCommand(
       detail +
       (n === free && n > 0 ? ' This shot will destroy the firing ship. Confirmation is required.' : '') +
       (charging ? '' : d < 0 ? ' There is no firing angle.' : blocked ? ` The shot will hit ${contact.id} first.` : '') +
-      ((u.weapons.length || pendingCharge.has(u)) && !urgent ? ' This is an estimate for a queued order.' : '') +
-      (follow && u.queue.length && !urgent ? ' Follow will queue behind navigation.' : '')
+      ((u.weapons.length || pendingCharge.has(u)) && !urgent ? ' This is an estimate for a queued order.' : '')
     )
   })
   if (stored) notes.push('Press Enter to fire with stored charge or select Power to set a new total.')
@@ -324,7 +319,8 @@ export function weaponCommand(
         ships.some(
           (u) => !run.fleet.includes(u) || (group && !run.groups.get(group)?.members.includes(u.id)),
         ) ||
-        (key && !run.entity(target, run.active, key))
+        (key && !run.entity(target, run.active, key)) ||
+        (base.fireHexes && !visibleFireHexes(run, ships).has(Number(target.slice(1)) - 1))
       )
         return 'The selection has changed.'
       run.batch(() => {
@@ -335,13 +331,8 @@ export function weaponCommand(
           )
         const id = run.nextShot++
         for (const u of ships) {
-          enqueueShot(run, u, { ...spec, id, power: value, group, tracking: follow || !!group })
+          enqueueShot(run, u, { ...spec, id, power: value, group, tracking: !!group })
           if (urgent || u.weapons.length === 1) u.weaponHeld = false
-        }
-        if (follow) {
-          const nav = { follow: target, targetKey: key, d: 8, left: 0 }
-          if (group) enqueueGroup(run, group, [nav], urgent)
-          else for (const u of ships) run.issue(u, [{ ...nav }], urgent ? 'replaceAll' : 'append')
         }
       })
       if (charging)
@@ -354,7 +345,7 @@ export function weaponCommand(
       return (
         'I have ordered ' +
         ships.map((u) => u.id).join(', ') +
-        (follow ? ' to follow and fire once at ' : ' to fire once at ') +
+        ' to fire once at ' +
         target +
         ' with ' +
         (value === 'M' ? 'maximum firepower' : stored ? 'stored energy' : value + ' energy') +

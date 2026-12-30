@@ -26,8 +26,8 @@ const explanations: Record<string, string> = {
   Queue: 'Review pending orders or choose one to change.',
   Next: 'Resume a held queue or advance to the next order.',
   Delete: 'Remove the selected order from the queue.',
-  Fire: 'Aim at a visible target or a fixed hex and fire once.',
-  'Follow and Fire': 'Follow the target, fire once and keep following.',
+  Fire: 'Choose power first, then select a target or hex and press Enter to fire.',
+  'Stored charge': 'Fire with the energy already stored in the laser.',
   Power: 'Set the total energy for this shot, including stored charge.',
   Charge: 'Move free energy into the laser without firing.',
   Discharge: 'Return stored energy, cancel the active weapon order and hold the rest.',
@@ -52,7 +52,7 @@ export function explainChoice(label: string, preview: Preview) {
     ? 'Choose a ship, contact or object in line of sight.'
     : 'Travel to the target’s current hex.'
   if (label === 'Hex') return firing
-    ? 'Aim at a fixed hex by clicking it or entering its number.'
+    ? 'Use the arrow keys or keypad, click a highlighted hex or type its number.'
     : 'Click a hex or type its number to travel there.'
   if (label === 'All') return path.endsWith('Discharge')
     ? explanations.Discharge
@@ -85,7 +85,7 @@ export function explainMenu(preview: Preview, accepted: string, labels: string[]
   if (path.endsWith(' Management')) return labels.length === 1 && labels[0] === 'Add'
     ? explanations.Add : explanations.Management
   if (path.endsWith(' Weapons')) return explanations.Weapons
-  if (path.endsWith(' Follow') || path.endsWith(' Follow and Fire'))
+  if (path.endsWith(' Follow'))
     return preview.aim ? preview.text : 'Choose a ship, contact or object to follow.'
   if (path.endsWith(' Queue') && preview.queueIndex === undefined && / Queue$/i.test(accepted))
     return 'Press Enter to see the queue in chat or select an order to change it.'

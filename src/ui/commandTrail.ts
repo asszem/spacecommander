@@ -43,7 +43,7 @@ export function previewTrail(run: Run, preview: Preview, input: string): Step[] 
     if (contact && preview.contactChoices?.some(choice => choice.label === contact)) steps.push(parameter(contact))
     return steps
   }
-  const match = /^(!?[SG]\d+(?: [SG]\d+)*) (Navigation|Management|Weapons|Follow and Fire|Status|Help|Comm)(?: (.*))?$/.exec(preview.path ?? '')
+  const match = /^(!?[SG]\d+(?: [SG]\d+)*) (Navigation|Management|Weapons|Status|Help|Comm)(?: (.*))?$/.exec(preview.path ?? '')
   if (!match) return
   const [, address, system, action = ''] = match
   const ids = address.split(' ')
@@ -64,7 +64,7 @@ export function previewTrail(run: Run, preview: Preview, input: string): Step[] 
     steps.push(keyword('Travel'))
     if (first?.entityId) target(first.entityId)
     else if (first?.goal) target(hex(first.goal))
-    else if (orders?.length && preview.commit) {
+    else if (orders?.length && (preview.commit || preview.needsTravelPolicy)) {
       steps.push(keyword('Direction'))
       for (const order of orders) {
         steps.push(parameter(title(headings[order.d])))
@@ -72,10 +72,15 @@ export function previewTrail(run: Run, preview: Preview, input: string): Step[] 
           steps.push(parameter(String(order.left)))
       }
     } else if (action !== 'Travel') steps.push(keyword(action.slice(7)))
-  } else if (action.startsWith('Fire') || system === 'Follow and Fire') {
+  } else if (action.startsWith('Fire')) {
     if (action) steps.push(keyword('Fire'))
+    if (preview.firePower !== undefined) {
+      steps.push(keyword('Power'))
+      if (preview.firePower) steps.push(parameter(preview.firePower))
+    }
     if (preview.aim) target(preview.aim.target)
     else if (action.startsWith('Fire ')) steps.push(keyword(action.slice(5)))
+    if (preview.firePower !== undefined) return steps
     const power = / Power (\S+)$/i.exec(preview.recognized ?? '')
     if (power || preview.commandOptions?.address.endsWith(' Power')) steps.push(keyword('Power'))
     if (power) steps.push(parameter(power[1]))

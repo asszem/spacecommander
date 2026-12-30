@@ -1,13 +1,14 @@
+import { firePower } from './firePower'
 import { directionPolicy } from './individual'
 import { membershipOrder } from './membership'
 import { isPrefix, prefixLength, queueArgument } from './prefix'
 import { headings, type Run } from '../simulation/sandbox'
 import type { Preview } from './sandbox'
-import { axes, lane } from '../simulation/lasers'
+import { axes, lane, visibleFireHexes } from '../simulation/lasers'
 import { availableActions } from './spacing'
 
 export const levels: Record<string, Record<string, string>> = {
-  root: { S: 'Status', N: 'Navigation', W: 'Weapons', M: 'Management', FF: 'Follow and Fire', H: 'Help' },
+  root: { S: 'Status', N: 'Navigation', W: 'Weapons', M: 'Management', H: 'Help' },
   Navigation: {
     T: 'Travel',
     F: 'Follow',
@@ -155,7 +156,6 @@ export function hierarchy(
     return invalid('Use ' + id + 'NT for Travel. Use Ship3 for a ship destination.')
   const addingNamedGroup = selected && /^man/i.test(body) && !/^management/i.test(body)
   const root = readLevel('root', addingNamedGroup ? 'm ' + body.slice(1) : body)
-  if (/^f$/i.test(body)) return menu('root', 'F')
   if (!root && !/^(?:di|q|[ewnpfragd]|move)/i.test(body))
     return { ...invalid('Command is not recognized.'), note: 'Command is not recognized.' }
   if (!root || /^fi/i.test(body))
@@ -200,7 +200,6 @@ export function hierarchy(
   let args = strip(rest)
   // In DischAll the A also matches the next letter of Discharge.
   if (name === 'Discharge' && /^dischal{1,2}$/i.test(tail.trim())) args = 'All'
-  if (name === 'Follow and Fire' && /^f(?:o(?:l(?:l(?:o(?:w)?)?)?)?)?$/i.test(body)) return menu('root', 'F')
   if (name === 'Name' && /^(?:[ew]|orth(?:east|west)?)?\d/i.test(rest) && !/^name/i.test(tail))
     return invalid('Use ' + id + 'NTN' + args + ' for north or ' + id + 'MN ' + args + ' for a numeric name.')
   if (
@@ -219,19 +218,36 @@ export function hierarchy(
   if (name === 'Travel' && /^(?:wait|stop|resume|cancel|navigate|help|status|follow|patrol|a\d)/i.test(args))
     return invalid()
   let fireMode = ''
+  let power: string | undefined
   if (name === 'Fire') {
-    const fire = prefix + ' Weapons Fire'
-    if (!args)
-      return {
-        ...base,
-        path: fire,
-        text: 'Choose Target for a clear shot or Hex to aim at a map position.',
+    let fire = prefix + ' Weapons Fire'
+    const selection = firePower(args)
+    power = selection?.value
+    if (!args || selection) {
+      if (/^\s*(?:p(?:o(?:w(?:e(?:r)?)?)?)?\s*)?-\s*\d/i.test(rest))
+        return invalid('Power must be positive.')
+      const stored = ships.length && ships.every(u => u.weapons.length ? !u.weapons.at(-1)?.target : u.charge > 0)
+      const options = ['Maximum', '50%', '30']
+      if (stored) options.push('Stored charge')
+      if (!power) return {
+        ...base, path: fire, firePower: power,
+        text: 'Choose shot power or type an energy amount or percentage. Then select a target.',
+        commandOptions: { address: fire + (selection ? ' Power' : ''), options },
+      }
+      if (/^\d/.test(power) && (!/^[1-9]\d*%?$/.test(power) || !Number.isSafeInteger(parseInt(power)) ||
+          (power.endsWith('%') && parseInt(power) > 100))) return invalid('Choose a positive amount or 1–100%.')
+      fire += ' Power ' + power
+      args = selection!.rest
+      if (!args) return {
+        ...base, path: prefix + ' Weapons Fire', firePower: power,
+        text: 'Choose Target for a clear shot or Hex for a fixed position. Press Enter after aiming to fire.',
         commandOptions: { address: fire, options: ['Target', 'Hex'] },
       }
+    }
     if (/^t/i.test(args)) {
       fireMode = 'Target'
       args = strip(args.slice(prefixLength(args, fireMode))).replace(/^sh(?:ip?)?\s*/i, 'S').toUpperCase()
-      const path = fire + ' Target'
+      const path = prefix + ' Weapons Fire Target'
       const visible = ships.map((ship) => new Set(axes.map((_, d) => lane(run, ship, d).id)))
       const targets = [...run.fleet.map((u) => u.id), ...run.contacts, ...run.objects].filter(
         (id) => !members.includes(id) && visible.length && visible.every((hits) => hits.has(id)),
@@ -241,29 +257,33 @@ export function hierarchy(
         return {
           ...base,
           path,
+          firePower: power,
           follow: true,
           text: !targets.length
             ? 'No targets are in line of sight.'
             : args && !targets.some((id) => id.startsWith(args))
               ? 'Choose a target in line of sight.'
               : 'Choose a target.',
-          commandOptions: { address: path, options: targets.filter((id) => id.startsWith(args)) },
+          commandOptions: { address: fire + ' Target', options: targets.filter((id) => id.startsWith(args)) },
         }
     } else if (/^h/i.test(args)) {
       fireMode = 'Hex'
       const number = strip(args.slice(prefixLength(args, fireMode))).replace(/^h(?=\d)/i, '')
-      const path = fire + ' Hex'
+      const path = prefix + ' Weapons Fire Hex'
       if (!/^\d/.test(number))
         return {
           ...base,
           path,
           overlay: true,
-          text: 'Select a hex on the map or enter its number.',
+          firePower: power,
+          fireHexes: visibleFireHexes(run, ships),
+          text: 'Use the arrow keys or keypad, click a highlighted hex or enter its number. Only clear firing lines are available.',
           missing: 'Hex number',
           commandOptions: { address: path, options: [] },
         }
       args = 'H' + number
     }
+    if (power && power !== 'Stored charge') args += ' P' + power
   }
   const targeting = name === 'Travel' && /^t/i.test(args)
   if (targeting) {
@@ -342,6 +362,15 @@ export function hierarchy(
     return invalid()
   const path = [prefix, system, name, directional ? 'Direction' : targeting ? 'Target' : fireMode].filter(Boolean).join(' ')
   result.path = path
+  if (power) {
+    result.firePower = power
+    if (power === 'Stored charge' && !result.recognized?.endsWith(' Stored charge'))
+      return { ...base, path, firePower: power, text: 'There is no stored charge available. Choose another power.' }
+    if (result.commit) {
+      result.commandOptions = undefined
+      result.note = result.text = result.text.replace(/ or select Power to set a new total\./, '.')
+    }
+  }
   if (system === 'Management') result.membershipNote = membershipNote
   if (name === 'Status' && body.toLowerCase() !== 'status')
     result.commandOptions = { address: prefix, options: ['Status'] }
@@ -358,7 +387,7 @@ export function hierarchy(
     if (name === 'Combine') options.address = options.address.replace(/ combine$/i, ' Management Combine')
     else
       options.address = options.address.replace(
-        /^(\S+(?:\s+[SG]\d+)*)\s+(?:queue weapon|queue|move|patrol|follow and fire|follow|fire|charge|discharge|combine)\b/i,
+        /^(\S+(?:\s+[SG]\d+)*)\s+(?:queue weapon|queue|move|patrol|follow|fire|charge|discharge|combine)\b/i,
         path,
       )
   }

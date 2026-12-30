@@ -2,7 +2,9 @@ import { width, height, type Cell } from '../board'
 import type { MappedOrder } from '../commands/orderMap'
 import { backdrop, color as ownerColor, ctx as c, dot, line } from './arena'
 
-function color(order: MappedOrder) {
+type Route = Pick<MappedOrder, 'index' | 'start' | 'route' | 'targets' | 'patrol' | 'blocked'>
+
+function color(order: Route) {
   return order.blocked ? '#ff9672' : order.index ? '#a8caff' : '#ffe09b'
 }
 
@@ -23,7 +25,7 @@ export function patrolArrow(from: Cell, to: Cell, ink: string) {
   c.restore()
 }
 
-export function drawOrderRoutes(orders: MappedOrder[]) {
+export function drawOrderRoutes(orders: Route[]) {
   c.save()
   for (const order of orders) {
     const ink = color(order)

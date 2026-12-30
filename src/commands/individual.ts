@@ -9,7 +9,7 @@ function matchesPolicy(value: string) {
   return options.some(label => isPrefix(value.replace(',', ''), label.replace(',', '')))
 }
 
-function policySuffix(command: string) {
+export function policySuffix(command: string) {
   for (const match of command.matchAll(/(?<=\d|\s)[anl]/gi)) {
     const suffix = command.slice(match.index)
     if (matchesPolicy(suffix)) return suffix
@@ -79,6 +79,15 @@ export function individual(
       assignNow(run, u, orders, urgent)
       return `I will carry out this order now, then rejoin ${group}.`
     },
+  }
+  if (!mode && /^s\d+ move\b/i.test(base) && draft.commit) {
+    return {
+      ...draft,
+      commit: undefined,
+      needsTravelPolicy: true,
+      commandOptions: { address: base, options },
+      text: draft.text + ' · Choose A to wait for group orders, N to go now and rejoin or L to leave the group.',
+    }
   }
   return {
     ...draft,

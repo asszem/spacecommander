@@ -11,16 +11,16 @@ import { orderMap, type MappedOrder } from './commands/orderMap'
 import { shipAddress, shipNames } from './commands/shipAddress'
 import { bridge, firstOfficer } from './commands/status'
 import { addressed, channelSender, directPreview, inChannel, recipientOf, withoutAddress } from './commands/comm'
-import { chatCard } from './ui/chat'
+import { chatCard, type ChatItem } from './ui/chat'
 import { CommandHistory } from './ui/commandHistory'
 import { expandCommand, hexPrefix, separateTokens } from './commands/spacing'
 import { commandCase, choices, type Choice } from './ui/completion'
 import { showShip } from './ui/shipStatus'
-import { Target } from './ui/target'
+import { Target, setFireHex } from './ui/target'
 import { showHint } from './ui/commandHint'
 import './ui/sandbox.css'
 import { load, loadProgress, save, saveProgress, hexNumbers, shipModel } from './ui/layout'
-import { controls, match, defaults } from './config'
+import { controls, match, defaults, view } from './config'
 import { Run, describe, fresh, type Layout, type Report } from './simulation/sandbox'
 import { parse, splitOrders, type Preview } from './commands/sandbox'
 import { at, canvas, updateShipColors } from './rendering/arena'
@@ -68,7 +68,9 @@ function prepareCrews() {
     crew.history.push(...crew.events.splice(0))
   }
 }
+let channelChanged = true
 function resetInput(channel = '') {
+  channelChanged = true
   lastEscape = undefined
   lastResult = ''
   commandBack.reset()
@@ -116,13 +118,27 @@ function add(message: string | Report) {
   run.crew.history.push(message)
   renderChat(true)
 }
+// Save acknowledgements with their orders, but defer their appearance in the live log.
+const pendingReplies = new WeakSet<object>()
+function recordReply(reply: ChatItem) {
+  const crew = run.crew
+  crew.history.push(reply)
+  if (typeof reply === 'string' || !('sender' in reply) || !/^S\d+ /.test(reply.sender)) return
+  const { min, max } = view.shipReplyDelayMs
+  pendingReplies.add(reply)
+  window.setTimeout(() => {
+    pendingReplies.delete(reply)
+    if (crew === run.crew && (!direct || inChannel(reply, direct))) renderChat()
+  }, min + Math.floor(Math.random() * (max - min + 1)))
+}
 function renderChat(latest = false) {
   const bottom = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 10
-  if (latest) chat.style.removeProperty('--chat-space')
+  const previousCount = chat.childElementCount
   chat.replaceChildren()
   const crew = run.crew
   for (const item of crew.history) {
     if (direct && !inChannel(item, direct)) continue
+    if (typeof item !== 'string' && pendingReplies.has(item)) continue
     const card = chatCard(
       item,
       (ref) => {
@@ -138,7 +154,25 @@ function renderChat(latest = false) {
     )
     chat.append(card)
   }
-  if (bottom || latest) chat.scrollTop = chat.scrollHeight
+  const added = chat.childElementCount > previousCount
+  if (channelChanged || added || latest) chat.style.removeProperty('--chat-space')
+  if (channelChanged) {
+    channelChanged = false
+    chat.scrollTop = chat.scrollHeight
+  } else if (added) {
+    const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
+    const guide = chat.querySelector('.guide:last-child')
+    if (guide) guide.scrollIntoView({ block: 'start', behavior })
+    else chat.scrollTo({ top: chat.scrollHeight, behavior })
+    if (behavior === 'smooth' && chat.scrollHeight === chat.clientHeight) {
+      for (const card of Array.from(chat.children).slice(previousCount)) {
+        card.animate([{ transform: 'translateY(14px)', opacity: 0 }, { transform: 'none', opacity: 1 }],
+          { duration: 220, easing: 'ease-out' })
+      }
+    }
+  } else if ((bottom || latest) && chat.scrollTop + chat.clientHeight < chat.scrollHeight) {
+    chat.scrollTop = chat.scrollHeight
+  }
 }
 function hexesVisible() {
   return showHexes || preview.overlay || (!direct && hexPrefix.test(input.value))
@@ -176,6 +210,7 @@ function readCommand(value: string) {
 }
 function enterAction() {
   if (picker || !input.value.trim() || (preview.contactName && preview.completion)) return
+  if (preview.needsTravelPolicy) return 'escape'
   const toggleHexes = !direct && input.value.trim().toLowerCase() === 'h'
   return preview.commit || preview.execute || preview.comm || toggleHexes ? 'execute' : 'back'
 }
@@ -349,15 +384,13 @@ function submit(value: string, clicked = false, clear = false) {
     const recipient = closing ? direct : cmd.comm
     const sender = channelSender(run, recipient)
     if (!sender) return
-    run.crew.history.push(
-      { command: value.trim(), recipient },
-      {
-        sender,
-        ack: closing
-          ? 'Captain, I’ve closed our direct channel. You’re back on the crew channel.'
-          : 'Captain, our direct channel is open. I’ll receive your orders here. Type Close to return to the crew channel.',
-      },
-    )
+    run.crew.history.push({ command: value.trim(), recipient })
+    recordReply({
+      sender,
+      ack: closing
+        ? 'Captain, I’ve closed our direct channel. You’re back on the crew channel.'
+        : 'Captain, our direct channel is open. I’ll receive your orders here. Type Close to return to the crew channel.',
+    })
     resetInput(closing ? '' : recipient)
     lastResult = closing ? 'You are back on the crew channel.' : 'Direct channel open. Orders now go to ' + recipient + '.'
     refresh()
@@ -416,9 +449,9 @@ function submit(value: string, clicked = false, clear = false) {
     const ack = order.commit!()
     results.push(commandResult(order, ack))
     const sender = order.sender ?? order.report?.order.groupSender
-    if (sender) run.crew.history.push({ sender, ack, guide: order.guide })
+    if (sender) recordReply({ sender, ack, guide: order.guide })
     else
-      run.crew.history.push(
+      recordReply(
         order.u ? { sender: bridge(order.u), ack: ack.replace(/^S\d+ (?:· )?/, '') } : ack,
       )
   }
@@ -436,9 +469,6 @@ function submit(value: string, clicked = false, clear = false) {
     saveProgress(run, add)
     refresh()
   }
-  const guide = chat.querySelector('.guide:last-child')
-  if (guide) guide.scrollIntoView({ block: 'start' })
-  else chat.scrollTop = chat.scrollHeight
 }
 input.onblur = () => { lastEscape = undefined }
 input.oninput = (event) => {
@@ -490,9 +520,6 @@ input.onkeydown = (e) => {
       lastResult = ''
       inspected = []
       interpret()
-    } else {
-      el('restart').focus()
-      return
     }
     // Back and picker cancellation dispatch input synchronously, resetting the timestamp.
     lastEscape = clear ? undefined : e.timeStamp
@@ -694,6 +721,14 @@ el('rock').onclick = () => place(true)
 canvas.onclick = (e) => {
   const p = at(e)
   if (!p) return
+  if (preview.fireHexes) {
+    if (preview.fireHexes.has(p.i)) {
+      setFireHex(input, p.i)
+      input.dispatchEvent(new Event('input'))
+    }
+    input.focus()
+    return
+  }
   const ship = run.ships.find((u) => u.p === p)
   const rock = run.rocks.indexOf(p.i)
   const label = ship && run.label(ship)
@@ -775,7 +810,7 @@ Object.assign(window, {
       phase: run.paused ? 'paused' : 'running',
       time: run.now,
       mapped: mapped.map(({ ship, label, targets }) => ({ ship, label, targets: targets.map((p) => p.i) })),
-      overlay: hexesVisible() ? cells.length : 0,
+      overlay: preview.fireHexes?.size ?? (hexesVisible() ? cells.length : 0),
       player: run.player.name,
       players: run.players.map((p) => ({
         name: p.name,

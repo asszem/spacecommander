@@ -247,4 +247,10 @@ test('Contact suggests other players, then only their observer-local IDs', () =>
   assert.deepEqual(labels('Contact ANDRÁS '), ['C1', 'C3'])
   assert.deepEqual(labels('c Anna Maria'), ['C2'])
   assert.deepEqual(labels('Contact András C2'), [])
+  const ship = run.ships.find(u => run.label(u) === 'C1')!
+  ship.e -= 17
+  ship.charge = 17
+  for (const command of ['C1', 'Contact András C1', 'S1NFC1', 'S1WFC1P30'])
+    assert.deepEqual(parse(run, command).sensorContact, { id: 'C1', energy: ship.e, charge: 17 }, command)
+  assert.equal(parse(run, 'Contact András C2').sensorContact, undefined)
 })

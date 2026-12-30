@@ -12,17 +12,16 @@ const examples: Record<string, string[]> = {
   charge: ['[C]harge to 30 · Add 30 energy to the stored charge. Use 30% of free energy or Maximum to leave the reserve.'],
   move: [
     '[T]ravel [D]irection [NE] 3 · Travel northeast. Distance defaults to one hex. Arrow keys plot a route and Backspace retraces a step.',
-    '[T]ravel [D]irection [E] · For a ship in a group, append [A]fter group orders, [N]ow, then rejoin or [L]eave group.',
+    '[T]ravel [D]irection [E] · For a ship in a group, you must choose [A]fter group orders, [N]ow, then rejoin or [L]eave group.',
     '[T]ravel [H]ex 12 · Enter H12 or 12 for a destination.',
     '[T]ravel [T]arget S2 · Travel to the current position of a ship, contact or asteroid.',
   ],
   patrol: ['[P]atrol H12 H34 · Repeat a route. With one waypoint, return to the start.'],
   follow: ['[F]ollow S2 · Stay beside a ship or asteroid.'],
   fire: [
-    '[F]ire [T]arget · Choose a ship, contact or object in line of sight.',
-    '[F]ire [H]ex 42 [P]ower 30 · After selecting a target or hex, choose Power for Maximum, a percentage or an exact amount. Press Enter without Power to use stored charge. Lethal shots need confirmation.',
+    '[F]ire [P]ower 30 [T]arget C1 · Choose power first, then a visible target. Press Enter to fire.',
+    '[F]ire 50% [H]ex 42 · Use the arrows, keypad or a click to aim. Choose Maximum, a percentage, an exact amount or Stored charge when available. Lethal shots need confirmation.',
   ],
-  'follow and fire': ['[FF] Follow and Fire C1 P30 · Pursue and shoot once. Keep following.'],
   discharge: ['[D]ischarge [A]ll · Return all stored energy, a percentage (50%) or an amount (30). Cancel the active weapon order and hold the rest.'],
   'queue weapon': [
     '[W]eapons [Q]ueue · Inspect shots. WQ2 executes, WQ2D deletes and WQN advances or resumes.',
@@ -58,7 +57,7 @@ const roots = [
   ['H', '[H] (command) · Toggle hex numbers or show them during a command.'],
   ['Alert', '[A]lert <number> (reply) · Inspect an active alert or answer it.'],
   ['Execute', '[E]xecute · Resume the simulation.'],
-  ['Contact', '[C]ontact · Choose a player to see their contact IDs.'],
+  ['Contact', '[C]ontact · Choose a player and select a contact to read its energy and weapon charge.'],
   ['Player', '[P]layer <name> · Switch crews. Append rename to change your own name.'],
 ] as const
 
@@ -164,7 +163,7 @@ export function commandGuide(paused: boolean, topic = '', multiplayer = false): 
     'S1 [C]omm · Open a direct channel. Type Close to return to the crew channel.',
     'SFalcon · Use four or more letters of a unique ship name. Tab suggests IDs after three.',
     'S1S2 [N]avigation [T]ravel NE 3 · Order both ships once.',
-    'S1NTH50 · Choose [A]fter group orders (default), [N]ow, then rejoin or [L]eave group.',
+    'S1NTH50 · Choose [A]fter group orders, [N]ow, then rejoin or [L]eave group.',
     'S1[M]anagement [L] · Leave all groups and resume individual orders.',
     'S1M[A]dd to group G1 · Join an existing group. Use S1M[T]ransfer to group G2 to change groups.',
     'S1S2M[T]G3 · Transfer both ships. If G3 does not exist, I will create it.',
@@ -224,7 +223,7 @@ export function selectionHelp(run: Run, id: string, ships: Pilot[]): Guide {
   if ([...run.groups.values()].some((record) => record.members.includes(id))) {
     rows.push(
       id + 'M[T]ransfer to group G2 · Leave previous groups and join G2. I will create G2 if needed.',
-      id + 'NTH50 · Choose [A]fter group orders (default), [N]ow, then rejoin or [L]eave group.',
+      id + 'NTH50 · Choose [A]fter group orders, [N]ow, then rejoin or [L]eave group.',
       id + '[M]anagement [L] · Leave all groups and resume individual orders.',
     )
   }

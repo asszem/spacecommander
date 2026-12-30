@@ -120,7 +120,7 @@ aside h2 {
 }
 #command-ink {
   position: absolute;
-  inset: 1px 13px;
+  inset: 1px calc(var(--command-end, 12px) + 1px) 1px 13px;
   overflow: hidden;
   pointer-events: none;
   white-space: pre;

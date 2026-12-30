@@ -28,6 +28,7 @@ export function navigationDetails(run: Run, p: Preview): string | undefined {
   const match = / Navigation(?: (.+))?$/.exec(p.path ?? '')
   if (!match) return
   if (p.invalidTarget && !p.commit) return p.note || p.text
+  if (p.needsTravelPolicy) return p.text
   const action = match[1]
   const options = p.commandOptions?.options ?? []
   switch (action) {

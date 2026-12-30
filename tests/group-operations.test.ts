@@ -16,7 +16,7 @@ function send(run: Run, command: string) {
 
 test('group priority suspends personal orders, waits for the last arrival and survives reload', () => {
   const run = fleet([86, 80])
-  send(run, 'S1 NTE 2, G1Maa, G1NTH88, G1 NTNE, S1 NTW 3')
+  send(run, 'S1 NTE 2, G1Maa, G1NTH88, G1 NTNE, S1 NTW 3A')
   run.advance(1500)
   assert.equal(run.ships[0].p.i, 87)
   assert.equal(run.ships[0].queue.length, 0)
@@ -35,7 +35,7 @@ test('group priority suspends personal orders, waits for the last arrival and su
 
 test('temporary assignment executes alone, lets the group advance and rejoins the current leg', () => {
   const run = fleet()
-  send(run, 'G1Mas1s2, S1NTw2, G1NTe, G1NTe6, S1NTe3n')
+  send(run, 'G1Mas1s2, S1NTw2A, G1NTe, G1NTe6, S1NTe3n')
   assert.equal(run.ships[0].duty, 'now')
   run.advance(1300)
   assert.equal(run.operations.get('G1')?.queue.length, 1)

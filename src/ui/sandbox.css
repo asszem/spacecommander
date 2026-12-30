@@ -221,16 +221,41 @@ aside form {
 .command-field {
   --command-padding-y: 6px;
 }
-#hint .ready {
+#command-ready:empty {
+  display: none;
+}
+.command-field:has(#command-ready:not(:empty)) {
+  --command-end: 126px;
+}
+#command-ready {
+  position: absolute;
+  right: 7px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  white-space: nowrap;
   background: #103831;
-  border-color: #377664;
+  box-shadow: inset 0 0 0 1px #59e6a8, inset 0 0 9px #35f39933, 0 0 7px #35f39980;
+  text-shadow: 0 0 5px #5effb599;
   color: #7af1b6;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #command-ready {
+    animation: execute-ready 220ms ease-out;
+  }
+}
+@keyframes execute-ready {
+  from {
+    box-shadow: inset 0 0 0 1px #377664;
+    text-shadow: none;
+  }
 }
 #command, #command-ink, #switch-draft:not([hidden]) {
   font-family: var(--command-font);
 }
 #command {
   padding-block: var(--command-padding-y);
+  padding-right: var(--command-end, 12px);
   border-color: var(--cyan);
 }
 #command:focus-visible {
@@ -333,7 +358,9 @@ article.outgoing {
 }
 .command-preview {
   font: 17px/21px var(--command-font);
-  max-height: 70px;
+  max-height: 75px;
+  padding-bottom: 5px;
+  margin-bottom: -5px;
   border-top: 1px solid #31546b;
   padding-top: 6px;
 }
@@ -363,12 +390,6 @@ article.outgoing {
   color: #85d9f3;
   font-weight: 700;
   margin-inline: 3px;
-}
-.command-preview .ready {
-  vertical-align: top;
-  display: inline-block;
-  margin-left: 8px;
-  white-space: nowrap;
 }
 .command-suggestions {
   grid-row: 3;

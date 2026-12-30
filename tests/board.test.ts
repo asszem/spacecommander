@@ -58,6 +58,8 @@ test('bounded inspection settings', () => {
     assert.throws(() => validateConfig(match, ai, controls, { ...view, groupColors }), /presentation.json.*groupColors/)
   for (const commandHistoryLimit of [0, -1, 1.5])
     assert.throws(() => validateConfig(match, ai, controls, { ...view, commandHistoryLimit }))
+  for (const [min, max] of [[0, 100], [100, 100], [200, 100], [1, 1.5], [1, 2 ** 31]])
+    assert.throws(() => validateConfig(match, ai, controls, { ...view, shipReplyDelayMs: { min, max } }))
   for (const historyTicks of [-1, 51, 2.1])
     assert.throws(() => validateConfig(match, ai, controls, { ...view, historyTicks }))
   for (const k of ['developmentPlayback', 'enemySchedule'])

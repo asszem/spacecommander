@@ -40,6 +40,24 @@ export function lane(run: Run, u: Pilot, d: number) {
   return { p: ray.at(-1) ?? u.p }
 }
 
+// The first occupied hex can be hit, but nothing behind it can.
+export function visibleFireHexes(run: Run, ships: Pilot[]) {
+  const visible = new Set<number>()
+  for (const [index, ship] of ships.entries()) {
+    const hits = new Set<number>()
+    for (const [d, ray] of rays[ship.p.i].entries()) {
+      const end = lane(run, ship, d).p
+      for (const cell of ray) {
+        hits.add(cell.i)
+        if (cell === end) break
+      }
+    }
+    if (!index) for (const i of hits) visible.add(i)
+    else for (const i of visible) if (!hits.has(i)) visible.delete(i)
+  }
+  return visible
+}
+
 function tell(run: Run, u: Pilot, ack: string) {
   run.crews.get(u.owner)!.events.push({ sender: u.id + ' Captain', ack })
 }

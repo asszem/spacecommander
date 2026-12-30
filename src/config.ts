@@ -131,6 +131,9 @@ export function validateConfig(m = match, a = ai, c = controls, v = view) {
     )
   for (const key of ['prefixMs', 'doubleEscapeMs'] as const)
     check('controls', key, Number.isInteger(c[key]) && c[key] > 0)
+  const delay = v.shipReplyDelayMs
+  check('presentation', 'shipReplyDelayMs', delay && Number.isInteger(delay.min) &&
+    Number.isInteger(delay.max) && delay.min > 0 && delay.min < delay.max && delay.max <= 2_147_483_647)
   check('presentation', 'title', v.title?.trim())
   check('presentation', 'colors', v.colors.length === 6 && v.colors.every((x) => /^#[a-f0-9]{6}$/i.test(x)))
   check('presentation', 'groupColors', Array.isArray(v.groupColors) && v.groupColors.length > 0 &&

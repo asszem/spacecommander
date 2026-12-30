@@ -117,7 +117,7 @@ test('008 shots retain amount, pursuit and deadlines', () => {
   r.paused = true
   r.addShip(91)
   r.paused = false
-  send(r, 'S1FFS2P100')
+  send(r, 'S1NFS2, S1WFS2P100')
   r.advance(70)
   const data = JSON.parse(encodeRun(r))
   data.rules = 6
@@ -152,17 +152,22 @@ test('Fire Target filters blocked shots and Fire Hex accepts a map selection', (
   layout.ships.push({ id: 'S2', i: east[1].i, e: 100 }, { id: 'S3', i: northeast[0].i, e: 100 })
   layout.rocks.push(east[0].i)
   const run = new Run(layout)
-  const menu = choices(run, 'S1WF', parse(run, 'S1WF')).options
+  const menu = choices(run, 'S1WF30', parse(run, 'S1WF30')).options
   assert.deepEqual(menu.map((o) => o.label), ['Target', 'Hex'])
   assert.deepEqual(parse(run, menu[0].value).commandOptions?.options, ['S3', 'O1'])
   assert.equal(parse(run, menu[1].value).overlay, true)
+  assert.equal(parse(run, 'S1WF30TS2').commit, undefined)
+  assert.ok(parse(run, 'S1WF30TS3').commit)
   assert.equal(parse(run, 'S1WFTS2P10').commit, undefined)
   assert.ok(parse(run, 'S1WFTO1P10').commit)
   for (const mode of ['t', 'ta', 'tar', 'targ', 'targe', 'target']) {
     assert.ok(parse(run, 'S1WF' + mode + 'S3P10').commit, mode)
     assert.ok(directPreview(run, 'S1', 'Weapons Fire ' + mode + ' S3 Power 10').commit, mode)
   }
-  const n = east[1].i + 1
+  assert.equal(parse(run, 'S1WFH' + (east[1].i + 1) + 'P10').commit, undefined)
+  assert.equal(parse(run, 'S1WFH' + (northeast[1].i + 1) + 'P10').commit, undefined)
+  assert.equal(parse(run, 'S1WFH1P10').commit, undefined)
+  const n = east[0].i + 1
   for (const mode of ['h', 'he', 'hex']) {
     assert.equal(parse(run, 'S1WF' + mode + n + 'P10').aim?.target, 'H' + n)
     assert.ok(directPreview(run, 'S1', 'Weapons Fire ' + mode + ' H' + n + ' Power 10').commit)
@@ -220,7 +225,7 @@ test('Fire offers Power before amounts and preserves stored-charge submission', 
   const layout = fresh()
   layout.rocks.push(rays[layout.ships[0].i][0][0].i)
   const run = new Run(layout)
-  for (const input of ['S1WFTO1', 'S1WFH42', 'S1WFE', 'S1FFO1']) {
+  for (const input of ['S1WFTO1', 'S1WFH42', 'S1WFE']) {
     const draft = parse(run, input)
     assert.equal(draft.commit, undefined)
     const menu = choices(run, input, draft).options
@@ -242,4 +247,41 @@ test('Fire offers Power before amounts and preserves stored-charge submission', 
   assert.ok(stored.commit)
   assert.deepEqual(stored.commandOptions?.options, ['Power'])
   assert.match(stored.text, /Press Enter/)
+})
+
+test('personal Travel waits for a group decision without losing the destination', () => {
+  const layout = fresh()
+  layout.ships.push({ id: 'S2', i: 20, e: 25 })
+  const run = new Run(layout)
+  send(run, 'G1MAS1')
+  for (const command of ['S1NTDE', 'S1NTH42', 'S1NTTS2', 'S1S2NTE', 'S2S1NTE']) {
+    const draft = parse(run, command)
+    assert.equal(draft.commit, undefined, command)
+    assert.ok(draft.needsTravelPolicy, command)
+    assert.equal(draft.commandOptions?.options.length, 3)
+    for (const policy of ['A', 'N', 'L']) assert.ok(parse(run, command + policy).commit, command + policy)
+  }
+  assert.equal(directPreview(run, 'S1', 'NTDE').commit, undefined)
+  assert.equal(parse(run, 'S1NTE, S2NTE').commit, undefined)
+  assert.ok(parse(run, 'S2NTE').commit)
+  assert.ok(parse(run, 'G1NTE').commit)
+  assert.ok(parse(run, '!S1NTE').commit)
+})
+
+test('Fire takes power before a visible target or hex', () => {
+  const r = new Run(fresh())
+  for (const prefix of ['', 'P', 'Po', 'Pow', 'Powe', 'Power ']) {
+    const input = 'WF' + prefix + '30H42'
+    assert.ok(parse(r, 'S1' + input).commit, input)
+    assert.ok(directPreview(r, 'S1', input).commit, input)
+  }
+  for (const input of ['S1WF30', 'S1WFP0H42', 'S1WF101%H42', 'S1WF30H1', 'S1WFStH42'])
+    assert.equal(parse(r, input).commit, undefined, input)
+  for (const input of ['S1WFMH42', 'S1WFMaxH42', 'S1 Weapons Fire Maximum Hex 42', 'S1WF50%H42'])
+    assert.ok(parse(r, input).commit, input)
+  send(r, 'S1WC10')
+  assert.ok(parse(r, 'S1WF').commandOptions?.options.includes('Stored charge'))
+  assert.ok(parse(r, 'S1WFStH42').commit)
+  send(r, 'S1 Weapons Fire Stored charge Hex 42')
+  assert.equal(r.fleet[0].weapons.at(-1)?.power, 'stored')
 })
