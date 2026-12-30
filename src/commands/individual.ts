@@ -1,9 +1,34 @@
 import { isPrefix } from './prefix'
 import { assignNow } from '../simulation/groupOperations'
-import type { Run } from '../simulation/sandbox'
+import { headings, type Run } from '../simulation/sandbox'
 import type { Preview } from './sandbox'
 
 const options = ['After group orders', 'Now, then rejoin', 'Leave group']
+
+function matchesPolicy(value: string) {
+  return options.some(label => isPrefix(value.replace(',', ''), label.replace(',', '')))
+}
+
+function policySuffix(command: string) {
+  for (const match of command.matchAll(/(?<=\d|\s)[anl]/gi)) {
+    const suffix = command.slice(match.index)
+    if (matchesPolicy(suffix)) return suffix
+  }
+}
+
+// A heading may be immediately followed by a group priority, without a distance.
+export function directionPolicy(args: string) {
+  const directions = headings.slice(0, 8)
+  for (const match of args.matchAll(/[anl]/gi)) {
+    const before = /^([a-z]+)(?:\s*\d+)?\s*$/i.exec(args.slice(0, match.index))
+    if (!before) continue
+    const heading = before[1].toLowerCase()
+    const suffix = args.slice(match.index)
+    const valid = /^(e|ne|nw|w|sw|se|n|s)$/.test(heading) ||
+      directions.includes(heading) || directions.filter(word => word.startsWith(heading)).length === 1
+    if (valid && matchesPolicy(suffix)) return suffix
+  }
+}
 
 export function individual(
   run: Run, groups: Run['groups'], id: string, command: string, parse: (text: string) => Preview,
@@ -14,12 +39,9 @@ export function individual(
   const u = run.fleet.find((ship) => ship.id === id)
   if (!u) return parse(command)
   const leave = /^\s*s(?:hip)?\d+\s*(?:l|leave(?: group)?)\s*$/i.test(command)
-  const candidate = /(?<=\d|\s)([anl][a-z, ]*)$/i.exec(command.trimEnd())
-  const suffix = candidate && options.some((label) =>
-    isPrefix(candidate[1].replace(',', ''), label.replace(',', '')),
-  ) ? candidate : undefined
-  let mode = suffix?.[1][0].toLowerCase()
-  let base = suffix ? command.slice(0, suffix.index).trim() : command.trim()
+  const suffix = policySuffix(command.trimEnd())
+  let mode = suffix?.[0].toLowerCase()
+  let base = suffix ? command.trimEnd().slice(0, -suffix.length).trim() : command.trim()
   let draft: Preview = leave ? { u, text: id + ' · Leave ' + group } : parse(base)
   // A bare N is also a direction. A policy suffix needs a complete order before it.
   if (!leave && !draft.issuedOrders && suffix) {
@@ -28,6 +50,10 @@ export function individual(
     mode = undefined
   }
   if (!leave && !draft.issuedOrders) return draft
+  if (mode && !leave) {
+    draft.policy = options.find(label => label[0].toLowerCase() === mode)
+    draft.completion = undefined
+  }
   const orders = draft.issuedOrders ?? []
   const urgent = base.startsWith('!') || base.endsWith('!')
   if (mode === 'a' && urgent) return { text: 'Remove ! to queue this after group orders.' }

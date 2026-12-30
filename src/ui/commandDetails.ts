@@ -67,6 +67,7 @@ export function explainChoice(label: string, preview: Preview) {
 }
 
 export function explainMenu(preview: Preview, accepted: string, labels: string[]) {
+  if (preview.queueIndex !== undefined) return preview.text
   if (preview.report || preview.playerChoices || preview.contactChoices) return preview.text
   if (preview.statusIds) return statusRequest(/^!?G/.test(preview.path ?? ''), preview.statusIds.length)
   if (preview.guide) return 'Press Enter to see command examples in chat.'
@@ -81,7 +82,7 @@ export function explainMenu(preview: Preview, accepted: string, labels: string[]
   const path = preview.path ?? ''
   if (preview.note && path.includes(' Management ')) return preview.note
   if (labels.length === 1 && labels[0] === 'Management') return 'Open Management to add ships to this group.'
-  if (path.endsWith(' Travel Direction')) return explanations.Direction
+  if (path.endsWith(' Travel Direction')) return preview.commit ? preview.text : explanations.Direction
   if (path.endsWith(' Travel Target')) return 'Choose a ship, contact or object to travel to its current hex.'
   if (path.endsWith(' Patrol')) return 'Select waypoints for a repeating route. Space pins a waypoint and Enter submits the patrol.'
   if (!preview.commit && path.endsWith(' Add')) return explanations.Add

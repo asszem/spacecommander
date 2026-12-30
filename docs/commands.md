@@ -2,7 +2,7 @@
 
 Type a command in the Command Input and press **Enter**. Commands and shortcuts start with a capital letter. Input is case-insensitive. **Tab** cycles through suggestions, **Shift+Tab** cycles backward, and **Space** accepts the highlighted suggestion. Press **Enter** directly after a shortcut or an unambiguous command prefix. Required arguments still apply. Explicit shortcuts take priority.
 
-The divider follows the last visible preview line, leaving more room for the description when the preview fits on one line. While choosing a ship or with a ship selected, suggestions stay above the input. Otherwise short suggestions fit beside it. Longer lists use space above it, shrinking the centered description between the dividers. Long lists and reports scroll inside their rows. “Your orders, Captain?” means the console is waiting for input. A ship or group ID alone previews Status. The green **Enter: Execute** hint closes the preview when the draft is ready, even if optional choices remain. **Enter** sends a ship or group order and goes back one level, just like Escape. For example, `S1NTE2` returns to `S1NT`. Completed batches, alert replies and global commands clear the draft. **Shift+Enter** executes and clears. **Shift+Escape** clears without sending.
+The preview separates command levels with › and wraps to three lines before scrolling. Gold marks values such as headings, distances and names. Ship IDs keep their map colors. The divider follows the last visible preview line, leaving more room for the description when the preview fits on one line. While choosing a ship or with a ship selected, suggestions stay above the input. Otherwise short suggestions fit beside it. Longer lists use space above it, shrinking the centered description between the dividers. Long lists and reports scroll inside their rows. “Your orders, Captain?” means the console is waiting for input. A ship or group ID alone previews Status. The green **Enter: Execute** hint closes the preview when the draft is ready, even if optional choices remain. **Enter** sends a ship or group order and goes back one level, just like Escape. For example, `S1NTE2` returns to `S1NT`. Completed batches, alert replies and global commands clear the draft. **Shift+Enter** executes and clears. **Shift+Escape** clears without sending.
 
 Press **Space twice** at the end of an addressed draft to open **Switch command target**. The original draft stays visible above the recipient search in the input box. Suggestions omit current recipients. Type a ship or group ID or a unique name, or cycle matches with Tab and Shift+Tab. Enter confirms the switch without executing. Escape restores the original draft. For example, switch `S1 Navigation Travel East 2` to `G2` to get `G2 Navigation Travel East 2`. Only the last order in a batch changes. In direct communication the channel changes with the recipient.
 
@@ -76,8 +76,9 @@ At the root, use `GL` to list groups, `XO` for fleet status, `XOH` for the guide
 
 ### Navigation
 
-- Travel offers **Direction** (`D`), **Hex** (`H`) and **Target** (`T`) when targets are available. Choose Direction to see the eight headings. `S1NTDNW3` travels northwest three hexes. Hex requires a destination number, as in `S1 Navigation Travel Hex 42`.
+- Travel offers **Direction** (`D`), **Hex** (`H`) and **Target** (`T`) when targets are available. Choose Direction to see the eight headings. `S1NTDNW3` travels northwest three hexes. Typing H keeps the map’s hex numbers visible. Hex requires a destination number, as in `S1 Navigation Travel Hex 42`.
 - `S1NTE3` travels three hexes east. Use E, NE, NW, W, SW, SE, N or S. Distance defaults to one. `S1NTNE3, W 2` plots two legs.
+- A valid heading previews as **Travel › Direction › East**, for example. For a ship in a group, append **A**fter group orders (default), **N**ow, then rejoin or **L**eave group. `S1NTDEN` and `S1 Navigation Travel Direction East Now, then rejoin` are equivalent. Use a space to separate a partial heading from a policy if they overlap. Escape removes the policy first.
 - `S1NTT` lists other ships, contacts and asteroids. `S1NTTS3` travels to S3’s current position. Inside Target, S means ship. Directly after Travel, `S1NTS3` still means south three.
 - `S1NTH42` and `S1NT42` select H42. `S1NTShip3`, `G1NTC3` and `S1NTO2` remember the current location. If still occupied by the target, stop adjacent. If it moved, choose a response to the alert.
 - `S1NFS3` tracks S3. Follow accepts ships, contacts and asteroids. `G1NPH12H34` patrols between waypoints, retracing the actual route. One waypoint returns to the activation hex.
@@ -86,7 +87,7 @@ At the root, use `GL` to list groups, `XO` for fleet status, `XOH` for the guide
 
 ### Lasers and the weapon queue
 
-Charge stores energy without aiming or firing. In a direct channel, use `WCMax`, `WC30` or `WC30%`. The preview reads `Weapons Charge to`. Both `to` and the older `Power` or `P` are optional. `S1WC100` adds 100 to the existing store. `G1WC50%` adds half of each ship’s free energy, rounded down. `S1WCMax` leaves the configured reserve. Percentages and Maximum are evaluated at activation. Queued charges add to the store in order. Stored energy cannot absorb damage. Stationary recovery resumes after charging.
+Charge stores energy without aiming or firing. In a direct channel, use `WCMax`, `WC30` or `WC30%`. The preview reads `Weapons › Charge to`. Both `to` and the older `Power` or `P` are optional. `S1WC100` adds 100 to the existing store. `G1WC50%` adds half of each ship’s free energy, rounded down. `S1WCMax` leaves the configured reserve. Percentages and Maximum are evaluated at activation. Queued charges add to the store in order. Stored energy cannot absorb damage. Stationary recovery resumes after charging.
 
 `S1WFT` lists the first ship, contact or object on each firing ray. For multiple shooters the target must be visible to all of them. Use `S1WFTarC3P30` or `S1 Weapons Fire Target C3 Power 30`. `S1WFH` shows the numbered map. Click a hex or enter its number, as in `S1WFHe42P30` or `S1 Weapons Fire Hex 42 Power 30`. Hex aims at a fixed position and uses normal firing angles and obstruction rules.
 
@@ -108,7 +109,7 @@ Direct Fire arguments remain available for queued shots and directions. `S1WFC3`
 | Delete | S1NQ2D | G1WQ2D |
 | Next | S1NQN | G1WQN |
 
-NQ1 and WQ1 identify the first orders. A position alone can start an eligible order. Deleting a future shot leaves current charge intact. An urgent order uses ! before or after the order. A committed step finishes first. `S1!` cancels all ship orders. `G1!` cancels group orders and releases personal queues.
+NQ1 and WQ1 identify the first orders. Selecting a navigation queue position shows the order description, including the active order at NQ1. A position alone can start an eligible order. Deleting a future shot leaves current charge intact. An urgent order uses ! before or after the order. A committed step finishes first. `S1!` cancels all ship orders. `G1!` cancels group orders and releases personal queues.
 
 ### Management and group priority
 

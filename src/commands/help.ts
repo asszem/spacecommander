@@ -12,6 +12,7 @@ const examples: Record<string, string[]> = {
   charge: ['[C]harge to 30 · Add 30 energy to the stored charge. Use 30% of free energy or Maximum to leave the reserve.'],
   move: [
     '[T]ravel [D]irection [NE] 3 · Travel northeast. Distance defaults to one hex.',
+    '[T]ravel [D]irection [E] · For a ship in a group, append [A]fter group orders, [N]ow, then rejoin or [L]eave group.',
     '[T]ravel [H]ex 12 · Enter H12 or 12 for a destination.',
     '[T]ravel [T]arget S2 · Travel to the current position of a ship, contact or asteroid.',
   ],

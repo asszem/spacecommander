@@ -292,7 +292,7 @@ article.outgoing {
   scrollbar-color: #48617e transparent;
 }
 .command-preview {
-  max-height: 44px;
+  max-height: 58px;
   color: #edf6ff;
   font-weight: 600;
   font-size: 14px;
@@ -309,11 +309,21 @@ article.outgoing {
   background: repeating-linear-gradient(90deg, var(--cyan) 0 2px, transparent 2px 4px);
   clip-path: polygon(0 35%, 18% 35%, 18% 15%, 40% 15%, 40% 0, 60% 0, 60% 15%, 82% 15%, 82% 35%, 100% 35%, 100% 65%, 82% 65%, 82% 85%, 60% 85%, 60% 100%, 40% 100%, 40% 85%, 18% 85%, 18% 65%, 0 65%);
 }
+.trail-item {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: top;
+}
+.trail-value {
+  color: #ffe09b;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
 .trail-step::before,
 .command-preview .recognized + .recognized::before {
   content: '›';
   color: #83a2bd;
-  margin: 0 3px 0 2px;
+  margin: 0 2px 0 0;
 }
 .command-preview .ready {
   vertical-align: top;

@@ -1,3 +1,4 @@
+import { directionPolicy } from './individual'
 import { membershipOrder } from './membership'
 import { isPrefix, prefixLength, queueArgument } from './prefix'
 import { headings, type Run } from '../simulation/sandbox'
@@ -289,12 +290,13 @@ export function hierarchy(
     }
   }
   const directional = name === 'Travel' && /^d(?!own)/i.test(args)
+  const policy = (value: string) => !group && affiliated ? directionPolicy(value) : undefined
   if (directional) {
     const length = prefixLength(args, 'Direction')
     let heading = strip(args.slice(length))
     const valid = (value: string) => {
       const token = value.match(/^[a-z]+/i)?.[0] ?? ''
-      return /^(ne|nw|se|sw)$/i.test(token) || headings.slice(0, 8).some((word) => isPrefix(token, word))
+      return !!policy(value) || /^(ne|nw|se|sw)$/i.test(token) || headings.slice(0, 8).some((word) => isPrefix(token, word))
     }
     // In DirEast the E starts East. A complete Direction always takes priority.
     if (heading && !valid(heading) && length > 1 && length < 'Direction'.length && !/^\d/.test(heading))
@@ -309,6 +311,7 @@ export function hierarchy(
       return {
         ...base,
         path,
+        overlay: true,
         text: 'Enter a destination number, for example 42.',
         missing: 'Hex number',
         commandOptions: { address: path, options: [] },
@@ -317,7 +320,11 @@ export function hierarchy(
     if (!/^\d/.test(target)) return invalid('Enter a destination number after Hex.')
     args = 'H' + target
   }
-  if (name === 'Travel' && !targeting) args = args.replace(/^s(?=\d)/i, 'south ').replace(/^sh(?:ip?)?\s*(\d+)/i, 'S$1')
+  if (name === 'Travel' && !targeting) {
+    const suffix = policy(args)
+    if (suffix) args = args.slice(0, -suffix.length).trimEnd() + ' ' + suffix
+    args = args.replace(/^s(?=\d)/i, 'south ').replace(/^sh(?:ip?)?\s*(\d+)/i, 'S$1')
+  }
 
   if (name === 'Queue') {
     const argument = queueArgument(args.trim())

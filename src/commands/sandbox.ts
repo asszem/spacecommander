@@ -39,6 +39,7 @@ aliases.set('right', 0).set('left', 3).set('up', 6).set('down', 7)
 export type Preview = {
   comm?: string
   path?: string
+  policy?: string
   navigationMembership?: string
   plot?: string
   aim?: { target: string; key?: string }

@@ -64,6 +64,9 @@ test('intermediate prefixes produce the same preview as expanded commands', () =
     ['G1MCG2', 'Clear orders', ''],
     ['S1M', 'Leave group', ''],
     ['G1N', 'Recalculate route', '', 3],
+    ['S1NTDE', 'After group orders', ''],
+    ['S1NTDN', 'Now, then rejoin', ''],
+    ['S1NTNE', 'Leave group', ''],
     ['S1NTH42', 'After group orders', ''],
     ['S1NTH42', 'Leave group', ''],
     ['S1NTH42', 'Now, then rejoin', ''],
@@ -80,6 +83,25 @@ test('intermediate prefixes produce the same preview as expanded commands', () =
       }
     }
   }
+})
+
+test('travel directions lead to group priorities in direct channels and completion', () => {
+  const run = fleet()
+  const draft = directPreview(run, 'S1', 'ntde')
+  const options = choices(run, 'S1NTDE', draft).options
+  assert.deepEqual(options.map(option => option.label), ['After group orders', 'Now, then rejoin', 'Leave group'])
+  for (const option of options) {
+    const compact = directPreview(run, 'S1', 'ntde' + option.label[0].toLowerCase())
+    assert.ok(compact.commit)
+    assert.equal(compact.policy, option.label)
+    assert.equal(parse(run, option.value).text, compact.text)
+  }
+  const ambiguous = parse(run, 'S1NTDNo')
+  assert.equal(ambiguous.commit, undefined)
+  assert.deepEqual(choices(run, 'S1NTDNo', ambiguous).options.map(option => option.label),
+    ['Northeast', 'Northwest', 'North'])
+  assert.equal(parse(run, 'S1NTDNorth').issuedOrders?.[0].d, 6)
+  assert.equal(parse(run, 'S1NTDNE').issuedOrders?.[0].d, 1)
 })
 
 test('queue edits and shortcuts preserve their meaning', () => {

@@ -21,7 +21,7 @@ export function queueCommand(run: Run, input: string): Preview | undefined {
     }
     if (!order) return { u, text: id + ' has no individual order at NQ' + match[3] + '.' }
     const text = id + ' · Individual NQ' + match[3] + ' · ' + describe(order)
-    if (!/^d/i.test(match[4])) return { u, text, commandOptions: { address: address + ' ' + match[3], options: ['Delete'] } }
+    if (!/^d/i.test(match[4])) return { u, queueIndex: index, text, commandOptions: { address: address + ' ' + match[3], options: ['Delete'] } }
     return { u, text, commit: () => {
       if (u.personal?.queue !== queue || queue[index] !== order) return 'Our queue has changed.'
       queue.splice(index, 1)
@@ -47,7 +47,7 @@ export function queueCommand(run: Run, input: string): Preview | undefined {
   const order = entries()[index]
   if (!order) return { text: id + ' has no order at ' + label + '.' }
   const selected = { u, queueIndex: index }
-  if (!index && u.interrupt) return { ...selected, text: id + ' must finish this step.' }
+  if (!index && u.interrupt) return { ...selected, text: id + ' must finish this step. · ' + describe(order) }
   const queueChoices = []
   if (match[3] && !match[4]) {
     const prefix = id + 'NQ' + (index + 1)
@@ -55,7 +55,7 @@ export function queueCommand(run: Run, input: string): Preview | undefined {
     queueChoices.push({ label: 'delete', value: prefix + 'D ' })
   }
   if (!remove && !canExecute(index))
-    return { ...selected, queueChoices, text: id + ' is already executing NQ1.' }
+    return { ...selected, queueChoices, text: id + ' is already executing NQ1. · ' + describe(order) }
   const text = id + ' · ' + (remove ? 'Delete ' : 'Execute ') + label + ' · ' + describe(order)
   return {
     ...selected,

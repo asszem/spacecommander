@@ -1,3 +1,4 @@
+import { directionPolicy } from '../commands/individual'
 import { groupAddress } from '../commands/groupAddress'
 import { shipAddress, shipNames } from '../commands/shipAddress'
 import { commandAddress, levels, readLevel } from '../commands/hierarchy'
@@ -55,7 +56,11 @@ function parents(value: string, run: Run, direct: string) {
   if (!args) return result
   if (action.name === 'Travel' || action.name === 'Fire') {
     const label = /^h/i.test(args) ? 'Hex' : /^t/i.test(args) ? 'Target' : /^d(?!own)/i.test(args) ? 'Direction' : ''
-    if (label) add(args.slice(prefixLength(args, label)))
+    const value = label ? add(args.slice(prefixLength(args, label))) : args
+    if (action.name === 'Travel' && !group && (!label || label === 'Direction')) {
+      const suffix = directionPolicy(value)
+      if (suffix) add(suffix)
+    }
     if (action.name === 'Fire') {
       const power = /(?<=\d)\s*(p(?:o(?:w(?:er?)?)?)?)\s*(.*)$/i.exec(args)
       if (power) {

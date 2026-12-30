@@ -53,6 +53,7 @@ export function groupQueue(run: Run, id: string, body: string): Preview | undefi
   const remove = /^d/i.test(match[3])
   const text = prefix + (index + 1) + ' · ' + describe(order)
   if (!match[1] && !match[3]) return {
+    queueIndex: index,
     text,
     commandOptions: { address: prefix + (index + 1), options: index ? ['Execute', 'Delete'] : ['Delete'] },
   }

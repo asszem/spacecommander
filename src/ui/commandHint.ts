@@ -1,3 +1,4 @@
+import { drawTrail, previewTrail, simpleTrail } from './commandTrail'
 import { chatText } from './chatText'
 import { explainChoice, explainMenu } from './commandDetails'
 import { shortcut } from '../commands/hierarchy'
@@ -92,23 +93,6 @@ function markShortcut(span: HTMLElement, display: string, choice: Choice, paused
   }
 }
 
-// Compact only the address. Names and arguments must keep their original spelling.
-function commandTrail(span: HTMLElement, label: string) {
-  const match = /^(!?(?:Ship|Group)\d+)( '[^\n]*?'(?=, | |$))?((?:, (?:Ship|Group)\d+)*)(?: (Navigation|Management|Weapons)\b)?(.*)$/.exec(label)
-  if (!match) return
-  const [, first, name = '', others, system, rest] = match
-  const compact = (ids: string) => ids.replaceAll('Ship', 'S').replaceAll('Group', 'G')
-  span.textContent = compact(first) + name + compact(others)
-  for (const step of [system, rest.trim()]) {
-    if (!step) continue
-    const segment = document.createElement('span')
-    segment.className = 'trail-step'
-    segment.textContent = step
-    tintIds(segment, true)
-    span.append(' ', segment)
-  }
-}
-
 function placeSuggestions(target: HTMLElement) {
   const suggestions = target.querySelector<HTMLElement>('.command-suggestions')
   if (!suggestions) return
@@ -149,7 +133,7 @@ export function showHint(
     command.textContent = input.trim() || 'Hex numbers'
   } else if (preview.statusIds && !cycle.length && /^!?[SG]\d+(?: [SG]\d+)*$/.test(preview.path ?? '')) {
     const status = document.createElement('span')
-    status.className = 'trail-step'
+    status.className = 'trail-item trail-step'
     status.textContent = 'Status'
     command.append(' ', status)
   }
@@ -215,13 +199,16 @@ function renderHint(
       chatText(span, text.replaceAll(' · ', '\n').trim(), true)
     } else if (choice?.color) tint(span, choice.color)
     else {
-      if (kind === 'recognized' && !choice) commandTrail(span, text)
+      if (kind === 'recognized' && !choice) {
+        const label = text.replace(/(^!?|, )(Ship|Group)(?=\d)/g, (_, prefix, kind) => prefix + kind[0])
+        drawTrail(span, steps ?? simpleTrail(label), highlighted)
+      }
       if (choice) markShortcut(span, text, choice, run.paused)
       if (choice && /^[SGC]\d+/i.test(choice.label)) {
         const key = span.querySelector('kbd') ?? span
         tint(key, color(choice.label.split(' ')[0]))
         if (/^[SG]/i.test(choice.label)) key.classList.add('id-shortcut')
-      } else tintIds(span, kind === 'recognized' && !choice)
+      } else if (choice || kind !== 'recognized') tintIds(span)
     }
     if (kind === 'recognized') rows.command.append(span)
     else if (kind === 'note') rows.details.append(span)
@@ -250,9 +237,11 @@ function renderHint(
     }
   }
   const waitHint = 'Optional report interval (e.g. 5s or 2m)'
-  // Keep Tab cycling through IDs while showing actions for the highlighted order.
-  const selectingOrder =
-    cycle.length && preview.queueIndex !== undefined && /^s\d+nq\d+$/i.test(cycle[index].label)
+  const steps = previewTrail(run, preview, input)
+  const travel = preview.commit && steps?.[2]?.label === 'Travel' && steps[3]?.label === 'Direction'
+  // Tab can keep cycling the parent while the hint shows the selected item’s actions.
+  const selectingOrder = !!cycle.length && (!!travel ||
+    (preview.queueIndex !== undefined && /^(?:(?:s\d+nq)?\d+|next)$/i.test(cycle[index].label)))
   const path = preview.path ?? ''
   const highlighted = cycle[index]?.label
   const trail = highlighted && path.endsWith(' ' + highlighted)
@@ -270,17 +259,17 @@ function renderHint(
     rows.suggestions.classList.add('ship-suggestions')
   }
   // Keep the command visible while cycling names or IDs. Preserve the player's spelling.
-  if (preview.contactChoices) {
-    const owner = cycle[index]?.contactName ? undefined : preview.contactName
-    part('recognized', owner ? 'Contact ' + owner : 'Contact')
-  } else if (next.accepted && (next.options.length || !preview.path)) part('recognized', recognizedLabel(next.accepted))
+  if (steps) part('recognized', steps[0].label)
+  else if (preview.contactChoices) part('recognized', 'Contact')
+  else if (next.accepted && (next.options.length || !preview.path)) part('recognized', recognizedLabel(next.accepted))
   if (next.options.length) {
     const count = next.options.length
     const limit = count > 16 && !next.options[0].topic ? 8 : count
     const start = cycle.length ? Math.max(0, Math.min(index - 3, count - limit)) : 0
     next.options.slice(start, start + limit).forEach((choice, i) => {
       const { label } = choice
-      if (cycle.length && !selectingOrder && i + start === index) {
+      const selected = cycle.length && !selectingOrder && i + start === index
+      if (selected && !steps) {
         const direction = short.indexOf(label.toLowerCase())
         const display = choice.color || /^[GS]\d+ '/.test(label)
           ? label
@@ -290,12 +279,12 @@ function renderHint(
               ? commandCase(headings[direction])
               : longForm(label)
         part('recognized', display, choice)
-      } else part('missing', label, choice)
+      } else if (!selected) part('missing', label, choice)
       if (!preview.report?.weapon && label.toLowerCase() === 'wait') part('suggestion', waitHint)
     })
     if (cycle.length) {
       part('suggestion', 'Tab Cycle, Space Accept')
-      part('note', explainChoice(cycle[index].label, preview))
+      part('note', selectingOrder ? preview.text : explainChoice(cycle[index].label, preview))
     } else {
       part('note', result || explainMenu(preview, next.accepted, next.options.map((o) => o.label)))
     }
@@ -305,16 +294,16 @@ function renderHint(
     part('note', result)
     return
   }
+  if (steps && !preview.report) {
+    if (!travel) part('missing', preview.missing)
+    part('note', travel ? preview.text : preview.note || preview.text)
+    return
+  }
   if (preview.playerChoices || preview.contactChoices) {
     part('note', preview.text)
     return
   }
   if (preview.path) {
-    if (preview.path.endsWith(' Add')) {
-      part('recognized', recognizedLabel(input).replace(' Add', ' Management Add'))
-      part('note', preview.text)
-      return
-    }
     const detail = preview.recognized?.replace(
       /^!?[sg]\d+\s+(?:move|patrol|follow and fire|follow|fire|charge|discharge|queue weapon|queue)\b\s*/i,
       '',
@@ -329,12 +318,14 @@ function renderHint(
     return
   }
   if (preview.sender) {
-    part('recognized', preview.recognized ? commandCase(preview.recognized) : recognizedLabel(input))
+    if (!steps) part('recognized', preview.recognized ? commandCase(preview.recognized) : recognizedLabel(input))
     part('note', preview.text)
     return
   }
-  if (preview.recognized) part('recognized', commandCase(longForm(preview.recognized)))
-  else if (preview.commit) part('recognized', recognizedLabel(input))
+  if (!steps) {
+    if (preview.recognized) part('recognized', commandCase(longForm(preview.recognized)))
+    else if (preview.commit) part('recognized', recognizedLabel(input))
+  }
   part(
     'missing',
     preview.canTarget
