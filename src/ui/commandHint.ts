@@ -1,6 +1,8 @@
 import { drawTrail, previewTrail, simpleTrail } from './commandTrail'
+import { navigationDetails } from './navigationDetails'
 import { chatText } from './chatText'
 import { explainChoice, explainMenu } from './commandDetails'
+import { alertTitle } from '../commands/status'
 import { shortcut } from '../commands/hierarchy'
 import { tint, tintIds } from './tint'
 import { color } from '../rendering/arena'
@@ -177,6 +179,9 @@ function renderHint(
     })
   }
   function part(kind: string, text?: string, choice?: Choice) {
+    if (kind === 'note') {
+      text = [navigation ?? text, preview.membershipNote].filter(Boolean).join('\n')
+    }
     if (!text) return
     const span = document.createElement('span')
     span.className = kind
@@ -195,7 +200,7 @@ function renderHint(
       span.replaceChildren()
       const warning = preview.invalidTarget || preview.path?.startsWith('!') ||
         /confirmation is required|will hit .* first|not enough energy|does not have enough energy/i.test(text)
-      if (warning) span.classList.add('warning')
+      if (warning || preview.report) span.classList.add('warning')
       chatText(span, text.replaceAll(' · ', '\n').trim(), true)
     } else if (choice?.color) tint(span, choice.color)
     else {
@@ -215,28 +220,22 @@ function renderHint(
     else rows.suggestions.append(span)
     if (kind !== 'note' || !preview.statusIds) return
     const members = preview.statusIds
-    for (const { ref, ship, members: affected, weapon, order } of run.reports) {
+    for (const report of run.reports) {
+      const { ship, members: affected, weapon } = report
       if (
         !members.includes(ship.id) &&
         !members.some((id) => weapon?.amounts[id]) &&
         !affected?.some((m) => members.includes(m.ship.id))
       )
         continue
-      const badge = document.createElement('span')
-      badge.className = 'active-alert'
-      badge.textContent =
-        'Alert ' +
-        ref +
-        (order.groupSender
-          ? ' for ' + order.groupSender.split(' ')[0]
-          : members.length > 1
-            ? ' for ' + ship.id
-            : '')
-      tintIds(badge)
-      span.append(' ', badge)
+      const notice = document.createElement('span')
+      notice.className = 'active-alert'
+      chatText(notice, alertTitle(report))
+      span.append(notice)
     }
   }
   const waitHint = 'Optional report interval (e.g. 5s or 2m)'
+  const navigation = result ? undefined : navigationDetails(run, preview)
   const steps = previewTrail(run, preview, input)
   const travel = preview.commit && steps?.[2]?.label === 'Travel' && steps[3]?.label === 'Direction'
   // Tab can keep cycling the parent while the hint shows the selected item’s actions.

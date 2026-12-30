@@ -13,7 +13,9 @@ export function bridge(ship: Pilot) {
 
 export function alertTitle(report: Report) {
   const sender = report.order.groupSender ?? bridge(report.ship)
-  return `${report.ref} Alert from ${sender}!`
+  return report.answered
+    ? `${sender} reported alert ${report.ref}.`
+    : `${sender} needs your reply to alert ${report.ref}.`
 }
 
 export function shipDetails(u: Pilot, paused: boolean) {

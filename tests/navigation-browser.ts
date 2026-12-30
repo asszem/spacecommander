@@ -1,3 +1,4 @@
+import { controls } from '../src/config'
 import { laserBrowser } from './laser-browser'
 import { playersBrowser } from './players-browser'
 import { chromium } from 'playwright'
@@ -394,9 +395,32 @@ try {
   }
   await page.screenshot({ path: '/tmp/space-overlay.png' })
   await page.setViewportSize({ width: 1280, height: 800 })
+  await input.fill('S1NT')
+  assert.match(await details.innerText(), /Direction.*Hex.*no Target.*DE2.*H42/s)
+  await input.fill('S1NTD')
+  assert.match(await details.innerText(), /arrow keys/i)
+  await input.press('ArrowRight')
+  assert.equal(await input.inputValue(), 'S1 Navigation Travel Direction E 1')
+  assert.equal((await state()).cursor, start + 1)
+  await input.press('Backspace')
+  assert.equal(await input.inputValue(), 'S1 Navigation Travel Direction')
+  await input.press('Tab')
+  await input.press('ArrowRight')
+  assert.equal(await input.inputValue(), 'S1 Navigation Travel Direction E 2')
+  await input.fill('S1NTDE3')
+  await page.keyboard.down('Escape')
+  const parentDraft = await input.inputValue()
+  assert.equal(parentDraft, 'S1NTD')
+  await page.keyboard.down('Escape')
+  assert.equal(await input.inputValue(), parentDraft)
+  await page.keyboard.up('Escape')
+  await input.press('Escape')
+  assert.equal(await input.inputValue(), '')
+  assert.ok(await input.evaluate(node => node === document.activeElement))
+  assert.deepEqual((await ship()).queue, [])
   await tab('S1 NT H12', 'S1 Navigation Travel H12 ')
   for (const expected of ['S1 Navigation Travel H', 'S1 Navigation Travel', 'S1 Navigation', 'S1']) {
-    await input.press('Escape')
+    await input.press('Escape', { delay: controls.doubleEscapeMs + 20 })
     assert.equal(await input.inputValue(), expected)
   }
   assert.equal((await state()).overlay, 0)
@@ -406,7 +430,7 @@ try {
   await input.press('ArrowRight')
   assert.equal(await input.inputValue(), 'S1 Navigation Travel E 1')
   for (const expected of ['S1 NT', 'S1 N', 'S1', '']) {
-    await input.press('Escape')
+    await input.press('Escape', { delay: controls.doubleEscapeMs + 20 })
     assert.equal(await input.inputValue(), expected)
   }
   assert.ok(await input.evaluate((node) => node === document.activeElement))
@@ -487,9 +511,9 @@ try {
   const replyButtons = alert.locator('button:not(.alert-sender)')
   assert.deepEqual(await replyButtons.allTextContents(), ['Wait', 'Find way', 'Cancel order'])
   const heading = alert.locator('.alert-sender')
-  assert.equal(await heading.innerText(), 'A1 Alert from S1 Bridge!')
+  assert.equal(await heading.innerText(), 'S1 Bridge needs your reply to alert A1.')
   assert.equal(await heading.evaluate((node) => getComputedStyle(node).textDecorationLine), 'none')
-  assert.equal(await alert.evaluate((node) => getComputedStyle(node).backgroundColor), 'rgb(255, 227, 120)')
+  assert.equal(await alert.evaluate((node) => getComputedStyle(node).color), 'rgb(255, 227, 120)')
   const shipInk = await alert
     .locator('.chat-ship')
     .first()
@@ -497,7 +521,9 @@ try {
   assert.equal(shipInk, 'rgb(85, 232, 253)')
   const badge = heading.locator('.chat-alert-id')
   assert.equal(await badge.textContent(), 'A1')
-  assert.equal(await badge.evaluate((node) => getComputedStyle(node).backgroundColor), 'rgb(56, 37, 5)')
+  assert.equal(await heading.locator('.chat-ship').evaluate(node => getComputedStyle(node).backgroundColor),
+    'rgba(0, 0, 0, 0)')
+  assert.equal(await badge.evaluate((node) => getComputedStyle(node).backgroundColor), 'rgb(255, 227, 120)')
   assert.ok((await alert.locator('br').count()) > 1)
   await input.fill('a')
   assert.deepEqual(await options.allTextContents(), ['A1'])
@@ -511,10 +537,13 @@ try {
   await tab('S1A', 'A1 ')
   await input.fill('s1')
   const activeAlert = page.locator('#hint .note .active-alert')
-  assert.equal(await activeAlert.innerText(), 'Alert A1')
+  assert.equal(await activeAlert.innerText(), 'S1 Bridge needs your reply to alert A1.')
+  assert.equal(await activeAlert.locator('.chat-alert-id').innerText(), 'A1')
+  assert.equal(await activeAlert.evaluate(node => getComputedStyle(node).backgroundColor), 'rgba(0, 0, 0, 0)')
+  await page.locator('aside').screenshot({ path: '/tmp/space-alert-notice.png' })
   assert.equal(await recognized.innerText(), 'S1')
   await input.fill('S1 ')
-  assert.equal(await activeAlert.innerText(), 'Alert A1')
+  assert.equal(await activeAlert.innerText(), 'S1 Bridge needs your reply to alert A1.')
   await input.pressSequentially('a1')
   assert.equal(await activeAlert.count(), 0)
   assert.deepEqual(await crumbs.allTextContents(), ['Alert', '1'])
@@ -571,7 +600,7 @@ try {
   for (let i = 0; i < 4; i++) await tick()
   await advance(2700)
   assert.equal((await ship()).e, 398)
-  assert.equal(await heading.innerText(), "A1 Alert from G1 'Blue Wing' commander!")
+  assert.equal(await heading.innerText(), "G1 'Blue Wing' commander needs your reply to alert A1.")
   assert.equal(await alert.locator('.chat-ship').first().textContent(), 'S1')
   await page.getByRole('button', { name: 'Wait', exact: true }).click()
   await advance(950)
@@ -610,12 +639,12 @@ try {
   await send('E')
   await advance(5000)
   await input.fill('G1')
-  assert.deepEqual(await activeAlert.allTextContents(), ['Alert A1 for S1', 'Alert A2 for S2'])
+  assert.deepEqual(await activeAlert.allTextContents(), ['S1 Bridge needs your reply to alert A1.', 'S2 Bridge needs your reply to alert A2.'])
   await input.fill('S2')
-  assert.deepEqual(await activeAlert.allTextContents(), ['Alert A2'])
+  assert.deepEqual(await activeAlert.allTextContents(), ['S2 Bridge needs your reply to alert A2.'])
   await send('A1w')
   await input.fill('G1')
-  assert.deepEqual(await activeAlert.allTextContents(), ['Alert A2 for S2'])
+  assert.deepEqual(await activeAlert.allTextContents(), ['S2 Bridge needs your reply to alert A2.'])
   await click('new')
   await place(2, 'ship')
   await input.fill('g2')
@@ -640,6 +669,25 @@ try {
   assert.equal(await page.locator('#chat article:last-child h3').innerText(), 'Groups')
   await input.fill('g1NT')
   assert.equal((await state()).overlay, 176)
+  for (const [command, hint] of [
+    ['S1N', /Plan a route.*T for Travel.*P for Patrol.*Q for Queue/s],
+    ['S1NT', /Direction, Hex or Target.*DE2.*H42.*T\sS2/s],
+    ['S1NTT', /current position.*S2.*Tab/s],
+    ['S1NF', /Stay beside.*S2.*Tab/s],
+    ['S1NP', /waypoints.*H42\sH43.*Space/s],
+    ['S1NQ', /no orders.*Escape/s],
+    ['G1NRc', /routes.*Enter.*Escape/s],
+  ] as const) {
+    await input.fill(command)
+    assert.match(await details.innerText(), hint, command)
+    if (command === 'S1NT') await page.locator('aside').screenshot({ path: '/tmp/space-travel.png' })
+  }
+  await input.fill('G1NTD')
+  assert.match(await details.innerText(), /arrow keys/i)
+  await input.press('ArrowRight')
+  assert.equal(await input.inputValue(), 'G1 Navigation Travel Direction E 1')
+  await input.press('ArrowLeft')
+  assert.equal(await input.inputValue(), 'G1 Navigation Travel Direction')
   await input.fill('g1!NTh89')
   assert.match(await page.innerText('#hint .note'), /Clears all group and individual orders/)
   await input.fill('g1 NT H89')
@@ -850,7 +898,16 @@ try {
   await input.press('Enter')
   assert.deepEqual((await state()).groups, { G1: { name: 'Vanguard', members: ['S1', 'S2', 'S3'] } })
   assert.ok((await state()).ships.every((u: { queue: string[] }) => !u.queue.length))
-  await input.fill('S1NTD')
+  for (const command of ['S1', 'S1M', 'S1MN']) {
+    await input.fill(command)
+    assert.match(await details.innerText(), /S1 belongs to G1 'Vanguard'/)
+  }
+  for (const command of ['S1W', 'S1N', 'S1NT', 'S1NTH', 'S1NTT', 'S1NTD']) {
+    await input.fill(command)
+    assert.doesNotMatch(await details.innerText(), /belongs to|Vanguard/)
+  }
+  assert.match(await details.innerText(), /arrow keys/i)
+  await page.locator('aside').screenshot({ path: '/tmp/space-direction.png' })
   await input.press('Tab')
   assert.match(await recognized.innerText(), /Travel Direction East/)
   assert.deepEqual(await options.allTextContents(), ['After group orders', 'Now, then rejoin', 'Leave group'])
@@ -941,7 +998,7 @@ try {
   assert.equal(await input.inputValue(), 'S1 Navigation Travel East 2')
   await input.press('Shift+Escape')
   assert.equal(await input.inputValue(), '')
-  await input.fill('S1N')
+  await input.fill('S1M')
   assert.match(await details.innerText(), /S1 belongs to G23/)
   await input.fill('S1MTG42')
   assert.match(await details.innerText(), /G42 will be created\.\nS1/)
@@ -1304,11 +1361,11 @@ try {
   assert.equal(await groupAlert.count(), 1)
   assert.match(await groupAlert.innerText(), /G1 commander.*S2.*S3/s)
   assert.equal(
-    await groupAlert.evaluate((node) => getComputedStyle(node).backgroundColor),
-    'rgb(255, 202, 138)',
+    await groupAlert.evaluate((node) => getComputedStyle(node).color),
+    'rgb(255, 227, 120)',
   )
   await input.fill('g1a1')
-  assert.match((await state()).preview, /A1 Alert from G1 commander/)
+  assert.match((await state()).preview, /G1 commander needs your reply to alert A1/)
   await tab('g1a1r', 'A1 Recharge and resume ')
   await send('G1C')
   await tab('A', 'A1 ')
@@ -1356,7 +1413,7 @@ try {
   await tab('hs1', 'HS1 Status ')
   assert.equal((await state()).overlay, 176)
   for (const expected of ['hs1', 'h', '']) {
-    await input.press('Escape')
+    await input.press('Escape', { delay: controls.doubleEscapeMs + 20 })
     assert.equal(await input.inputValue(), expected)
   }
   assert.equal((await state()).overlay, 0)
@@ -1373,6 +1430,9 @@ try {
   assert.equal(await latest.locator('i').count(), 0)
   assert.equal(await latest.locator('b .chat-name').textContent(), "'<i>Test</i>'")
   await input.press('Shift+Escape')
+  // Keep the energy labels constant while comparing the hex overlay pixel for pixel.
+  await input.press('Space')
+  assert.equal((await state()).phase, 'paused')
   const plainMap = await mapImage()
   const hexButton = page.locator('#hex-ids')
   await input.press('Alt+h')
@@ -1391,6 +1451,7 @@ try {
   assert.equal(await mapImage(), plainMap)
   await input.dispatchEvent('keydown', { key: 'h', altKey: true })
   assert.equal(await mapImage(), numberedMap)
+  await input.press('Space')
   await page.reload()
   assert.equal(await hexButton.getAttribute('aria-pressed'), 'true')
   assert.equal((await state()).overlay, 176)

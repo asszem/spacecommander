@@ -11,7 +11,7 @@ const examples: Record<string, string[]> = {
   help: ['[H]elp · Show commands for this selection.'],
   charge: ['[C]harge to 30 · Add 30 energy to the stored charge. Use 30% of free energy or Maximum to leave the reserve.'],
   move: [
-    '[T]ravel [D]irection [NE] 3 · Travel northeast. Distance defaults to one hex.',
+    '[T]ravel [D]irection [NE] 3 · Travel northeast. Distance defaults to one hex. Arrow keys plot a route and Backspace retraces a step.',
     '[T]ravel [D]irection [E] · For a ship in a group, append [A]fter group orders, [N]ow, then rejoin or [L]eave group.',
     '[T]ravel [H]ex 12 · Enter H12 or 12 for a destination.',
     '[T]ravel [T]arget S2 · Travel to the current position of a ship, contact or asteroid.',
@@ -201,7 +201,7 @@ export function commandGuide(paused: boolean, topic = '', multiplayer = false): 
     '[H] S1 · Show hex numbers until you submit or back out of H.',
     'Escape or Enter on an incomplete command · Go back one command level or restore your draft while browsing history.',
     'Tab / Shift+Tab · Cycle choices. Space accepts one.',
-    'Enter · Execute if ready, then go back one level. Shift+Enter executes and clears. Shift+Escape clears without executing.',
+    'Enter · Execute if ready, then go back one level. Shift+Enter executes and clears. Shift+Escape or a quick double Escape clears without executing.',
     'Double Space · Keep the draft and choose another ship or group. Enter switches. Escape cancels.',
   ])
   return guide

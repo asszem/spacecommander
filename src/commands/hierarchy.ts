@@ -80,6 +80,15 @@ export function hierarchy(
   const ships = run.fleet.filter((u) => members.includes(u.id))
   const fresh = group && !groups.has(id)
   const canComm = ids.length === 1 && !fresh && !urgent
+  const affiliations = [...groups].flatMap(([key, record]) => {
+    const selectedMembers = record.members.filter((member) => members.includes(member))
+    return selectedMembers.length ? [{ key, name: record.name, selectedMembers }] : []
+  })
+  const affiliated = affiliations.length > 0
+  const membershipNote = !group && affiliated ? affiliations.map(({ key, name, selectedMembers }) =>
+    selectedMembers.join(', ') + (selectedMembers.length === 1 ? ' belongs to ' : ' belong to ') +
+    key + (name ? " '" + name + "'" : '') + '.',
+  ).join(' ') : undefined
   const base = { u: group ? undefined : ships[0], groupMembers: members }
   const invalid = (
     text = 'Use ' +
@@ -101,11 +110,6 @@ export function hierarchy(
     return { ...base, text: 'Select a group.', resolvedCommand: address + ' G' }
   const targets = run.fleet.some((u) => !members.includes(u.id)) || run.contacts.length || run.objects.length
   const allowed = availableActions(ships, group)
-  const affiliations = [...groups].flatMap(([key, record]) => {
-    const selectedMembers = record.members.filter((member) => members.includes(member))
-    return selectedMembers.length ? [{ key, selectedMembers }] : []
-  })
-  const affiliated = affiliations.length > 0
   const membershipActions = [affiliated ? 'Transfer to group' : 'Add to group']
   if (ids.length > 1) membershipActions.push('Create group')
   function menu(level: string, partial = ''): Preview {
@@ -133,11 +137,7 @@ export function hierarchy(
       level === 'root' && !partial && !selected && !urgent ? dispatch(address) : { ...base, text: path }
     return {
       ...draft,
-      navigationMembership: level === 'Navigation' && !group
-        ? affiliations.map(({ key, selectedMembers }) =>
-            selectedMembers.join(', ') + (selectedMembers.length === 1 ? ' belongs to ' : ' belong to ') + key + '.',
-          ).join(' ')
-        : undefined,
+      membershipNote: level === 'Management' || (level === 'root' && !body) ? membershipNote : undefined,
       canTarget: !group && ids.length === 1 && !partial && ['root', 'Navigation'].includes(level),
       commandOptions: { address: path, options },
       path,
@@ -177,7 +177,7 @@ export function hierarchy(
   if (system === 'Management' && (!group || joint) && !fresh && !(joint && /^c(?:$|r$|[^r])/i.test(tail.trim()))) {
     if (joint && ids.some((key) => !groups.has(key))) return invalid('Choose existing groups.')
     const order = membershipOrder(run, groups, ships.map((ship) => ship.id), prefix, membershipActions, tail)
-    if (order) return ships.length ? order : invalid('No live ships selected.')
+    if (order) return ships.length ? { ...order, membershipNote } : invalid('No live ships selected.')
     if (!group && ids.length > 1) {
       if (!affiliated || !isPrefix(tail.trim(), 'Leave group')) return invalid()
       // Reuse each captain's Leave order, skipping ships with no memberships.
@@ -186,6 +186,7 @@ export function hierarchy(
       return {
         ...dispatch(leaving.join(' ') + ' Leave group'),
         path: prefix + ' Management Leave group',
+        membershipNote,
         groupMembers: ids,
         text: leaving.join(', ') + ' will leave all groups and resume individual orders.',
         commandOptions: { address: '', options: [] },
@@ -341,6 +342,7 @@ export function hierarchy(
     return invalid()
   const path = [prefix, system, name, directional ? 'Direction' : targeting ? 'Target' : fireMode].filter(Boolean).join(' ')
   result.path = path
+  if (system === 'Management') result.membershipNote = membershipNote
   if (name === 'Status' && body.toLowerCase() !== 'status')
     result.commandOptions = { address: prefix, options: ['Status'] }
   if (name === 'Recalculate route')
@@ -348,6 +350,7 @@ export function hierarchy(
   result.resolvedCommand ??= command
   if (name === 'Travel') {
     if (!targeting) result.plot = path
+    if (directional && !args && result.memberPreviews?.some(item => item.canTarget)) result.canTarget = true
     if (!args && !directional) result.text = path + (targets ? ' · Choose Direction, Hex or Target.' : ' · Choose Direction or Hex.')
   }
   if (result.commandOptions) {

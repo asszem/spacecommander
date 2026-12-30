@@ -40,7 +40,7 @@ export type Preview = {
   comm?: string
   path?: string
   policy?: string
-  navigationMembership?: string
+  membershipNote?: string
   plot?: string
   aim?: { target: string; key?: string }
   switchId?: number

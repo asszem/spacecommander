@@ -48,8 +48,6 @@ const explanations: Record<string, string> = {
 export function explainChoice(label: string, preview: Preview) {
   const path = preview.path ?? ''
   const firing = path.includes('Fire')
-  if (label === 'Navigation' && preview.navigationMembership)
-    return explanations.Navigation + ' ' + preview.navigationMembership
   if (label === 'Target') return firing
     ? 'Choose a ship, contact or object in line of sight.'
     : 'Travel to the target’s current hex.'
@@ -82,17 +80,11 @@ export function explainMenu(preview: Preview, accepted: string, labels: string[]
   const path = preview.path ?? ''
   if (preview.note && path.includes(' Management ')) return preview.note
   if (labels.length === 1 && labels[0] === 'Management') return 'Open Management to add ships to this group.'
-  if (path.endsWith(' Travel Direction')) return preview.commit ? preview.text : explanations.Direction
-  if (path.endsWith(' Travel Target')) return 'Choose a ship, contact or object to travel to its current hex.'
-  if (path.endsWith(' Patrol')) return 'Select waypoints for a repeating route. Space pins a waypoint and Enter submits the patrol.'
   if (!preview.commit && path.endsWith(' Add')) return explanations.Add
   if (!preview.commit && path.endsWith(' Remove')) return explanations.Remove
-  if (path.endsWith(' Navigation')) return explainChoice('Navigation', preview)
   if (path.endsWith(' Management')) return labels.length === 1 && labels[0] === 'Add'
     ? explanations.Add : explanations.Management
   if (path.endsWith(' Weapons')) return explanations.Weapons
-  if (path.endsWith(' Travel') && labels.includes('Hex'))
-    return 'Choose a direction or destination. Enter H42 or 42 to travel to hex 42.'
   if (path.endsWith(' Follow') || path.endsWith(' Follow and Fire'))
     return preview.aim ? preview.text : 'Choose a ship, contact or object to follow.'
   if (path.endsWith(' Queue') && preview.queueIndex === undefined && / Queue$/i.test(accepted))

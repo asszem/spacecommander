@@ -20,7 +20,7 @@ import { Target } from './ui/target'
 import { showHint } from './ui/commandHint'
 import './ui/sandbox.css'
 import { load, loadProgress, save, saveProgress, hexNumbers, shipModel } from './ui/layout'
-import { match, defaults } from './config'
+import { controls, match, defaults } from './config'
 import { Run, describe, fresh, type Layout, type Report } from './simulation/sandbox'
 import { parse, splitOrders, type Preview } from './commands/sandbox'
 import { at, canvas, updateShipColors } from './rendering/arena'
@@ -31,6 +31,7 @@ const commandBack = new CommandBack()
 let cycleStart = ''
 let picker: RecipientPicker | undefined
 let spaceDraft: string | undefined
+let lastEscape: number | undefined
 let resultDraft = ''
 const el = (id: string) => document.getElementById(id)!
 const input = el('command') as HTMLInputElement,
@@ -68,6 +69,7 @@ function prepareCrews() {
   }
 }
 function resetInput(channel = '') {
+  lastEscape = undefined
   lastResult = ''
   commandBack.reset()
   picker = undefined
@@ -438,7 +440,9 @@ function submit(value: string, clicked = false, clear = false) {
   if (guide) guide.scrollIntoView({ block: 'start' })
   else chat.scrollTop = chat.scrollHeight
 }
+input.onblur = () => { lastEscape = undefined }
 input.oninput = (event) => {
+  lastEscape = undefined
   if (picker) return interpret()
   if (resultDraft) {
     inspected = []
@@ -466,17 +470,32 @@ input.oninput = (event) => {
   interpret()
 }
 input.onkeydown = (e) => {
+  if (e.key !== 'Escape') lastEscape = undefined
   if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return
   const previousSpace = spaceDraft
   spaceDraft = undefined
-  if (e.key === 'Escape' && (picker || e.shiftKey)) {
+  if (e.key === 'Escape') {
     e.preventDefault()
     if (e.repeat) return
-    input.value = e.shiftKey ? '' : picker!.draft
-    picker = undefined
-    inspected = []
-    lastResult = ''
-    input.dispatchEvent(new Event('input'))
+    const clear = e.shiftKey || (lastEscape !== undefined && e.timeStamp - lastEscape <= controls.doubleEscapeMs)
+    cycle = []
+    if (clear || picker) {
+      input.value = clear ? '' : picker!.draft
+      picker = undefined
+      inspected = []
+      lastResult = ''
+      input.dispatchEvent(new Event('input'))
+    } else if (input.value) backOneLevel()
+    else if (inspected.length || lastResult) {
+      lastResult = ''
+      inspected = []
+      interpret()
+    } else {
+      el('restart').focus()
+      return
+    }
+    // Back and picker cancellation dispatch input synchronously, resetting the timestamp.
+    lastEscape = clear ? undefined : e.timeStamp
     return
   }
   if (picker) {
@@ -544,15 +563,6 @@ input.onkeydown = (e) => {
     return
   }
   if (e.key === 'Enter' && e.repeat) e.preventDefault()
-  if (e.key === 'Escape' && !e.isComposing && !e.repeat) {
-    e.preventDefault()
-    if (!input.value && (inspected.length || lastResult)) {
-      lastResult = ''
-      inspected = []
-      interpret()
-    } else if (!input.value) el('restart').focus()
-    else backOneLevel()
-  }
   if (e.key === 'Tab') {
     e.preventDefault()
     if (e.repeat) return

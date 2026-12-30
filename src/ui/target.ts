@@ -23,6 +23,16 @@ const directions = new Map(
   }),
 )
 const opposite = [3, 4, 5, 0, 1, 2, 7, 6]
+// Only extend a resolved heading while the draft is still at the Direction level.
+export function directionPlot(p: Preview) {
+  if (!p.plot?.endsWith(' Travel Direction') || p.policy) return
+  const draft = p.memberPreviews?.[0] ?? p
+  if (p.canTarget) return []
+  if (p.commit && !draft.invalidTarget && draft.route &&
+      draft.issuedOrders?.every(order => order.d < 8 && order.left <= draft.route!.length))
+    return draft.issuedOrders
+}
+
 export class Target {
   private plotting = false
   private base = ''
@@ -51,6 +61,11 @@ export class Target {
       p.cursor = first.cursor
       p.waypoints = first.waypoints
       p.note = first.note
+      return
+    }
+    if (!p.u && p.memberPreviews?.length && directionPlot(p)) {
+      const first = p.memberPreviews[0]
+      p.cursor = first.route?.at(-1) ?? first.u?.p
       return
     }
     if (!p.u || p.aim || p.follow && !p.route) return
@@ -95,10 +110,11 @@ export class Target {
     }
   }
   move(e: KeyboardEvent, input: HTMLInputElement, p: Preview, run: Run) {
-    const ship = p.u ?? p.memberPreviews?.[0].u
+    const ship = p.u ?? p.memberPreviews?.[0]?.u
+    const heading = directionPlot(p)
     if (
       !ship ||
-      (!p.waypoints && !p.canTarget && !this.steps.length) ||
+      (!p.waypoints && !p.canTarget && !this.steps.length && !heading) ||
       e.ctrlKey ||
       e.altKey ||
       e.metaKey ||
@@ -126,12 +142,17 @@ export class Target {
     const undo = e.key === 'Backspace' && this.steps.length
     if (d === undefined && !undo) return
     e.preventDefault()
-    if (!this.steps.length) this.base = p.plot??input.value
+    if (!this.steps.length) {
+      this.base = p.plot ?? input.value
+      // A typed or Tab-selected leg should behave like the same arrow sequence.
+      if (heading) this.steps = heading.flatMap(order => Array<number>(order.left).fill(order.d))
+    }
     const back = undo || opposite[this.steps.at(-1)!] === d
     const steps = back ? this.steps.slice(0, -1) : [...this.steps, d!]
     const value = this.command(steps)
     const next = parse(run, value)
-    if (!back && (!next.commit || next.invalidTarget)) return next.invalidTarget ?? next.text
+    const blocked = next.invalidTarget ?? next.memberPreviews?.find(member => member.invalidTarget)?.invalidTarget
+    if (!back && (!next.commit || blocked)) return blocked ?? next.text
     this.steps = steps
     input.value = value
     input.setSelectionRange(value.length, value.length)

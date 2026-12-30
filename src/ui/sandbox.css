@@ -160,14 +160,7 @@ article button {
   color: var(--cyan);
 }
 article.alert {
-  background: #ffe378;
-  color: #302509;
-}
-article.alert.group-alert {
-  background: #ffca8a;
-}
-article.alert.group-alert.done {
-  background: #f3d9b8;
+  color: #ffe378;
 }
 article.alert b {
   color: inherit;
@@ -184,7 +177,7 @@ article.alert .alert-sender:focus-visible {
   outline: 2px solid currentColor;
 }
 article.alert.done {
-  background: #f3e5a9;
+  color: #b1c4d9;
 }
 aside section {
   flex: 0 0 245px;
@@ -444,28 +437,21 @@ aside section:has(#switch-draft:not([hidden])) .command-suggestions {
 .chat-key {
   color: #8deac8;
 }
-.alert span {
-  color: #382505;
+#chat .alert span:not(.owned, .chat-alert-id),
+#hint .warning span:not(.owned, .chat-alert-id) {
+  color: inherit;
 }
-.alert .chat-ship {
-  background: #10243b;
-  padding: 1px 5px;
-  border-radius: 4px;
-}
-
 #hint .active-alert {
-  display: inline-block;
+  display: block;
   margin-top: 3px;
+  font-weight: 400;
+  color: #ffe378;
 }
-#hint .active-alert,
+#hint .chat-alert-id,
 #chat .chat-alert-id {
   background: #ffe378;
   color: #302509;
   border-radius: 4px;
   padding: 1px 5px;
   font-weight: 750;
-}
-#chat .alert .chat-alert-id {
-  background: #382505;
-  color: #ffe378;
 }

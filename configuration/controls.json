@@ -35,5 +35,6 @@
     "rc": "recharge"
   },
   "prefixMs": 1800,
+  "doubleEscapeMs": 200,
   "$comments": { "fleet": "Doctrine keys in catalog order", "ship": "Tactic keys in catalog order" }
 }

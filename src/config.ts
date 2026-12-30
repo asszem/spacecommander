@@ -129,7 +129,8 @@ export function validateConfig(m = match, a = ai, c = controls, v = view) {
       'aliases.' + k,
       [...doctrines, ...tactics].some((x) => x === id),
     )
-  check('controls', 'prefixMs', Number.isInteger(c.prefixMs) && c.prefixMs > 0)
+  for (const key of ['prefixMs', 'doubleEscapeMs'] as const)
+    check('controls', key, Number.isInteger(c[key]) && c[key] > 0)
   check('presentation', 'title', v.title?.trim())
   check('presentation', 'colors', v.colors.length === 6 && v.colors.every((x) => /^#[a-f0-9]{6}$/i.test(x)))
   check('presentation', 'groupColors', Array.isArray(v.groupColors) && v.groupColors.length > 0 &&

@@ -1,7 +1,7 @@
 import { splitOrders } from '../commands/sandbox'
 import { namedAddition, namePrefix, shipNamePrefix, separateTokens } from '../commands/spacing'
 import { tint } from './tint'
-import { color } from '../rendering/arena'
+import { color, luminance } from '../rendering/arena'
 
 // Match quoted names before their contents, including punctuation and IDs.
 // IDs can be adjacent in compact orders such as G1MAS1S2.
@@ -12,7 +12,14 @@ function highlight(parent: HTMLElement, value: string, kind: string) {
   const span = document.createElement('span')
   span.className = 'chat-' + kind
   span.textContent = value
-  if (['ship', 'name', 'group'].includes(kind)) tint(span, color(value.toUpperCase().replace(/^SHIP/, 'S')))
+  if (['ship', 'name', 'group'].includes(kind)) {
+    const ink = color(value.toUpperCase().replace(/^SHIP/, 'S'))
+    tint(span, ink)
+    // The alert card is the lighter of the chat and command detail surfaces.
+    if (parent.closest('.alert, .active-alert, .warning') &&
+        (luminance(ink) + 0.05) / (luminance('#182a42') + 0.05) >= 4.5)
+      span.style.removeProperty('background-color')
+  }
   parent.append(span)
 }
 

@@ -4,6 +4,8 @@ import { defaults, match, validateConfig, validate, ai, controls, view } from '.
 import { deploy, cells, pick, rays, distance, groups } from '../src/board'
 test('geometry, components, capacity and settings', () => {
   validateConfig()
+  for (const doubleEscapeMs of [0, -1, 0.5])
+    assert.throws(() => validateConfig(match, ai, { ...controls, doubleEscapeMs }), /controls.json.*doubleEscapeMs/)
   assert.throws(() => validateConfig({ ...match, recoveryReserve: 1 }))
   for (const obstacleWaitTicks of [-1, 1.5]) assert.throws(() => validateConfig({ ...match, obstacleWaitTicks }))
   for (const groupWaitTicks of [-1, 1.5]) assert.throws(() => validateConfig({ ...match, groupWaitTicks }))

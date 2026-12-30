@@ -22,13 +22,16 @@ export function color(id: string) {
   return /^[SG']/.test(id) ? playerColor : view.colors[ids.indexOf(id[0])] ?? playerColor
 }
 
-// Choose the higher contrast backing for arbitrary player-selected sRGB colors.
-export function backdrop(ink: string) {
+export function luminance(ink: string) {
   const [r, g, b] = [1, 3, 5].map(i => {
     const v = parseInt(ink.slice(i, i + 2), 16) / 255
     return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
   })
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? '#000' : '#fff'
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+// Choose the higher contrast backing for arbitrary player-selected sRGB colors.
+export function backdrop(ink: string) {
+  return luminance(ink) > 0.179 ? '#000' : '#fff'
 }
 export const canvas = document.querySelector('canvas')!
 export const ctx = canvas.getContext('2d')!
