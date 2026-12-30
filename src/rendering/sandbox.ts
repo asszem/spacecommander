@@ -5,7 +5,7 @@ import { movementProgress } from './movement'
 import { drawOrderLabels, drawOrderRoutes, patrolArrow } from './orderMap'
 import type { MappedOrder } from '../commands/orderMap'
 import { cells, random, type Cell } from '../board'
-import { backdrop, base, color as shipColor, ctx as c, dot, line, playerColor, silhouettes } from './arena'
+import { backdrop, base, color as shipColor, ctx as c, dot, line, playerColor, selectionGlow, silhouettes } from './arena'
 import { trace, type Pilot, type Run } from '../simulation/sandbox'
 import type { Preview } from '../commands/sandbox'
 const hull = new Path2D(silhouettes[0])
@@ -80,6 +80,8 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
     if(id)dot(p.x,p.y,.85,'#ff814744')
     c.restore()
   }
+  const focus = marker ?? preview.cursor
+  if (focus) selectionGlow(focus.x, focus.y, 0.91)
   if (preview.overlay) {
     // Use whole font sizes so small labels survive browser font rounding.
     c.save()
@@ -153,6 +155,7 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
     const ink = shipColor(id)
     const sender = (preview.alertSender ?? preview.report?.ship) === u
     const member = own && (sender || inspected.has(u.id) || preview.groupMembers?.includes(u.id))
+    if (member || preview.u === u) selectionGlow(0, 0, member ? 0.95 : 0.81)
     if (member) {
       dot(0, 0, 0.95, sender ? '#ffe37899' : '#ffe09b36')
       c.strokeStyle = '#ffe09b'

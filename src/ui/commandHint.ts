@@ -109,6 +109,19 @@ function commandTrail(span: HTMLElement, label: string) {
   }
 }
 
+function placeSuggestions(target: HTMLElement) {
+  const suggestions = target.querySelector<HTMLElement>('.command-suggestions')
+  if (!suggestions) return
+  target.classList.remove('inline-suggestions')
+  if (suggestions.classList.contains('ship-suggestions')) return
+  const available = suggestions.clientWidth
+  target.classList.add('measuring')
+  // Leave room for the input and gap even on narrow panels.
+  const fits = suggestions.childElementCount > 0 && suggestions.offsetWidth + 200 <= available
+  target.classList.remove('measuring')
+  target.classList.toggle('inline-suggestions', fits)
+}
+
 export function showHint(
   target: HTMLElement,
   run: Run,
@@ -124,8 +137,9 @@ export function showHint(
   command.className = 'command-preview'
   const suggestions = document.createElement('div')
   suggestions.className = 'command-suggestions'
-  panel.append(command, suggestions)
+  panel.append(command)
   renderHint({ command, suggestions, details: panel }, run, preview, input, cycle, index, result)
+  panel.append(suggestions)
   if (!command.hasChildNodes() && !input.trim() && !action) {
     const wave = document.createElement('span')
     wave.className = 'radio-wave'
@@ -142,7 +156,7 @@ export function showHint(
   if (action) {
     const hint = document.createElement('span')
     hint.className = action === 'execute' ? 'suggestion ready' : 'suggestion key-hint'
-    hint.textContent = action === 'execute' ? 'Enter to execute' : 'Esc/Enter Back'
+    hint.textContent = action === 'execute' ? 'Enter: Execute' : 'Esc/Enter Back'
     const row = action === 'execute' ? command : suggestions
     const tab = suggestions.querySelector('.key-hint')
     if (action === 'back' && tab) {
@@ -156,7 +170,11 @@ export function showHint(
   const rows = Array.from(panel.children)
   if (rows.length === target.childElementCount &&
       rows.every((row, i) => row.isEqualNode(target.children[i]))) return
+  if (!target.childElementCount) {
+    new ResizeObserver(() => placeSuggestions(target)).observe(target.parentElement!)
+  }
   target.replaceChildren(...rows)
+  placeSuggestions(target)
   if (cycle.length) suggestions.scrollTop = suggestions.scrollHeight
   command.scrollTop = command.scrollHeight
 }
@@ -247,6 +265,10 @@ function renderHint(
           options: cycle,
         }
       : choices(run, input, preview)
+  if (preview.u || preview.statusIds?.some(id => id.startsWith('S')) ||
+      next.options.some(choice => /^S\d+\b/i.test(choice.label))) {
+    rows.suggestions.classList.add('ship-suggestions')
+  }
   // Keep the command visible while cycling names or IDs. Preserve the player's spelling.
   if (preview.contactChoices) {
     const owner = cycle[index]?.contactName ? undefined : preview.contactName

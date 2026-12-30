@@ -126,7 +126,7 @@ aside h2 {
   white-space: pre;
   font: 16px monospace;
   line-height: normal;
-  padding-top: 12px;
+  padding-top: var(--command-padding-y);
   visibility: hidden;
 }
 @media (forced-colors: none) {

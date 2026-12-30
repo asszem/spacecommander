@@ -78,6 +78,18 @@ try {
   assert.deepEqual(await options.allTextContents(), ['Ship', 'Group', 'XO', 'H'])
   const details = page.locator('#hint .note')
   assert.match(await details.innerText(), /Choose a ship or group/)
+  const suggestions = page.locator('.command-suggestions')
+  const idleHeight = await details.evaluate(node => node.clientHeight)
+  assert.ok(await suggestions.evaluate(node => {
+    const field = document.querySelector('#command')!.getBoundingClientRect()
+    const row = node.getBoundingClientRect()
+    return row.left > field.right && row.top >= field.top && row.bottom <= field.bottom
+  }))
+  await input.press('s')
+  assert.ok((await options.allTextContents()).includes('S1'))
+  assert.ok(await suggestions.evaluate(node =>
+    node.getBoundingClientRect().bottom < document.querySelector('#command')!.getBoundingClientRect().top))
+  await input.fill('')
   for (const value of ['Ship', 'Group', 'XO', 'H', 'Ship']) {
     await input.press('Tab')
     assert.equal((await input.inputValue()).trim(), value)
@@ -101,7 +113,16 @@ try {
   assert.equal(await input.inputValue(), 'XO Status ')
   await input.fill('xo help')
   assert.deepEqual(await panelLayout(), layout)
-  assert.ok(await page.locator('.command-suggestions').evaluate(row => row.scrollHeight > row.clientHeight))
+  assert.ok(await suggestions.evaluate(row => row.scrollHeight > row.clientHeight))
+  assert.ok(await details.evaluate(node => node.clientHeight) < idleHeight)
+  assert.ok(await details.evaluate(node => {
+    const extra = document.createTextNode('Long description '.repeat(60))
+    node.append(extra)
+    node.scrollTop = node.scrollHeight
+    const scrolled = node.scrollTop > 0
+    extra.remove()
+    return scrolled
+  }))
   assert.ok((await options.allTextContents()).includes('Group'))
   assert.ok(!(await options.allTextContents()).includes('Execute'))
   await send('XO help')
@@ -109,6 +130,8 @@ try {
   await input.fill('S1W')
   assert.match(await details.innerText(), /Charge the laser/)
   await input.fill('S1N')
+  assert.ok(await suggestions.evaluate(node => node.getBoundingClientRect().width ===
+    document.querySelector('#command')!.getBoundingClientRect().width))
   assert.deepEqual(await panelLayout(), layout)
   await page.locator('aside').screenshot({ path: '/tmp/console-action.png' })
   assert.match(await details.innerText(), /Plan a route/)
@@ -116,8 +139,26 @@ try {
   const ready = page.locator('#hint .ready')
   assert.equal(await ready.count(), 0)
   await input.fill('S1 NT E 2')
-  assert.equal(await ready.innerText(), 'Enter to execute')
+  assert.equal(await ready.innerText(), 'Enter: Execute')
   assert.equal(await ready.evaluate((node) => getComputedStyle(node).color), 'rgb(122, 241, 182)')
+  const measurePreview = (width: string) => page.locator('.command-preview').evaluate((preview, width) => {
+    preview.style.width = width
+    const layout = {
+      first: preview.querySelector('.recognized')!.getBoundingClientRect().top,
+      last: preview.querySelector('.ready')!.getBoundingClientRect().top,
+      divider: document.querySelector('#hint .note')!.getBoundingClientRect().top,
+      rows: Array.from(document.querySelectorAll('.command-suggestions, #command'),
+        (node) => node.getBoundingClientRect().top),
+    }
+    preview.style.removeProperty('width')
+    return layout
+  }, width)
+  const normal = await measurePreview('500px')
+  const wrapped = await measurePreview('200px')
+  assert.ok(wrapped.last > normal.last)
+  assert.equal(wrapped.first, normal.first)
+  assert.ok(wrapped.divider > normal.divider)
+  assert.deepEqual(wrapped.rows, normal.rows)
   await input.press('Enter')
   assert.equal(await input.inputValue(), 'S1 NT')
   assert.equal(await ready.count(), 0)
@@ -235,7 +276,9 @@ try {
     assert.equal(await recognized.textContent(), 'S1 Navigation Travel')
   }
   await input.fill('S1')
-  assert.match(await page.locator('.command-preview').innerText(), /Status.*Enter to execute/)
+  assert.match(await page.locator('.command-preview').innerText(), /Status.*Enter: Execute/)
+  assert.ok(await suggestions.evaluate(node =>
+    node.getBoundingClientRect().bottom < document.querySelector('#command')!.getBoundingClientRect().top))
   await page.locator('aside').screenshot({ path: '/tmp/console-status.png' })
   assert.equal(await page.textContent('#hint .note'), 'Request a status report from the ship’s captain.')
   assert.deepEqual(
@@ -260,7 +303,7 @@ try {
     assert.equal(await page.locator('#hint .suggestion').last().innerText(), 'Esc/Enter Back')
     await input.press('Enter')
     assert.equal(await input.inputValue(), 'S1')
-    assert.equal(await ready.innerText(), 'Enter to execute')
+    assert.equal(await ready.innerText(), 'Enter: Execute')
   }
   await tab('S1', 'S1 Status ')
   await input.press('Tab')
@@ -833,8 +876,9 @@ try {
   await input.press('Enter')
   assert.deepEqual((await state()).groups.G23.members, ['S1', 'S2', 'S3'])
   await input.fill('S1 Navigation Travel East 2')
-  assert.equal(await page.locator('#hint .command-preview > :last-child').innerText(), 'Enter to execute')
+  assert.equal(await page.locator('#hint .command-preview > :last-child').innerText(), 'Enter: Execute')
   assert.ok(await page.locator('#hint .command-suggestions .missing').count())
+  assert.equal(await page.locator('#hint > .command-preview + .note + .command-suggestions').count(), 1)
   const rows = await page.locator('#hint > *, #command').evaluateAll((nodes) =>
     nodes.map((node) => node.getBoundingClientRect().toJSON()))
   assert.equal(rows.length, 4)

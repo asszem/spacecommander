@@ -52,6 +52,18 @@ export function dot(x: number, y: number, r: number, c: string) {
   ctx.arc(x, y, r, 0, Math.PI * 2)
   ctx.fill()
 }
+export function selectionGlow(x: number, y: number, radius: number) {
+  const outer = radius * 1.65
+  const glow = ctx.createRadialGradient(x, y, 0, x, y, outer)
+  glow.addColorStop(0, '#ffb52e18')
+  glow.addColorStop(0.6, '#ffda73dc')
+  glow.addColorStop(0.76, '#ffad3055')
+  glow.addColorStop(1, '#ffad3000')
+  ctx.save()
+  ctx.fillStyle = glow
+  ctx.fillRect(x - outer, y - outer, outer * 2, outer * 2)
+  ctx.restore()
+}
 let sky: HTMLCanvasElement
 function background(w: number, h: number) {
   sky = document.createElement('canvas')
@@ -128,6 +140,7 @@ export function ship(
     c = color(s.id)
   ctx.save()
   ctx.translate(x, y)
+  if (selected) selectionGlow(0, 0, 0.78)
   dot(0, 0, 0.78, c + '19')
   if (selected) {
     ctx.strokeStyle = '#fff'
