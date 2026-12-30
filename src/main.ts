@@ -428,6 +428,7 @@ function submit(value: string, clicked = false, clear = false) {
     inspected = cmd.statusIds ?? []
     target.clear()
     input.value = resultDraft = parent
+    if (parent) lastResult = ''
     bindings.clear()
   }
   if (cmd.execute) pause(false, lastResult)
