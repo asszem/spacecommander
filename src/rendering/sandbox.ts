@@ -220,9 +220,17 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
     c.strokeStyle = backdrop(ink)
     c.lineWidth = 0.11
     c.lineJoin = 'round'
-    c.strokeText(id, 0, -0.58, 1.22)
+    const groups = own ? [...run.groups].filter(([, g]) => g.members.includes(id)).map(([key]) => key) : []
+    const labelY = groups.length ? -0.68 : -0.58
+    c.strokeText(id, 0, labelY, 1.22)
     c.fillStyle = ink
-    c.fillText(id, 0, -0.58, 1.22)
+    c.fillText(id, 0, labelY, 1.22)
+    if (groups.length) {
+      const label = groups.join(' ')
+      c.font = 'bold .29px system-ui'
+      c.strokeText(label, 0, -0.33, 1.25)
+      c.fillText(label, 0, -0.33, 1.25)
+    }
     c.font = 'bold .4px system-ui'
     c.fillStyle = u.e <= 5 ? '#ff9672' : '#edf6ff'
     const scanned = preview.sensorContact?.id === id

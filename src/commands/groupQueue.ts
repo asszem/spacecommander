@@ -11,6 +11,8 @@ export function groupSummary(run: Run, id: string) {
 }
 
 export function groupQueue(run: Run, id: string, body: string): Preview | undefined {
+  const urgent = body.length > 1 && body.endsWith('!')
+  if (urgent) body = body.slice(0, -1).trimEnd()
   const state = run.operations.get(id)
   const match = /^q(?:ueue)?\s*(?:(n(?:ext)?)|(\d+)\s*(d(?:elete)?|e(?:xecute)?)?)?$/i.exec(body)
   if (body === '!') return {
@@ -28,6 +30,12 @@ export function groupQueue(run: Run, id: string, body: string): Preview | undefi
     return {
       text: (hold ? 'Hold ' : 'Resume ') + id,
       commit: () => {
+        if (urgent && hold) {
+          run.operations.delete(id)
+          run.schedule()
+          return 'I have stopped ' + id + ' and cleared its navigation queue.'
+        }
+        if (urgent) state.queue.splice(1)
         state.held = hold
         for (const u of run.fleet) {
           if (u.duty !== id) continue
@@ -62,7 +70,7 @@ export function groupQueue(run: Run, id: string, body: string): Preview | undefi
     commit: () => {
       if (queue[index] !== order) return 'The queue has changed. Please check ' + id + ' again.'
       queue.splice(index, 1)
-      if (!remove) queue.splice(0, 1, order)
+      if (!remove) queue.splice(0, urgent ? queue.length : 1, order)
       if (!index || !remove) {
         resetDuty(run, id)
         state.held = false

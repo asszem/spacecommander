@@ -160,7 +160,7 @@ export function commandGuide(paused: boolean, topic = '', multiplayer = false): 
     ])
   add('Ship', 'Ship orders', [
     ...orders('S1', actionOrder(false)),
-    'S1 [C]omm · Open a direct channel. Type Close to return to the crew channel.',
+    'S1 [C]omm or S1S2 [C]omm · Open a direct channel. Type Close to return to the crew channel.',
     'SFalcon · Use four or more letters of a unique ship name. Tab suggests IDs after three.',
     'S1S2 [N]avigation [T]ravel NE 3 · Order both ships once.',
     'S1NTH50 · Choose [A]fter group orders, [N]ow, then rejoin or [L]eave group.',
@@ -198,7 +198,7 @@ export function commandGuide(paused: boolean, topic = '', multiplayer = false): 
     'S1 [N]avigation [T]ravel [S] 3 · Move south. S1S requests status and S1NTShip3 targets Ship3.',
     '[!] · Replace orders and clear the queue. Separate commands with commas.',
     '[H] S1 · Show hex numbers until you submit or back out of H.',
-    'Escape or Enter on an incomplete command · Go back one command level or restore your draft while browsing history.',
+    'Up and Down after S1 or G1 recall only that recipient’s orders. Escape or Enter on an incomplete command · Go back one command level or restore your draft while browsing history.',
     'Tab / Shift+Tab · Cycle choices. Space accepts one.',
     'Enter · Execute if ready, then go back one level. Shift+Enter executes and clears. Shift+Escape or a quick double Escape clears without executing.',
     'Double Space · Keep the draft and choose another ship or group. Enter switches. Escape cancels.',

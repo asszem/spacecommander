@@ -631,3 +631,16 @@ test('unknown commands show a concise message without token suggestions', () => 
     assert.equal(draft.commit, undefined)
   }
 })
+
+test('urgent alert replies discard the backlog before resolving the active order', () => {
+  for (const reply of ['!A1 Cancel order', 'A1C!', 'S1!A1C']) {
+    const layout = fresh()
+    layout.rocks.push(88)
+    const run = new Run(layout)
+    send(run, 'S1 NTE')
+    send(run, 'S1 NTW')
+    run.advance(4000)
+    send(run, reply)
+    assert.equal(run.ships[0].queue.length, 0)
+  }
+})

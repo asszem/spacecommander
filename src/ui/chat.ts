@@ -11,6 +11,7 @@ export type ChatItem = Message
 
 export function chatCard(
   item: ChatItem,
+  playerName: string,
   selectAlert: (ref: string) => void,
   answer: (command: string) => void,
 ) {
@@ -32,7 +33,7 @@ export function chatCard(
     else chatMessage(card, item.ack)
   } else if ('command' in item) {
     card.className = 'outgoing'
-    title.textContent = 'You'
+    title.textContent = playerName
     const prefix = playerPrefix.exec(item.command)
     if (prefix) {
       const name = document.createElement('span')

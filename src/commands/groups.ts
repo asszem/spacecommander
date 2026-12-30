@@ -178,15 +178,16 @@ export function groupCommand(
     const verb = groupVerb(body, pilots)
     const control = groupQueue(run, id, verb)
     if (control) return { sender, ...control }
-    if (/^(?:recalc|recalc?ulate)(?:\s*route)?$/i.test(verb)) {
+    if (/^(?:recalc|recalc?ulate)(?:\s*route)?$/i.test(verb.replace(/!$/, ''))) {
       return {
         sender,
         recognized: id + ' recalculate route',
         text: sender + ' · Recalculate active routes',
         commit: () => {
+          if (verb.endsWith('!')) run.operations.get(id)?.queue.splice(1)
           const pilots = run.recalculateRoutes(run.fleet.filter((u) => u.duty === id).map((u) => u.id))
           return pilots.length
-            ? `Captain, I've ordered ${idList(pilots)} to recalculate their routes. They'll keep their destinations and queued orders.`
+            ? `Captain, I've ordered ${idList(pilots)} to recalculate their routes. They'll keep their destinations${verb.endsWith('!') ? ' and clear pending orders' : ' and queued orders'}.`
             : `Captain, no ships in ${id} have an active route I can recalculate.`
         },
       }

@@ -210,6 +210,6 @@ export function cancelWeapons(run: Run, ships: Pilot[], group?: string, keepTarg
         u.e += u.charge
         u.charge = 0
       }
-      for (const shot of u.weapons.slice()) if (!group || shot.group === group) removeShot(run, u, shot)
+      for (const shot of u.weapons.slice()) if (!group || shot.group === group) removeShot(run, u, shot, !keepTarget)
     }
 }

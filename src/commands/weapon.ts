@@ -19,6 +19,7 @@ function weaponQueue(
   address: string,
   group: string | undefined,
   tail: string,
+  urgent: boolean,
 ): Preview {
   const entries = new Map<number, Shot>()
   for (const u of ships)
@@ -69,6 +70,12 @@ function weaponQueue(
       const priority = group && !del && index > 0 ? (list[0].priority ?? list[0].id) - 1 : undefined
       for (const u of ships) {
         const current = u.weapons.find((s) => s.id === shot.id)
+        if (urgent && current && !del) {
+          for (const other of u.weapons.slice())
+            if (other !== current) removeShot(run, u, other, false)
+          u.weaponHeld = false
+          continue
+        }
         if (del) {
           if (current) removeShot(run, u, current)
           continue
@@ -147,7 +154,7 @@ export function weaponCommand(
   if (!group && ships.length > 1 && body.startsWith('Q'))
     return { text: 'Choose one ship or a group to edit the weapon queue.' }
   if (body.startsWith('Q'))
-    return { ...base, ...weaponQueue(run, ships, address, group, body.replace(/^Q(?:UEUE)?W(?:EAPON)?/, '')) }
+    return { ...base, ...weaponQueue(run, ships, address, group, body.replace(/^Q(?:UEUE)?W(?:EAPON)?/, ''), urgent) }
   if (body.startsWith('DISCHARGE')) {
     const value = body.slice('DISCHARGE'.length)
     const all = 'ALL'.startsWith(value)
@@ -178,6 +185,7 @@ export function weaponCommand(
       note,
       commit: () => {
         if (ships.some((u) => amount(u.charge) > u.charge)) return 'The stored charge has changed.'
+        if (urgent) cancelWeapons(run, ships, undefined, true)
         const replies = ships.map((u) => {
           const returned = amount(u.charge)
           if (u.weapons.length && !u.weaponHeld) removeShot(run, u, u.weapons[0], false)

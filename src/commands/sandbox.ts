@@ -139,11 +139,28 @@ function parseOrders(run: Run, input: string): Preview {
     const attached = /^((?:s\d+\s*)+)(g\D.*)$/i.exec(named.command)
     if (attached) named.command = attached[1] + ' ' + groupAddress(attached[2], groups).command
     const value = (/^\s*!/.test(command) ? '!' : '') + named.command
-    const result = hierarchy(run, groups, value, (internal) => {
+    const alert = /^\s*(!?)\s*((?:[sg]\d+\s*)?)(!?)\s*(a\d+[^!]*)(!?)\s*$/i.exec(value)
+    const priorityReply = alert && (alert[1] || alert[3] || alert[5])
+    if (alert && (alert[1] + alert[3] + alert[5]).length > 1) return { text: 'Use a single priority marker.' }
+    const result = hierarchy(run, groups, priorityReply ? alert[2] + alert[4] : value, (internal) => {
       const target = shipAddress(internal, names)
       if (target.matches) return { text: 'Choose a ship with Tab.', shipChoices: target.matches }
       return renameShip(run, names, target.command) ?? parseCommand(target.command)
     })
+    if (priorityReply && result.report && result.commit) {
+      const { report, commit } = result
+      result.commit = () => {
+        if (!run.reports.includes(report) || report.answered) return 'That alert has expired.'
+        // Keep the active order until the reply resolves it.
+        const group = report.order.groupSender?.split(' ')[0]
+        if (report.weapon) {
+          for (const ship of run.fleet)
+            if (ship.weapons[0]?.id === report.weapon.id) ship.weapons.splice(1)
+        } else if (group) run.operations.get(group)?.queue.splice(1)
+        else report.ship.queue.splice(1)
+        return commit()
+      }
+    }
     if (value !== command) result.resolvedCommand ??= value
     if (command !== input) result.resolvedCommand ??= command
     return result
@@ -521,7 +538,7 @@ function interpret(run: Run, input: string): Preview {
     d === undefined
       ? 'Travel' + (n ? ' ' + n : '') + ' · Choose direction · E NE NW W SW SE N S'
       : 'Travel ' + describe({ d, left: n ?? 1 })
-  if ((ref || reply()) && (d !== undefined || n || urgent || verb === 'move' || verb === 'm'))
+  if ((ref || reply()) && (d !== undefined || n || (urgent && verb !== 'stop' && verb !== 'resume') || verb === 'move' || verb === 'm'))
     return error('Use a reply alone with the ship or alert ID.')
   const expanded =
     last === 'm'
@@ -565,6 +582,7 @@ function interpret(run: Run, input: string): Preview {
         completion,
         text: ship.id + ' · Resume queue',
         commit: () => {
+          if (urgent) ship.queue.splice(1)
           ship.held = false
           run.schedule()
           return ship.id + ' · Yes, Captain. We will resume the queue.'
@@ -575,7 +593,7 @@ function interpret(run: Run, input: string): Preview {
       return {
         u,
         text: 'Stop ' + ship.id,
-        commit: () => run.issue(ship, [], 'replace', true),
+        commit: () => run.issue(ship, [], urgent ? 'replaceAll' : 'replace', true),
       }
     if (!ref || !r || verb === 'resume') return error('No matching request from ' + ship.id)
     if (r.members && !ref) return error('Use ' + r.ref + ' to reply to ' + r.order.groupSender + '.')

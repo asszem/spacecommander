@@ -190,6 +190,11 @@ try {
   await page.reload()
   assert.equal((await ship()).queue.length, 1)
   await click('restart')
+  await input.fill('Ship 1')
+  for (const key of ['ArrowUp', 'ArrowUp', 'ArrowDown']) {
+    await input.press(key)
+    assert.equal(await input.inputValue(), 'S1 NT E 2')
+  }
   await input.fill('draft')
   for (const [key, expected] of [
     ['ArrowUp', 'S1 NT E 2'],
@@ -815,6 +820,9 @@ try {
   assert.equal(await recognized.locator('kbd').textContent(), 'G4')
   await input.press('Enter')
   assert.deepEqual(Object.keys((await state()).groups), ['G1'])
+  await input.fill('Group 1')
+  await input.press('ArrowUp')
+  assert.match(await input.inputValue(), /^g1/i)
   await send('g1Mas2')
   await send('g1')
   const groupStatus = await page.innerText('#chat article:last-child')
@@ -835,7 +843,7 @@ try {
   assert.equal(await page.innerText('#channel'), 'Direct Comm Channel')
   assert.match(await page.innerText('#chat'), /G1 'Blue Fleet' commander/)
   for (const sender of await page.locator('#chat article > b').allTextContents())
-    assert.match(sender, /^(You$|G1 )/)
+    assert.match(sender, /^(Captain$|G1 )/)
   assert.ok((await options.allTextContents()).includes('Close'))
   await tab('N', 'Navigation Travel ')
   await send('S')
@@ -870,10 +878,16 @@ try {
   assert.notEqual(await mapImage(), unselected)
   await input.press('Tab')
   assert.equal(await input.inputValue(), 'S1 S2 Status ')
+  await send('s1s2co')
+  assert.equal(await page.innerText('#channel'), 'Direct Comm Channel')
+  await tab('N', 'Navigation Travel ')
+  await send('S')
+  await send('Close')
+  assert.equal(await page.innerText('#channel'), 'Crew channel')
   await send('s1s2s2g2Ma')
   assert.deepEqual((await state()).groups.G2.members, ['S1', 'S2'])
   await input.press('Shift+Escape')
-  assert.equal(await mapImage(), unselected)
+  assert.notEqual(await mapImage(), unselected)
   await send('G2 status')
   const groupInk = await page
     .locator('#chat article:last-child .chat-ship')

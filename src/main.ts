@@ -12,7 +12,7 @@ import { shipAddress, shipNames } from './commands/shipAddress'
 import { bridge, firstOfficer } from './commands/status'
 import { addressed, channelSender, directPreview, inChannel, recipientOf, withoutAddress } from './commands/comm'
 import { chatCard, type ChatItem } from './ui/chat'
-import { CommandHistory } from './ui/commandHistory'
+import { CommandHistory, historySelector } from './ui/commandHistory'
 import { expandCommand, hexPrefix, separateTokens } from './commands/spacing'
 import { commandCase, choices, type Choice } from './ui/completion'
 import { showShip } from './ui/shipStatus'
@@ -85,7 +85,7 @@ function resetInput(channel = '') {
   commandHistory = commandsFor(run.active)
   target.clear()
   inspected = []
-  selected = run.groups.get(direct)?.members[0] ?? (direct || 'S1')
+  selected = run.groups.get(direct)?.members[0] ?? (direct.split(' ')[0] || 'S1')
   bindings.clear()
   cycle = []
   input.value = ''
@@ -141,6 +141,7 @@ function renderChat(latest = false) {
     if (typeof item !== 'string' && pendingReplies.has(item)) continue
     const card = chatCard(
       item,
+      run.player.name,
       (ref) => {
         if (run.crew !== crew) return
         picker = undefined
@@ -401,6 +402,7 @@ function submit(value: string, clicked = false, clear = false) {
     const recipient = closing ? direct : cmd.comm
     const sender = channelSender(run, recipient)
     if (!sender) return
+    cmd.commit?.()
     run.crew.history.push({ command: value.trim(), recipient })
     recordReply({
       sender,
@@ -584,7 +586,8 @@ input.onkeydown = (e) => {
   const vertical = e.key === 'ArrowUp' || e.key === 'ArrowDown'
   const recall = vertical && !e.shiftKey && !e.code.startsWith('Numpad')
   // Recalled movement commands must not capture the next history keystroke.
-  if (!recall || !commandHistory.browsing) {
+  const scope = recall && !direct ? historySelector(preview.resolvedCommand ?? input.value, true) : undefined
+  if (!recall || (!commandHistory.browsing && !scope)) {
     const before = input.value
     const result = target.move(e, input, preview, run)
     if (result !== undefined) {
@@ -599,7 +602,8 @@ input.onkeydown = (e) => {
     }
   }
   if (recall && !direct) {
-    const command = commandHistory.recall(input.value, e.key === 'ArrowUp' ? -1 : 1)
+    const command = commandHistory.recall(input.value, e.key === 'ArrowUp' ? -1 : 1, scope, run)
+    if (scope) e.preventDefault()
     if (command !== undefined) {
       e.preventDefault()
       target.clear()

@@ -13,10 +13,12 @@ export function addressed(input: string, id: string) {
 }
 
 export function withoutAddress(value: string) {
-  return value.replace(/^(!?)[SG]\d+\s*/i, '$1')
+  return value.replace(/^(!?)(?:[SG]\d+\s*)+/i, '$1')
 }
 
 export function channelSender(run: Run, id: string) {
+  if (id.includes(' '))
+    return id.split(' ').every(key => run.fleet.some(u => u.id === key)) ? id + ' Bridges' : undefined
   const group = run.groups.get(id)
   if (group) return commander(id, group.name)
   const ship = run.fleet.find((u) => u.id === id)
@@ -34,11 +36,10 @@ export function recipientOf(order: Preview) {
 
 export function directPreview(run: Run, id: string, input: string): Preview {
   const ship = run.fleet.find((u) => u.id === id)
-  const group = run.groups.get(id)
   const blocked = (
     text = 'Only orders for ' + id + ' are available. Type Close to return to the crew channel.',
   ): Preview => ({ text, note: text, path: id, commandOptions: { address: id, options: [] } })
-  if (!ship && !group) return blocked(id + ' is no longer available.')
+  if (!channelSender(run, id)) return blocked(id + ' is no longer available.')
   const value = input.trim()
   if (isPrefix(value, 'Close'))
     return {
@@ -47,7 +48,8 @@ export function directPreview(run: Run, id: string, input: string): Preview {
       comm: 'close',
       commandOptions: { address: id, options: ['Close'] },
     }
-  const reports = run.reports.filter((r) => reportOwner(r) === id)
+  const recipients = id.split(' ')
+  const reports = run.reports.filter((r) => recipients.includes(reportOwner(r)))
   if (/^a$/i.test(value))
     return {
       u: ship,
@@ -55,11 +57,17 @@ export function directPreview(run: Run, id: string, input: string): Preview {
       text: reports.length ? 'Choose an alert.' : 'No alerts for ' + id + '.',
       commandOptions: { address: 'A', options: reports.map((r) => r.ref) },
     }
+  if (recipients.length > 1) {
+    const ref = /^a\d+/i.exec(value.replace(/^!\s*/, ''))?.[0].toUpperCase()
+    const alert = reports.find(r => r.ref === ref)
+    if (alert) return input.includes(',') ? blocked('Send a shared channel alert reply separately.')
+      : directPreview(run, reportOwner(alert), input)
+  }
   const command = addressed(input, id)
   for (const part of splitOrders(command)) {
-    const order = withoutAddress(part.trim())
+    const order = part.trim().slice(id.length).trimStart()
     if ((!order && !value) || order === '!') continue
-    const body = order.replace(/^!\s*/, '').trim().toLowerCase()
+    const body = order.replace(/^!\s*/, '').replace(/!$/, '').trim().toLowerCase()
     // Status shares S with ship addresses. Never let a second recipient into the selection.
     if (
       !body ||
@@ -74,7 +82,7 @@ export function directPreview(run: Run, id: string, input: string): Preview {
     draft.comm ||
     draft.execute ||
     (draft.batch ?? [draft]).some(
-      (p) => p.commit && recipientOf(p) !== id,
+      (p) => p.commit && !recipients.includes(recipientOf(p) ?? ''),
     )
   )
     return blocked()
@@ -102,6 +110,9 @@ export function directPreview(run: Run, id: string, input: string): Preview {
 export function inChannel(item: Message, id: string) {
   if (typeof item === 'string') return false
   if ('command' in item) return item.recipient === id
-  if ('sender' in item) return item.sender.replace(/^A\d+ Alert from /, '').startsWith(id + ' ')
-  return reportOwner(item) === id
+  if ('sender' in item) {
+    const sender = item.sender.replace(/^A\d+ Alert from /, '')
+    return id.split(' ').some(key => sender.startsWith(key + ' '))
+  }
+  return id.split(' ').includes(reportOwner(item))
 }

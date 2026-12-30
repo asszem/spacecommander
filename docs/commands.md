@@ -62,12 +62,14 @@ Press Enter on a live address for Status. From `S1N`, press Enter twice for **Tr
 | Management | M | Groups have Add A, Remove R, Combine C, Disband D and Name N. Ships have Name N, Add to group A or Transfer to group T and Leave group L when grouped. |
 | Weapons Fire | WF | Power P (optional label), then Target T or Hex H |
 | Help | H | Commands for this selection |
-| Comm | C | Open a direct channel to one ship or existing group |
+| Comm | C | Open a direct channel to selected ships or one existing group |
 | Close | C | Return to the crew channel from a direct channel |
 
 ### Direct ship and group communication
 
 Enter `S1C` or `Ship 1 Comm` to open S1’s channel. The tinted chat shows your exchanges with S1 and its individual alerts. Other messages remain in crew history. Type orders without the ship ID, for example `NTNE3`, `WC10` or `S`. Each order in a batch goes to S1. Other ships can still be targets. Fleet, group and player commands are unavailable. `H` shows ship help. Enter any prefix of `Close` to return (`C`, `Cl`, `Clo`, `Clos` or `Close`). Changing players, resetting or losing the ship also ends the channel.
+
+Enter `S1S2C`, `S1,S2Co`, `S1 S2 Com` or `Ship 1 Ship 2 Comm` for a shared channel. Each order goes to the same selection until you type `Close` or a selected ship becomes unavailable. For example, `NTW,NTE` orders both ships west and then east. This does not create a group. The map shows group IDs directly under your grouped ships’ IDs. Your chat messages show your player name.
 
 Enter `G1C` or `Group 1 Comm` to speak to the G1 commander. The channel shows only exchanges with that group and its alerts. Use `S` for group status, `NTNE3` for group travel or `MAS2` to add S2. You can rename the group without leaving the channel. Disbanding it returns you to crew chat. The same Close shortcuts work in both channels.
 
@@ -81,7 +83,7 @@ At the root, use `GL` to list groups, `XO` for fleet status, `XOH` for the guide
 - `S1NTT` lists other ships, contacts and asteroids. `S1NTTS3` travels to S3’s current position. Inside Target, S means ship. Directly after Travel, `S1NTS3` still means south three.
 - `S1NTH42` and `S1NT42` select H42. `S1NTShip3`, `G1NTC3` and `S1NTO2` remember the current location. If still occupied by the target, stop adjacent. If it moved, choose a response to the alert.
 - `S1NFS3` tracks S3. Follow accepts ships, contacts and asteroids. `G1NPH12H34` patrols between waypoints, retracing the actual route. One waypoint returns to the activation hex.
-- Use arrows or the keypad after a ship, Navigation or Travel. In Travel › Direction, arrows also plot group routes and extend typed or Tab-selected headings. Backspace or the opposite direction retraces a plotted step. Routes begin at the projected endpoint. Use `!S1NT` to replace from the current position. With `S1NP`, Space pins a waypoint. Enter submits. Escape backs out of the plotted route. Outside plotting, Up and Down recall private history.
+- Use arrows or the keypad after a ship, Navigation or Travel. In Travel › Direction, arrows also plot group routes and extend typed or Tab-selected headings. Backspace or the opposite direction retraces a plotted step. Routes begin at the projected endpoint. Use `!S1NT` to replace from the current position. With `S1NP`, Space pins a waypoint. Enter submits. Escape backs out of the plotted route. With just a selector such as `S1` or `Group 1` in the input, Up and Down cycle through commands addressed only to that ID. A target ID, a longer ID such as S10, or a batch involving another recipient does not count. Use Navigation or Travel for vertical plotting. Outside plotting, an empty input recalls the full private history.
 - `S1NS` stops navigation and holds remaining orders. `S1NR` resumes. `G1NRc` recalculates without clearing orders.
 
 ### Lasers and the weapon queue
@@ -110,7 +112,11 @@ Target-first shortcuts use the same rules. `S1WFC3` fires Full and `S1WFC3P30` s
 | Delete | S1NQ2D | G1WQ2D |
 | Next | S1NQN | G1WQN |
 
-NQ1 and WQ1 identify the first orders. Selecting a navigation queue position shows the order description, including the active order at NQ1. A position alone can start an eligible order. Deleting a future shot leaves current charge intact. An urgent order uses ! before or after the order. A committed step finishes first. `S1!` cancels all ship orders and disables automatic charging. `G1!` cancels group orders and releases personal queues.
+NQ1 and WQ1 identify the first orders. Selecting a navigation queue position shows the order description, including the active order at NQ1. A position alone can start an eligible order. Deleting a future shot leaves current charge intact. Use one `!` before the selector, immediately after it or at the end of the order. For example, `!S1NTDE3`, `S1!NTDE3` and `S1NTDE3!` all replace the navigation queue with three steps east. In a direct channel, use `!NTDE3`. A committed step finishes first.
+
+An urgent weapon order replaces the weapon queue independently of navigation. `S1WDAll!` clears pending weapon orders and discharges the laser. Urgent queue execution keeps the selected order and discards the others. Using `!` with Inspect or Delete clears the whole indicated queue. An urgent alert reply such as `!A1 Cancel order` discards later orders before resolving the alert. `G1NS!` stops and clears group navigation. Urgent Resume or Recalculate keeps the current order and clears later orders. For immediate commands such as `!S1 Status`, `!S1C` or `!G1MN Blue`, the recipient cancels orders before carrying out the command. Put the marker first when entering a name so a final exclamation mark can remain part of the name. Invalid drafts leave queues intact.
+
+`S1!` cancels all ship orders and disables automatic charging. `G1!` cancels group orders and releases personal queues.
 
 ### Management and group priority
 

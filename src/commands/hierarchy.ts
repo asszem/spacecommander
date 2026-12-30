@@ -1,3 +1,4 @@
+import { cancelWeapons } from '../simulation/weaponOrders'
 import { firePower } from './firePower'
 import { directionPolicy } from './individual'
 import { membershipOrder } from './membership'
@@ -64,7 +65,15 @@ export function hierarchy(
       return { text: 'Use S1 Navigation Travel followed by a direction.' }
     return dispatch(input)
   }
-  const [, before, raw, middle, body] = match
+  const [, before, raw, middle, rawBody] = match
+  // Resolve priority before parsing nested arguments such as fire power and headings.
+  const management = readLevel('root', rawBody)
+  const child = management?.name === 'Management' && readLevel('Management', strip(management.rest))
+  // A name can end in punctuation. Combine has its own retain/clear grammar.
+  const combine = child && child.name === 'Combine'
+  const named = child && (child.name === 'Name' || (child.name === 'Add' && /n/i.test(child.rest)))
+  const trailing = /!\s*$/.test(rawBody) && !combine && !named
+  const body = trailing ? rawBody.replace(/!\s*$/, '').trimEnd() : rawBody
   const ids = [
     ...new Set(
       Array.from(raw.matchAll(/([sg])(?:hip|roup)?[ -]*s?(\d+)/gi), (m) => m[1].toUpperCase() + m[2]),
@@ -75,12 +84,12 @@ export function hierarchy(
     selected = group && ids[0].startsWith('S'),
     joint = group && !selected && ids.length > 1
   const address = ids.join(' ')
-  const urgent = before || (middle && (body || joint)) ? '!' : ''
+  const urgent = before || trailing || (middle && (body || joint)) ? '!' : ''
   const prefix = urgent + address
   const members = group ? ids.flatMap((g) => groups.get(g)?.members ?? []) : ids
   const ships = run.fleet.filter((u) => members.includes(u.id))
   const fresh = group && !groups.has(id)
-  const canComm = ids.length === 1 && !fresh && !urgent
+  const canComm = (!group || ids.length === 1) && !fresh
   const affiliations = [...groups].flatMap(([key, record]) => {
     const selectedMembers = record.members.filter((member) => members.includes(member))
     return selectedMembers.length ? [{ key, name: record.name, selectedMembers }] : []
@@ -102,8 +111,28 @@ export function hierarchy(
       id +
       'NQ for navigation.',
   ) => ({ ...base, text, commandOptions: { address, options: [] } })
-  if (before && middle) return invalid()
+  if ((before && middle) || (trailing && (before || middle))) return invalid()
   if (!body && middle && !before && !joint) return dispatch(address + '!')
+  // Immediate commands have no queue of their own. Validate first, then cancel
+  // the addressed orders only when the complete command is submitted.
+  if (urgent && /^[shcm]/i.test(body) && !combine) {
+    const cancel = dispatch(address + '!')
+    const result = hierarchy(run, groups, address + ' ' + body, dispatch)
+    if (result.commandOptions?.address) result.commandOptions.address = '!' + result.commandOptions.address
+    if (result.path) result.path = '!' + result.path
+    if ((!result.commit && !result.comm) || !cancel.commit) return result
+    const clear = cancel.commit
+    const execute = result.commit
+    return {
+      ...result,
+      batch: undefined,
+      note: 'Clear all orders for ' + address + ' first.',
+      commit: () => run.batch(() => {
+        clear()
+        return 'I cleared the orders for ' + address + '.\n' + (execute?.() ?? result.text)
+      }),
+    }
+  }
   if (/^a$/i.test(body)) return { text: 'Choose an alert.', resolvedCommand: address + ' A' }
   if (/^a\d/i.test(body)) return dispatch(prefix + ' ' + body)
   if (!group && ships.length !== ids.length) return invalid(id + ' is unavailable.')
@@ -148,7 +177,7 @@ export function hierarchy(
   }
   if (!body) return menu('root')
   if (canComm && isPrefix(body.trim(), 'Comm'))
-    return { ...base, comm: id, text: 'Open direct communication with ' + id, commandOptions: { address, options: ['Comm'] } }
+    return { ...base, comm: address, text: 'Open direct communication with ' + address, commandOptions: { address, options: ['Comm'] } }
   if (/^n[esw]\d+$/i.test(body))
     return invalid(
       'For Travel use ' + id + 'NT' + (body.toUpperCase().startsWith('NS') ? body.slice(1) : body) + '.',
@@ -357,6 +386,26 @@ export function hierarchy(
   const verb = name === 'Travel' ? 'move' : name === 'Queue' && system === 'Weapons' ? 'QW' : name
   const command = prefix + ' ' + verb + (args ? ' ' + args : '')
   const result = dispatch(command)
+  if (urgent && name === 'Queue') {
+    if (result.queueChoices)
+      result.queueChoices = result.queueChoices.map(choice => ({ ...choice, value: '!' + choice.value }))
+    // Inspect and Delete leave no order to start. Validate the position before clearing.
+    if (result.commit && (!args || args.endsWith('Delete'))) {
+      const text = 'Clear the ' + system.toLowerCase() + ' queue for ' + address
+      return {
+        ...result, text, note: text, path: prefix + ' ' + system + ' Queue',
+        commit: () => run.batch(() => {
+          if (system === 'Weapons') cancelWeapons(run, ships, group ? id : undefined, true)
+          else if (group) run.operations.delete(id)
+          else for (const ship of ships) {
+            if (ship.personal) ship.personal.queue.length = 0
+            else run.issue(ship, [], 'replaceAll')
+          }
+          return 'I cleared the ' + system.toLowerCase() + ' queue for ' + address + '.'
+        }),
+      }
+    }
+  }
   if (name === 'Travel' && !result.issuedOrders && !result.memberPreviews && result.commit && !result.batch)
     return invalid()
   const path = [prefix, system, name, directional ? 'Direction' : targeting ? 'Target' : fireMode].filter(Boolean).join(' ')

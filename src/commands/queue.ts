@@ -2,7 +2,8 @@ import { describe, type Run } from '../simulation/sandbox'
 import type { Preview } from './sandbox'
 
 export function queueCommand(run: Run, input: string): Preview | undefined {
-  const match = /^s(?:hip)?\s*(\d+)\s*q(?:ueue)?\s*(?:(n(?:ext)?)|(\d+)\s*(e(?:xecute)?|d(?:elete)?)?)?$/i.exec(input.trim())
+  const urgent = input.startsWith('!')
+  const match = /^s(?:hip)?\s*(\d+)\s*q(?:ueue)?\s*(?:(n(?:ext)?)|(\d+)\s*(e(?:xecute)?|d(?:elete)?)?)?$/i.exec(input.replace(/^!/, '').trim())
   if (!match) return
   const id = 'S' + match[1]
   const u = run.fleet.find((ship) => ship.id === id)
@@ -65,6 +66,7 @@ export function queueCommand(run: Run, input: string): Preview | undefined {
     commit: () => {
       if (entries()[index] !== order || (!index && u.interrupt))
         return id + ' · Our queue has changed. Please check our status.'
+      if (urgent && !remove) return run.issue(u, [order], 'replaceAll')
       if (!index && !remove) {
         u.held = false
         run.schedule()
