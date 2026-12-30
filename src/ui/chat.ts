@@ -74,3 +74,13 @@ export function chatCard(
   }
   return card
 }
+
+export function showTyping(bar: HTMLElement, senders: string[]) {
+  const label = senders.length > 1 ? senders[0] + ' and others are typing' : senders.length ? senders[0] + ' is typing' : ''
+  if (bar.textContent === label) return
+  bar.hidden = !label
+  bar.replaceChildren()
+  if (!label) return
+  chatText(bar, label)
+  for (let i = 0; i < 3; i++) bar.append(document.createElement('span'))
+}

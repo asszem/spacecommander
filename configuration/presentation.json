@@ -3,6 +3,7 @@
   "enemySchedule": true,
   "commandHistoryLimit": 100,
   "shipReplyDelayMs": { "min": 350, "max": 850 },
+  "chatScrollMs": 300,
   "historyTicks": 5,
   "title": "Space Commander",
   "colors": ["#55e8fd", "#ff8669", "#c098ff", "#fbd563", "#80f698", "#ff83cf"],
@@ -13,7 +14,8 @@
   "volume": 0.4,
   "particles": 14,
   "$comments": {
-    "shipReplyDelayMs": "Inclusive random ship reply delay in milliseconds. Use positive integers with min below max.",
+    "shipReplyDelayMs": "Inclusive random typing delay per crew reply in milliseconds. Repeated replies queue in order. Use positive integers with min below max.",
+    "chatScrollMs": "Chat scroll and message entrance duration in milliseconds. Use a nonnegative integer. Zero disables animation.",
     "volume": "Initial gain 0–1"
   }
 }

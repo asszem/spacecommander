@@ -131,6 +131,7 @@ export function validateConfig(m = match, a = ai, c = controls, v = view) {
     )
   for (const key of ['prefixMs', 'doubleEscapeMs'] as const)
     check('controls', key, Number.isInteger(c[key]) && c[key] > 0)
+  check('presentation', 'chatScrollMs', Number.isSafeInteger(v.chatScrollMs) && v.chatScrollMs >= 0)
   const delay = v.shipReplyDelayMs
   check('presentation', 'shipReplyDelayMs', delay && Number.isInteger(delay.min) &&
     Number.isInteger(delay.max) && delay.min > 0 && delay.min < delay.max && delay.max <= 2_147_483_647)

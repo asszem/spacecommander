@@ -5,7 +5,7 @@ export async function queueBrowser(page: Page) {
   const input = page.locator('#command')
   const details = page.locator('#hint .note')
   const options = page.locator('#hint .missing')
-  const latest = page.locator('#chat article:last-child:not(.outgoing)')
+  const latest = page.locator('aside:has(#typing[hidden]) #chat article:last-child:not(.outgoing)')
   const send = async (command: string, key = 'Enter') => {
     await input.fill(command)
     await input.press(key)

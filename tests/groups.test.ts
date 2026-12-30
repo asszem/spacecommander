@@ -9,6 +9,19 @@ function fleet() {
   return new Run(layout)
 }
 
+test('unrecognized group text guides selection without issuing an order', () => {
+  const run = fleet()
+  assert.match(parse(run, 'gzzz').text, /no groups yet/)
+  parse(run, 'G1 Madd S1 name Blue Wing').commit!()
+  for (const input of ['gzzz', 'G foo', 'Group xyz']) {
+    const draft = parse(run, input)
+    assert.match(draft.text, /group number.*G List/)
+    assert.equal(draft.commit, undefined)
+  }
+  assert.ok(parse(run, 'gBlu').groupChoices)
+  assert.ok(parse(run, 'G List').commit)
+})
+
 test('overlapping groups add once, order together and disband independently', () => {
   const run = fleet()
   parse(run, 'g1Mas2 s3').commit!()

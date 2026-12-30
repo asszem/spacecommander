@@ -1,3 +1,4 @@
+import { revealMessages, stopChatScroll } from './ui/chatScroll'
 import { scheduledOrders } from './simulation/groupOperations'
 import { encodeGame, gameFiles } from './ui/gameFile'
 import { tacticalOfficer } from './simulation/lasers'
@@ -14,7 +15,8 @@ import { orderMap, type MappedOrder } from './commands/orderMap'
 import { shipAddress, shipNames } from './commands/shipAddress'
 import { bridge, firstOfficer } from './commands/status'
 import { addressed, channelSender, directPreview, inChannel, recipientOf, withoutAddress } from './commands/comm'
-import { chatCard, type ChatItem } from './ui/chat'
+import { pendingReplies, queueReply, type Reply } from './ui/chatReplies'
+import { showTyping, chatCard } from './ui/chat'
 import { showHistory } from './ui/historyDialog'
 import { CommandHistory, historyCommand, historySelector } from './ui/commandHistory'
 import { expandCommand, hexPrefix, separateTokens } from './commands/spacing'
@@ -24,7 +26,7 @@ import { Target, setFireHex } from './ui/target'
 import { showHint } from './ui/commandHint'
 import './ui/sandbox.css'
 import { load, loadProgress, save, saveProgress, hexNumbers, preserveCommand, shipModel } from './ui/layout'
-import { controls, match, defaults, view } from './config'
+import { controls, match, defaults } from './config'
 import { Run, describe, fresh, type Layout, type Report } from './simulation/sandbox'
 import { parse, splitOrders, type Preview } from './commands/sandbox'
 import { at, canvas, updateShipColors } from './rendering/arena'
@@ -122,27 +124,32 @@ function add(message: string | Report) {
   run.crew.history.push(message)
   renderChat(true)
 }
-// Save acknowledgements with their orders, but defer their appearance in the live log.
-const pendingReplies = new WeakSet<object>()
-function recordReply(reply: ChatItem) {
+let delayedResult: { text: string; replies: object[] } | undefined
+function recordReply(message: string | Reply, waiting?: object[]) {
+  const reply = typeof message === 'string' ? { sender: 'Bridge', ack: message } : message
   const crew = run.crew
-  crew.history.push(reply)
-  if (typeof reply === 'string' || !('sender' in reply) || !/^S\d+ /.test(reply.sender)) return
-  const { min, max } = view.shipReplyDelayMs
-  pendingReplies.add(reply)
-  window.setTimeout(() => {
-    pendingReplies.delete(reply)
-    if (crew === run.crew && (!direct || inChannel(reply, direct))) renderChat()
-  }, min + Math.floor(Math.random() * (max - min + 1)))
+  waiting?.push(reply)
+  queueReply(crew, reply, (delivered) => {
+    if (crew !== run.crew) return
+    if (delayedResult?.replies.includes(delivered) && !delayedResult.replies.some(item => pendingReplies.has(item))) {
+      if (lastResult === delayedResult.text) interpret()
+      delayedResult = undefined
+    }
+    if (!direct || inChannel(delivered, direct)) renderChat()
+  })
 }
 function renderChat(latest = false) {
   const bottom = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 10
   const previousCount = chat.childElementCount
   chat.replaceChildren()
   const crew = run.crew
+  const typing = new Set<string>()
   for (const item of crew.history) {
     if (direct && !inChannel(item, direct)) continue
-    if (typeof item !== 'string' && pendingReplies.has(item)) continue
+    if (typeof item !== 'string' && 'sender' in item && pendingReplies.has(item)) {
+      typing.add(item.sender)
+      continue
+    }
     const card = chatCard(
       item,
       run.player.name,
@@ -159,22 +166,15 @@ function renderChat(latest = false) {
     )
     chat.append(card)
   }
+  showTyping(el('typing'), [...typing])
   const added = chat.childElementCount > previousCount
   if (channelChanged || added || latest) chat.style.removeProperty('--chat-space')
   if (channelChanged) {
+    stopChatScroll()
     channelChanged = false
     chat.scrollTop = chat.scrollHeight
   } else if (added) {
-    const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
-    const guide = chat.querySelector('.guide:last-child')
-    if (guide) guide.scrollIntoView({ block: 'start', behavior })
-    else chat.scrollTo({ top: chat.scrollHeight, behavior })
-    if (behavior === 'smooth' && chat.scrollHeight === chat.clientHeight) {
-      for (const card of Array.from(chat.children).slice(previousCount)) {
-        card.animate([{ transform: 'translateY(14px)', opacity: 0 }, { transform: 'none', opacity: 1 }],
-          { duration: 220, easing: 'ease-out' })
-      }
-    }
+    revealMessages(chat, previousCount)
   } else if ((bottom || latest) && chat.scrollTop + chat.clientHeight < chat.scrollHeight) {
     chat.scrollTop = chat.scrollHeight
   }
@@ -308,7 +308,8 @@ function interpret() {
   if (preview.u) selected = preview.u.id
   const ship = run.fleet.find((u) => u.id === selected) ?? run.fleet[0]
   showShip(el('orders'), ship, run.paused)
-  showHint(el('hint'), run, preview, expanded, cycle, index, lastResult, enterAction())
+  const waiting = delayedResult?.text === lastResult && delayedResult.replies.some(item => pendingReplies.has(item))
+  showHint(el('hint'), run, preview, expanded, cycle, index, waiting ? 'Awaiting reply…' : lastResult, enterAction())
   paint()
 }
 function refresh() {
@@ -494,15 +495,17 @@ function submit(value: string, clicked = false, queue = false) {
     splitOrders(value, run.groups).length === 1
   const parent = retain ? commandBack.back(value, run, direct) : ''
   const results: string[] = []
+  const waiting: object[] = []
   for (const order of cmd.batch ?? [cmd]) {
     const ack = order.commit!(queue ? 'queue' : undefined)
     results.push(commandResult(order, ack))
     const sender = order.sender ?? order.report?.order.groupSender ??
       (order.fireSummary && order.u ? tacticalOfficer(order.u) : undefined)
-    if (sender) recordReply({ sender, ack, guide: order.guide })
+    if (sender) recordReply({ sender, ack, guide: order.guide }, waiting)
     else
       recordReply(
         order.u ? { sender: bridge(order.u), ack: ack.replace(/^S\d+ (?:· )?/, '') } : ack,
+        waiting,
       )
   }
   if (cmd.execute) results.push('The simulation resumed.')
@@ -514,6 +517,7 @@ function submit(value: string, clicked = false, queue = false) {
     if (parent) lastResult = ''
     bindings.clear()
   }
+  delayedResult = waiting.length && lastResult ? { text: lastResult, replies: waiting } : undefined
   if (cmd.execute) pause(false, lastResult)
   else {
     saveProgress(run, add)

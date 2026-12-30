@@ -96,7 +96,10 @@ export function groupCommand(
     }
   }
   const address = /^(g\d+)\s*(.*)$/i.exec(input)
-  if (!address) return { text: 'G1MAS1S2 · G1MAA · G1MD' }
+  if (!address) {
+    if (!groups.size) return { text: 'You have no groups yet. Enter a group number, then choose Management to add ships.' }
+    return { text: 'Enter a group number or at least three characters of a group name. Type G List to see your groups.' }
+  }
   const id = address[1].toUpperCase()
   const group = groups.get(id)
   const sender = commander(id, group?.name)
