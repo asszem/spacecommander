@@ -2,7 +2,7 @@ import { movementProgress } from './movement'
 import { cells, rays, type Cell } from '../board'
 
 import type { Run, Pilot } from './sandbox'
-import { chargeTotal, powerFor, requestWeapon, removeShot, retire, type Shot } from './weaponOrders'
+import { chargeTotal, fireAmount, powerFor, requestWeapon, removeShot, retire, type Shot } from './weaponOrders'
 
 export const beamDuration = 500
 export const axes = ['E', 'NE', 'NW', 'W', 'SW', 'SE']
@@ -112,7 +112,7 @@ function prepare(run: Run, u: Pilot) {
       (s.group && !crew.groups.get(s.group)?.members.includes(u.id)) ||
       (s.key && !run.entity(s.target, u.owner, s.key))
     ) {
-      if (!s.group) tell(run, u, 'I cancelled the shot at ' + s.target + ' and returned any stored energy.')
+      if (!s.group) tell(run, u, 'I cancelled the shot at ' + s.target + (s.storedOnly ? ' and kept the charge.' : ' and returned any stored energy.'))
       removeShot(run, u, s)
     }
   }
@@ -123,13 +123,18 @@ function prepare(run: Run, u: Pilot) {
     const available = u.e + u.charge
     const amount =
       shot.amount ??
-      (!shot.target
+      (shot.storedOnly ? fireAmount(u.charge, shot.power) : !shot.target
         ? chargeTotal(available, u.charge, shot.power, rules.reserve, shot.legacyTotal)
         : shot.power === 'stored' ? (u.chargeTarget ?? u.charge) : powerFor(available, shot.power, rules.reserve))
+    if (shot.storedOnly && (amount <= 0 || amount > u.charge)) {
+      removeShot(run, u, shot)
+      tell(run, u, 'I cancelled the shot because there was not enough stored charge.')
+      continue
+    }
     const setting = !shot.target && shot.legacyTotal === undefined
-    const automatic = setting || (shot.power === 'stored' && u.chargeTarget)
+    const automatic = setting || (!shot.storedOnly && shot.power === 'stored' && u.chargeTarget)
     if (!automatic) u.refillAt = undefined
-    if (amount > 0 && amount < u.charge && (setting || shot.target)) {
+    if (!shot.storedOnly && amount > 0 && amount < u.charge && (setting || shot.target)) {
       u.e += u.charge - amount
       u.charge = amount
     }
@@ -148,7 +153,7 @@ function prepare(run: Run, u: Pilot) {
       tell(run, u, 'I cancelled charging and returned the energy to keep us alive.')
       continue
     }
-    if (amount < u.charge || (!shot.target && (amount >= available || amount === u.charge))) {
+    if ((!shot.storedOnly && amount < u.charge) || (!shot.target && (amount >= available || amount === u.charge))) {
       u.weapons.shift()
       tell(run, u, 'I skipped the unsafe weapon order and kept the stored charge.')
       continue
@@ -179,7 +184,7 @@ function prepare(run: Run, u: Pilot) {
       retire(run, card, 'Firing angle acquired')
       shot.tracking = true
     }
-    if (u.charge === amount) shot.ready = true
+    if (shot.storedOnly || u.charge === amount) shot.ready = true
     if (!shot.ready) {
       shot.chargeAt ??= run.now + rules.charge
       if (shot.chargeAt > run.now) return
@@ -234,8 +239,11 @@ export function resolveWeapons(run: Run) {
   const losses = new Map<Pilot | number, number>()
   for (const { u, shot, contact } of shots) {
     const power = shot.amount!
-    u.e -= power - u.charge
-    u.charge = 0
+    if (shot.storedOnly) u.charge -= power
+    else {
+      u.e -= power - u.charge
+      u.charge = 0
+    }
     removeShot(run, u, shot)
     run.completedOrders++
     if (contact.id) {

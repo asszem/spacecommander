@@ -210,9 +210,15 @@ function readCommand(value: string) {
 }
 function enterAction() {
   if (picker || !input.value.trim() || (preview.contactName && preview.completion)) return
-  if (preview.needsTravelPolicy) return 'escape'
+  if (preview.needsTravelPolicy || preview.ambiguous) return 'escape'
   const toggleHexes = !direct && input.value.trim().toLowerCase() === 'h'
-  return preview.commit || preview.execute || preview.comm || toggleHexes ? 'execute' : 'back'
+  if (preview.commit || preview.execute || preview.comm || toggleHexes) return 'execute'
+  const first = preview.commandOptions?.options[0]
+  if (preview.resolvedCommand?.endsWith(' move') && preview.path?.endsWith(' Travel')) return 'select'
+  if (first && !preview.invalidTarget && !preview.report &&
+      !/^[SGCO]\d+|^\d/.test(first) && preview.path &&
+      !preview.path.endsWith(' Target')) return 'select'
+  return 'back'
 }
 
 function backOneLevel() {
@@ -299,7 +305,7 @@ function refresh() {
   prepareCrews()
   el('playback-action').textContent = run.paused ? 'Resume' : 'Pause'
   execute.dataset.paused = String(run.paused)
-  execute.title = run.paused ? 'Resume (Space or E then Enter)' : 'Pause (Space)'
+  execute.title = run.paused ? 'Resume (Shift+Space or E then Enter)' : 'Pause (Shift+Space)'
   interpret()
   renderChat(latest)
 }
@@ -315,8 +321,8 @@ function restart(layout: Layout, restored?: Run) {
   refresh()
   input.focus()
 }
-function pause(value: boolean, message = '') {
-  lastResult = message || (value ? 'The simulation paused.' : 'The simulation resumed.')
+function pause(value: boolean, message = value ? 'The simulation paused.' : 'The simulation resumed.') {
+  lastResult = message
   cycle = []
   run.paused = value
   saveProgress(run, add)
@@ -340,7 +346,14 @@ window.addEventListener(
   'keydown',
   (event) => {
     if (document.querySelector('dialog[open]')) return
-    if (!event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return
+    if (event.ctrlKey || event.metaKey || event.isComposing) return
+    if (event.shiftKey && !event.altKey && event.code === 'Space') {
+      event.preventDefault()
+      event.stopPropagation()
+      if (!event.repeat) pause(!run.paused)
+      return
+    }
+    if (!event.altKey) return
     if (!['KeyH', 'KeyX'].includes(event.code) && !['h', 'x'].includes(event.key.toLowerCase())) return
     event.preventDefault()
     if (!event.repeat) toggleHexes()
@@ -372,11 +385,13 @@ function submit(value: string, clicked = false, clear = false) {
   }
   input.focus()
   cycle = []
+  const preserveEnabled = preserve.getAttribute('aria-checked') === 'true'
+  const confirmation = (message: string) => preserveEnabled ? message : ''
   if (!direct && value.trim().toLowerCase() === 'h') {
     commandHistory.record(value.trim())
     input.value = ''
     toggleHexes()
-    lastResult = showHexes ? 'Hex numbers are visible.' : 'Hex numbers are hidden.'
+    lastResult = confirmation(showHexes ? 'Hex numbers are visible.' : 'Hex numbers are hidden.')
     interpret()
     return
   }
@@ -394,7 +409,7 @@ function submit(value: string, clicked = false, clear = false) {
         : 'Captain, our direct channel is open. I’ll receive your orders here. Type Close to return to the crew channel.',
     })
     resetInput(closing ? '' : recipient)
-    lastResult = closing ? 'You are back on the crew channel.' : 'Direct channel open. Orders now go to ' + recipient + '.'
+    lastResult = confirmation(closing ? 'You are back on the crew channel.' : 'Direct channel open. Orders now go to ' + recipient + '.')
     refresh()
     saveProgress(run, add)
     chat.scrollTop = chat.scrollHeight
@@ -416,7 +431,7 @@ function submit(value: string, clicked = false, clear = false) {
   }
   if (cmd.switchId !== undefined) {
     changePlayer(cmd.switchId)
-    lastResult = 'You are now commanding as ' + run.player.name + '.'
+    lastResult = confirmation('You are now commanding as ' + run.player.name + '.')
     interpret()
     return
   }
@@ -424,14 +439,14 @@ function submit(value: string, clicked = false, clear = false) {
     const ack = cmd.commit()
     run.crew.history.push({ sender: firstOfficer, ack, playerName: run.player.name })
     rosterChanged()
-    lastResult = ack
+    lastResult = confirmation(ack)
     interpret()
     input.focus()
     return
   }
   if (cmd.execute && !cmd.batch) {
     input.value = ''
-    lastResult = run.paused ? 'The simulation resumed.' : 'The simulation is already running.'
+    lastResult = confirmation(run.paused ? 'The simulation resumed.' : 'The simulation is already running.')
     if (!run.paused) add('Simulation already running.')
     pause(false, lastResult)
     return
@@ -443,7 +458,7 @@ function submit(value: string, clicked = false, clear = false) {
     return
   }
   // Only keep the active hierarchy. Never put completed batch orders back in the input.
-  const retain = preserve.getAttribute('aria-checked') === 'true' &&
+  const retain = preserveEnabled &&
     !clicked && !clear && !cmd.execute && !cmd.report && (direct || cmd.path) &&
     splitOrders(value, run.groups).length === 1
   const parent = retain ? commandBack.back(value, run, direct) : ''
@@ -459,7 +474,7 @@ function submit(value: string, clicked = false, clear = false) {
       )
   }
   if (cmd.execute) results.push('The simulation resumed.')
-  lastResult = results.length > 2 ? results[0] + ' See chat for the other orders.' : results.join(' ')
+  lastResult = confirmation(results.length > 2 ? results[0] + ' See chat for the other orders.' : results.join(' '))
   if (!clicked) {
     inspected = cmd.statusIds ?? []
     target.clear()
@@ -518,8 +533,11 @@ input.onkeydown = (e) => {
       inspected = []
       lastResult = ''
       input.dispatchEvent(new Event('input'))
-    } else if (input.value) backOneLevel()
-    else if (inspected.length || lastResult) {
+    } else if (input.value) {
+      // Escape edits the recalled order. Enter can still dismiss a legacy history entry.
+      if (commandHistory.browsing) commandHistory.finish()
+      backOneLevel()
+    } else if (inspected.length || lastResult) {
       lastResult = ''
       inspected = []
       interpret()
@@ -585,6 +603,7 @@ input.onkeydown = (e) => {
     if (command !== undefined) {
       e.preventDefault()
       target.clear()
+      commandBack.reset()
       bindings.clear()
       input.value = command
       input.setSelectionRange(command.length, command.length)
@@ -593,7 +612,8 @@ input.onkeydown = (e) => {
     return
   }
   if (e.key === 'Enter' && e.repeat) e.preventDefault()
-  if (e.key === 'Tab') {
+  const selectFirst = e.key === 'Enter' && enterAction() === 'select'
+  if (e.key === 'Tab' || selectFirst) {
     e.preventDefault()
     if (e.repeat) return
     if (!cycle.length) {
@@ -630,7 +650,7 @@ input.onkeydown = (e) => {
     commandHistory.finish()
     input.value = cycle[index].value
     commandBack.remember(cycleStart, input.value, run, direct)
-    if (cycle.length === 1) cycle = []
+    if (selectFirst || cycle.length === 1) cycle = []
     input.setSelectionRange(input.value.length, input.value.length)
     interpret()
   }

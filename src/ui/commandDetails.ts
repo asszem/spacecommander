@@ -27,8 +27,8 @@ const explanations: Record<string, string> = {
   Next: 'Resume a held queue or advance to the next order.',
   Delete: 'Remove the selected order from the queue.',
   Fire: 'Choose power first, then select a target or hex and press Enter to fire.',
-  'Stored charge': 'Fire with the energy already stored in the laser.',
-  Power: 'Set the total energy for this shot, including stored charge.',
+  Full: 'Fire with the energy already stored in the laser.',
+  Power: 'Choose how much stored charge to fire.',
   Charge: 'Move free energy into the laser without firing.',
   Discharge: 'Return stored energy, cancel the active weapon order and hold the rest.',
   Maximum: 'Use the most energy possible while keeping the reserve.',
@@ -67,6 +67,8 @@ export function explainChoice(label: string, preview: Preview) {
 export function explainMenu(preview: Preview, accepted: string, labels: string[]) {
   if (preview.queueIndex !== undefined) return preview.text
   if (preview.report || preview.playerChoices || preview.contactChoices) return preview.text
+  if (preview.statusIds && labels[0] === 'Status' && !preview.path?.endsWith(' Status'))
+    return labels.map(label => label + ' — ' + explanations[label]).join('\n')
   if (preview.statusIds) return statusRequest(/^!?G/.test(preview.path ?? ''), preview.statusIds.length)
   if (preview.guide) return 'Press Enter to see command examples in chat.'
   if (!accepted && labels.includes('Ship')) return 'Choose a ship or group to give orders. Ask XO for fleet status or help.'

@@ -40,6 +40,7 @@ export type Preview = {
   comm?: string
   path?: string
   policy?: string
+  ambiguous?: boolean
   needsTravelPolicy?: boolean
   membershipNote?: string
   plot?: string

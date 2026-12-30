@@ -104,7 +104,7 @@ export function showHint(
   cycle: Choice[] = [],
   index = 0,
   result = '',
-  action?: 'execute' | 'back' | 'escape',
+  action?: 'select' | 'execute' | 'back' | 'escape',
 ) {
   const panel = document.createElement('div')
   const command = document.createElement('div')
@@ -136,19 +136,14 @@ export function showHint(
     command.textContent = 'Awaiting input'
   } else if (!command.hasChildNodes() && action === 'execute') {
     command.textContent = input.trim() || 'Hex numbers'
-  } else if (preview.statusIds && !cycle.length && /^!?[SG]\d+(?: [SG]\d+)*$/.test(preview.path ?? '')) {
-    const status = document.createElement('span')
-    status.className = 'trail-item trail-step'
-    status.textContent = 'Status'
-    command.append(' ', status)
   }
   const badge = document.getElementById('command-ready')!
   const label = action === 'execute' ? 'ENTER: EXECUTE' : ''
   if (badge.textContent !== label) badge.textContent = label
-  if (action === 'back' || action === 'escape') {
+  if (action && action !== 'execute') {
     const hint = document.createElement('span')
     hint.className = 'suggestion key-hint'
-    hint.textContent = action === 'escape' ? 'Esc Back' : 'Esc/Enter Back'
+    hint.textContent = action === 'select' ? 'Enter Select first · Esc Back' : action === 'escape' ? 'Esc Back' : 'Esc/Enter Back'
     const tab = suggestions.querySelector('.key-hint')
     if (tab) {
       const keys = document.createElement('span')

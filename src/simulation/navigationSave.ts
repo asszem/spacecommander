@@ -179,6 +179,7 @@ export function decodeRun(raw: string, layout: Layout) {
       data.rules === 6 ||
       data.rules === 7 ||
       data.rules === 8 ||
+      data.rules === 9 ||
       data.rules === match.version) &&
       JSON.stringify(data.layout) === JSON.stringify(layout),
   )
@@ -229,7 +230,7 @@ export function decodeRun(raw: string, layout: Layout) {
     if (ship.refillAt !== undefined)
       check(data.rules >= 9 && time(ship.refillAt) && ship.refillAt > run.now &&
         (ship.weapons[0]?.amount ?? ship.chargeTarget ?? 0) > ship.charge)
-    check(!ship.charge || (ship.weapons[0]?.amount ?? (data.rules >= 7 ? ship.charge : 0)) >= ship.charge)
+    check(!ship.charge || ship.weapons[0]?.storedOnly || (ship.weapons[0]?.amount ?? (data.rules >= 7 ? ship.charge : 0)) >= ship.charge)
     check(new Set(ship.weapons.map((s) => s.id)).size === ship.weapons.length)
     for (const [i, s] of ship.weapons.entries()) {
       check(
@@ -250,6 +251,9 @@ export function decodeRun(raw: string, layout: Layout) {
       for (const flag of [s.tracking, s.approved, s.ready])
         if (flag !== undefined) check(typeof flag === 'boolean')
       check(!s.approved || (s.power !== 'M' && s.power !== 'stored'))
+      if (s.storedOnly !== undefined)
+        check(data.rules >= 10 && s.storedOnly === true && s.target && !s.chargeAt && !s.approved &&
+          s.power !== 'M' && (!s.amount || s.amount <= ship.charge))
       if (s.power === 'stored') check(!s.chargeAt && (!s.amount || s.amount === ship.charge || s.amount === ship.chargeTarget))
       if (data.rules === 7 && !s.target) s.legacyTotal = true
       if (data.rules === 8 && !s.target) s.legacyTotal ??= false
@@ -269,7 +273,7 @@ export function decodeRun(raw: string, layout: Layout) {
       for (const deadline of [s.chargeAt, s.fireAt])
         if (deadline !== undefined) check(!i && time(deadline) && deadline > run.now)
       if (s.fireAt) check(s.ready && !s.chargeAt)
-      if (s.ready) check(s.amount === ship.charge || (s.approved && s.amount === ship.charge + 1))
+      if (s.ready) check((s.storedOnly && s.amount && s.amount <= ship.charge) || s.amount === ship.charge || (s.approved && s.amount === ship.charge + 1))
     }
     const active = reports.get(ship.owner)
     check(active && ids.delete(identity(ship)) && onBoard(ship.p) && !occupied.has(ship.p.i))

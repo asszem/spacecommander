@@ -1,3 +1,4 @@
+import { enqueueShot } from '../src/simulation/weaponOrders'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { parse } from '../src/commands/sandbox'
@@ -16,6 +17,16 @@ function send(r: Run, raw: string) {
   assert.ok(draft.commit, raw + ': ' + draft.text)
   return draft.commit()
 }
+// Seed pre-v10 orders directly to exercise saved shots that still charge before firing.
+function legacyShot(r: Run, address: string, target: string, power: string) {
+  const group = address.startsWith('G') ? address : undefined
+  const members = group ? r.groups.get(group)!.members : [address]
+  const id = r.nextShot++
+  r.batch(() => {
+    for (const u of r.fleet.filter(ship => members.includes(ship.id)))
+      enqueueShot(r, u, { id, target, key: r.targetKey(target), power, group, tracking: !!group })
+  })
+}
 function reload(r: Run) {
   return decodeRun(encodeRun(r), structuredClone(r.layout))
 }
@@ -26,7 +37,8 @@ test('weapon settings are positive and movement costs do not depend on rotation'
   const r = scenario(),
     control = scenario()
   send(control, 'S1NTNE3')
-  send(r, 'S1NTNE3, S1WFWP10')
+  send(r, 'S1NTNE3')
+  legacyShot(r, 'S1', 'W', '10')
   const [u] = r.ships
   r.advance(679)
   assert.equal(u.rotation, 0)
@@ -41,7 +53,7 @@ test('weapon settings are positive and movement costs do not depend on rotation'
 })
 test('concurrent 120 degree turn, 100 energy, partial charge and replay', () => {
   const r = scenario()
-  send(r, 'S1WFNWP100')
+  legacyShot(r, 'S1', 'NW', '100')
   r.advance(200)
   assert.deepEqual([r.ships[0].e, r.ships[0].charge, r.ships[0].facing], [375, 25, 200])
   r.paused = true
@@ -60,7 +72,7 @@ test('movement on the launch timestamp interrupts aim and keeps charge', () => {
   const r = scenario()
   send(r, 'S2NTNE')
   r.advance(20)
-  send(r, 'S1WFS2P100')
+  legacyShot(r, 'S1', 'S2', '100')
   r.advance(880)
   assert.equal(r.beams.length, 0)
   assert.equal(r.ships[0].charge, 100)
@@ -92,7 +104,10 @@ test('Follow and Fire is unavailable and Follow takes no power', () => {
 })
 test('discharge restores energy immediately and holds only the weapon queue', () => {
   const r = scenario(91, 101)
-  send(r, 'S1NTW2, S1WFS2P50%, S1WFEP10, S1WFEP20')
+  send(r, 'S1NTW2')
+  legacyShot(r, 'S1', 'S2', '50%')
+  legacyShot(r, 'S1', 'E', '10')
+  legacyShot(r, 'S1', 'E', '20')
   r.advance(200)
   const u = r.ships[0]
   assert.equal(u.weapons[0].amount, 50)
@@ -107,9 +122,10 @@ test('discharge restores energy immediately and holds only the weapon queue', ()
 })
 test('PM is safe, explicit sacrifices require bound approval and pay at launch', () => {
   const r = scenario()
-  send(r, 'S1WFS2PM')
+  legacyShot(r, 'S1', 'S2', 'M')
   assert.equal(r.ships[0].weapons[0].amount, 390)
-  send(r, 'S1WFS2P100%!')
+  send(r, 'S1!')
+  legacyShot(r, 'S1', 'S2', '100%')
   assert.equal(r.ships[0].charge, 0)
   const copy = reload(r)
   send(r, 'A1C')
@@ -128,9 +144,9 @@ test('simultaneous fire and a kill one unit before launch', () => {
   for (const delay of [0, 1]) {
     const r = scenario(91, 100)
     r.ships[1].facing = 600
-    send(r, 'S1WFS2P50')
+    legacyShot(r, 'S1', 'S2', '50')
     r.advance(delay)
-    send(r, 'S2WFS1P50')
+    legacyShot(r, 'S2', 'S1', '50')
     r.advance(480)
     assert.equal(r.beams.length, delay ? 1 : 2)
     assert.equal(r.ships.length, delay)
@@ -141,7 +157,8 @@ test('blocked shots hit first contact, refund an interrupted survivor and report
   r.paused = true
   r.addShip(89)
   r.ships[2].e = 100
-  send(r, 'S3WFS2P90, S1WFS2P20')
+  legacyShot(r, 'S3', 'S2', '90')
+  legacyShot(r, 'S1', 'S2', '20')
   r.paused = false
   r.advance(240)
   assert.equal(r.ships[2].e, 80)
@@ -153,7 +170,9 @@ test('destroyed asteroids remain in the authored layout but no longer block fire
   const l = fresh()
   l.rocks = [88, 90]
   let r = new Run(l)
-  send(r, 'S1WFO2P60, S1WFO1P40, S1WFO2P20')
+  legacyShot(r, 'S1', 'O2', '60')
+  legacyShot(r, 'S1', 'O1', '40')
+  legacyShot(r, 'S1', 'O2', '20')
   r.advance(560)
   assert.equal(r.rockEnergy(88), 40)
   r = reload(r)
@@ -171,14 +190,14 @@ test('unavailable group angles silently wait and simultaneous lethal confirmatio
   r.addShip(90)
   r.paused = false
   send(r, 'G1MAS1S2')
-  send(r, 'G1WFS3P30')
+  legacyShot(r, 'G1', 'S3', '30')
   r.advance(320)
   assert.equal(r.reports.length, 0)
   assert.equal(r.ships[0].weapons.length, 0)
   assert.equal(r.ships[1].charge, 30)
   send(r, 'G1WD')
   assert.ok(r.groups.has('G1'))
-  send(r, 'G1WFEP100%')
+  legacyShot(r, 'G1', 'E', '100%')
   assert.equal(r.reports.length, 1)
   assert.deepEqual(Object.keys(r.reports[0].weapon!.amounts), ['S1', 'S2'])
   const copy = reload(r)
@@ -190,10 +209,11 @@ test('unavailable group angles silently wait and simultaneous lethal confirmatio
 
 test('overlapping groups take turns with the same emitter and restore its personal backlog', () => {
   const r = scenario()
-  send(r, 'S1WFEP80')
+  legacyShot(r, 'S1', 'E', '80')
   r.advance(64)
   send(r, 'G1MAS1, G2MAS1')
-  send(r, 'G1WFEP10, G2WFEP20')
+  legacyShot(r, 'G1', 'E', '10')
+  legacyShot(r, 'G2', 'E', '20')
   const u = r.ships[0]
   assert.deepEqual(
     u.weapons.map((s) => s.power),
@@ -209,7 +229,10 @@ test('overlapping groups take turns with the same emitter and restore its person
 })
 test('queued group shot can be moved ahead of other waiting shots', () => {
   const r = scenario()
-  send(r, 'G1MAS1, G1WFEP10, G1WFEP20, G1WFEP30')
+  send(r, 'G1MAS1')
+  legacyShot(r, 'G1', 'E', '10')
+  legacyShot(r, 'G1', 'E', '20')
+  legacyShot(r, 'G1', 'E', '30')
   send(r, 'G1WQ3')
   assert.match(send(r, 'G1WQ'), /WQ1 · Fire E P30/)
   send(r, 'G1WQN')
@@ -221,7 +244,10 @@ test('a destroyed target releases pursuers, refunds pending shots and keeps loca
   r.paused = true
   r.addShip(85)
   r.paused = false
-  send(r, 'S3NFS2, S3WFS2P100, S3NTShip2, S1WFS2P10')
+  send(r, 'S3NFS2')
+  legacyShot(r, 'S3', 'S2', '100')
+  send(r, 'S3NTShip2')
+  legacyShot(r, 'S1', 'S2', '10')
   r.advance(160)
   assert.deepEqual(
     r.ships.map((u) => u.id),
@@ -235,7 +261,7 @@ test('a destroyed target releases pursuers, refunds pending shots and keeps loca
 test('a changed budget, another crew and a stale alert cannot approve a lethal shot', () => {
   const r = scenario()
   r.editPlayer('Anna', '#ffff00')
-  send(r, 'S1WFEP100%')
+  legacyShot(r, 'S1', 'E', '100%')
   const approve = parse(r, 'A1Y').commit!
   r.switchTo(2)
   approve()
@@ -258,7 +284,7 @@ test('old saves acquire facing and empty weapons, invalid deadlines fail closed'
     delete u.weapons
   }
   assert.equal(decodeRun(JSON.stringify(data), r.layout).ships[0].queue.length, 1)
-  send(r, 'S1WFEP10')
+  legacyShot(r, 'S1', 'E', '10')
   const invalid = JSON.parse(encodeRun(r))
   invalid.ships[0].weapons[0].chargeAt = 0
   assert.throws(() => decodeRun(JSON.stringify(invalid), r.layout))
@@ -307,27 +333,28 @@ test('version 7 queued charges keep their original absolute totals', () => {
   assert.equal(copy.ships[0].weapons.length, 0)
 })
 
-test('stored fire waits for a full refill across reloads and explicit power only overrides one shot', () => {
+test('Full uses current charge during refill and explicit power only overrides one shot', () => {
   const r = scenario()
   const { charge, launch } = r.laser
   send(r, 'S1WC30,S1WFE')
   r.advance(30 * charge + launch)
   assert.deepEqual([r.ships[0].charge, r.ships[0].e], [0, 370])
-  send(r, 'S1WFE')
+  assert.equal(parse(r, 'S1WFE').commit, undefined)
   r.advance(12 * charge)
   const copy = reload(r)
   const u = copy.ships[0]
   assert.equal(u.charge, 12)
-  copy.advance(18 * charge + launch)
-  assert.equal(copy.beams.at(-1)?.power, 30)
+  send(copy, 'S1WFE')
+  copy.advance(launch)
+  assert.equal(copy.beams.at(-1)?.power, 12)
   copy.advance(30 * charge)
-  assert.deepEqual([u.charge, u.e], [30, 310])
+  assert.deepEqual([u.charge, u.e], [30, 328])
   send(copy, 'S1WFEP10')
   copy.advance(launch + 30 * charge)
-  assert.deepEqual([u.charge, u.e, u.chargeTarget], [30, 300, 30])
+  assert.deepEqual([u.charge, u.e, u.chargeTarget], [30, 318, 30])
   send(copy, 'S1WD')
   copy.advance(30 * charge)
-  assert.deepEqual([u.charge, u.e, u.chargeTarget], [0, 330, undefined])
+  assert.deepEqual([u.charge, u.e, u.chargeTarget], [0, 348, undefined])
 })
 
 test('automatic refill pauses at the reserve and resumes after recovery', () => {

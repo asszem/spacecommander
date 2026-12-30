@@ -11,6 +11,7 @@ export type Shot = {
   group?: string
   priority?: number
   tracking?: boolean
+  storedOnly?: boolean
   legacyTotal?: boolean
   amount?: number
   approved?: boolean
@@ -27,6 +28,10 @@ export function powerFor(free: number, power: string, reserve: number) {
   if (power === 'M') return free - reserve
   if (!/^[1-9]\d*%?$/.test(power)) return 0
   return power.endsWith('%') ? Math.floor((free * Number(power.slice(0, -1))) / 100) : Number(power)
+}
+
+export function fireAmount(stored: number, power: string) {
+  return power === 'stored' ? stored : powerFor(stored, power, 0)
 }
 
 // Version 8 added to the store. Version 7 and current commands specify totals.
@@ -125,7 +130,7 @@ export function removeShot(run: Run, u: Pilot, shot: Shot, refund = true) {
       u.action.start = run.now
       u.action.at = run.now + run.laser.tick
     }
-    if (refund) {
+    if (refund && !shot.storedOnly) {
       u.e += u.charge
       u.charge = 0
     }
@@ -168,7 +173,7 @@ export function answerWeapon(run: Run, r: Report, reply: string) {
   })
   if (reply === 'Yes')
     return "Understood, Commander. We'll give them everything we've got. It's been an honor."
-  if (reply === 'Cancel') return 'I have cancelled the shot and returned the charge.'
+  if (reply === 'Cancel') return 'I have cancelled the shot.'
   return reply === 'Follow'
     ? 'I will follow the target and fire once.'
     : 'I will keep our course and wait for a firing opportunity.'
@@ -189,9 +194,9 @@ export function enqueueShot(run: Run, u: Pilot, shot: Shot) {
   }
   if (!index) {
     const first = u.weapons[0]
-    const { id, key, target, power, tracking, legacyTotal } = first
+    const { id, key, target, power, tracking, storedOnly, legacyTotal } = first
     removeShot(run, u, first)
-    u.weapons.unshift({ id, key, target, power, tracking, legacyTotal })
+    u.weapons.unshift({ id, key, target, power, tracking, storedOnly, legacyTotal })
     u.weaponHeld = false
   }
   u.weapons.splice(index, 0, shot)
@@ -200,8 +205,8 @@ export function enqueueShot(run: Run, u: Pilot, shot: Shot) {
 export function cancelWeapons(run: Run, ships: Pilot[], group?: string, keepTarget = false) {
   for (const u of ships)
     if (run.fleet.includes(u)) {
-      if (!group) {
-        if (!keepTarget) u.chargeTarget = undefined
+      if (!group && !keepTarget) {
+        u.chargeTarget = undefined
         u.e += u.charge
         u.charge = 0
       }

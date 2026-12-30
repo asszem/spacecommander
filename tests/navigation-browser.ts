@@ -197,13 +197,16 @@ try {
     ['ArrowUp', 'S1 NT E 2'],
     ['ArrowDown', 'XO help'],
     ['ArrowDown', 'S1 NT E 2'],
-    ['Escape', 'draft'],
+    ['Escape', 'S1 NT'],
+    ['Shift+Escape', ''],
+    ['ArrowUp', 'S1 NT E 2'],
+    ['Escape', 'S1 NT'],
   ]) {
     await input.press(key)
     assert.equal(await input.inputValue(), expected)
     assert.deepEqual((await ship()).queue, [])
   }
-  await input.press('Escape')
+  await input.press('Shift+Escape')
   await input.press('Space')
   await input.press('Enter')
   assert.equal((await state()).phase, 'paused')
@@ -309,11 +312,11 @@ try {
     assert.equal(await recognized.textContent(), 'S1 Navigation Travel')
   }
   await input.fill('S1')
-  assert.match(await page.locator('.command-preview').innerText(), /Status/)
+  assert.doesNotMatch(await page.locator('.command-preview').innerText(), /Status/)
   assert.ok(await suggestions.evaluate(node =>
     node.getBoundingClientRect().bottom < document.querySelector('#command')!.getBoundingClientRect().top))
   await page.locator('aside').screenshot({ path: '/tmp/console-status.png' })
-  assert.equal(await page.textContent('#hint .note'), 'Request a status report from the ship’s captain.')
+  assert.match(await details.innerText(), /Status.*Navigation.*Weapons.*Management/s)
   assert.deepEqual(
     await recognized.locator('.trail-item > span').evaluate((node) => {
       const style = getComputedStyle(node)
@@ -331,12 +334,16 @@ try {
     'rgb(0, 0, 0)',
   )
   await tab('S1', 'S1 Status ')
-  for (const system of ['S1N', 'S1W', 'S1M']) {
+  for (const [system, ...steps] of [
+    ['S1N', 'S1 Navigation Travel ', 'S1 Navigation Travel H'],
+    ['S1W', 'S1 Weapons Fire ', 'S1 Weapons Fire Full ', 'S1 Weapons Fire Full Target '],
+    ['S1M', 'S1 Management Name '],
+  ]) {
     await input.fill(system)
-    assert.equal(await page.locator('#hint .suggestion').last().innerText(), 'Esc/Enter Back')
-    await input.press('Enter')
-    assert.equal(await input.inputValue(), 'S1')
-    assert.equal(await ready.innerText(), 'ENTER: EXECUTE')
+    for (const step of steps) {
+      await input.press('Enter')
+      assert.equal(await input.inputValue(), step)
+    }
   }
   await tab('S1', 'S1 Status ')
   await input.press('Tab')
@@ -348,6 +355,8 @@ try {
   await input.press('Tab')
   assert.equal(await input.inputValue(), 'S1 Navigation Travel ')
   await input.press('Space')
+  await input.press('Tab')
+  assert.equal(await input.inputValue(), 'S1 Navigation Travel H')
   await input.press('Tab')
   assert.equal(await input.inputValue(), 'S1 Navigation Travel Direction ')
   await input.press('Shift+Tab')
@@ -362,7 +371,8 @@ try {
   await page.locator('header').screenshot({ path: '/tmp/space-header.png' })
   assert.equal(await page.locator('header button').count(), 6)
   assert.equal(await page.locator('footer button').count(), 0)
-  await tab('Ship1 NT', 'S1 Navigation Travel Direction ')
+  await tab('Ship1 NT', 'S1 Navigation Travel H')
+  await input.press('Tab')
   await input.press('Space')
   assert.deepEqual(await options.allTextContents(), ['E', 'NE', 'NW', 'W', 'SW', 'SE', 'N', 'S'])
   await tab('Ship1 NT n', 'S1 Navigation Travel N 1 hex ')
@@ -402,7 +412,7 @@ try {
   await input.press('Escape')
   assert.equal(await input.inputValue(), 's1n')
   await input.fill('S1WF')
-  assert.deepEqual(await options.allTextContents(), ['Maximum', '50%', '30'])
+  assert.deepEqual(await options.allTextContents(), ['Full', '50%', '30'])
   await input.fill('S1WF30')
   assert.deepEqual(await options.allTextContents(), ['Target', 'Hex'])
   assert.equal(await ready.count(), 0)
@@ -417,7 +427,8 @@ try {
   await place(1)
   assert.ok((await input.inputValue()).trim().endsWith('H' + (start + 2)), await input.inputValue())
   assert.deepEqual(await crumbs.allTextContents(), ['S1', 'Weapons', 'Fire', 'Power', '30', 'Hex', String(start + 2)])
-  assert.ok(await ready.isVisible())
+  assert.equal(await ready.count(), 0)
+  assert.match(await details.innerText(), /0 stored/)
   for (const draft of ['S1NT', 'H', 'HS1', 'h']) {
     await input.fill('')
     await input.pressSequentially(draft)
@@ -766,7 +777,7 @@ try {
   await input.fill('g1')
   assert.notEqual(await mapImage(), unselected)
   await page.locator('canvas').screenshot({ path: '/tmp/space-group-highlight.png' })
-  assert.equal(await details.innerText(), 'Request a status report from the group commander.')
+  assert.match(await details.innerText(), /Status.*Navigation.*Weapons.*Management/s)
   const highlighted = await mapImage()
   assert.deepEqual(await hullColors(), [ownerInk, ownerInk])
   assert.equal(await recognized.textContent(), "G1 'Blue Fleet'")
@@ -775,7 +786,7 @@ try {
   assert.ok((await options.allTextContents()).includes('Navigation'))
   assert.equal(await recognized.textContent(), "G1 'Blue Fleet'")
   await tab('gBlue', 'G1 ')
-  await tab('gFleet NT', 'G1 Navigation Travel Direction ')
+  await tab('gFleet NT', 'G1 Navigation Travel H')
   assert.equal((await state()).overlay, 176)
   await send('S1ML, g3Mas1nAndrás Glorious Army')
   await tab('gand', 'G3 ')
@@ -908,8 +919,8 @@ try {
   assert.equal(await input.inputValue(), 'G1 G2 Management Combine Clear orders ')
   await input.fill('g1g2NT')
   assert.ok((await options.allTextContents()).includes('Hex'))
-  await tab('g1g2NT', 'G1 G2 Navigation Travel Direction ')
-  await tab('g1g2!NT', '!G1 G2 Navigation Travel Direction ')
+  await tab('g1g2NT', 'G1 G2 Navigation Travel H')
+  await tab('g1g2!NT', '!G1 G2 Navigation Travel H')
   await tab('g1g2!', '!G1 G2 Navigation ')
   await tab('G1 G2 NT NE', 'G1 G2 Navigation Travel NE 1 ')
   await tab('G1 Mcombine ', 'G1 Management Combine G2 ')
@@ -1178,7 +1189,7 @@ try {
     assert.match(await input.getAttribute('placeholder') ?? '', new RegExp(id))
   }
   await input.fill('Navigation Travel Target')
-  for (const expected of ['Navigation Travel', 'Navigation', '']) {
+  for (const expected of ['Navigation Travel', 'Navigation Travel H']) {
     await input.press('Enter')
     assert.equal(await input.inputValue(), expected)
   }
@@ -1202,7 +1213,7 @@ try {
   assert.match((await state()).preview, /Travel to H12/)
   await input.press('Escape')
   await input.fill('S1NT')
-  assert.deepEqual(await options.allTextContents(), ['Direction', 'Hex', 'Target'])
+  assert.deepEqual(await options.allTextContents(), ['Hex', 'Direction', 'Target'])
   await input.pressSequentially('T')
   assert.deepEqual(await options.allTextContents(), ['S2', 'S3'])
   await input.press('Tab')
@@ -1422,12 +1433,32 @@ try {
   await preserve.click()
   await page.reload()
   assert.equal(await preserve.isChecked(), false)
-  await send('S1S')
-  assert.equal(await input.inputValue(), '')
+  const initialGuidance = await details.innerText()
+  assert.match(initialGuidance, /Choose a ship or group/)
+  for (const command of ['S1S', 'S1NTE2', 'S1NS']) {
+    await send(command)
+    assert.equal(await input.inputValue(), '')
+    assert.equal(await details.innerText(), initialGuidance)
+  }
   await preserve.click()
   await send('S1S')
   assert.equal(await input.inputValue(), 'S1')
+  assert.match(await details.innerText(), /Status.*Navigation.*Weapons/s)
   await input.press('Shift+Escape')
+  await input.fill('S1NT')
+  await input.evaluate((node: HTMLInputElement) => node.setSelectionRange(3, 3))
+  const initiallyPaused = (await state()).phase === 'paused'
+  for (const paused of [!initiallyPaused, initiallyPaused]) {
+    await page.keyboard.down('Shift')
+    await page.keyboard.down('Space')
+    await page.keyboard.down('Space') // Holding the shortcut must only toggle once.
+    await page.keyboard.up('Space')
+    await page.keyboard.up('Shift')
+    assert.equal((await state()).phase, paused ? 'paused' : 'running')
+    assert.equal(await input.inputValue(), 'S1NT')
+    assert.equal(await input.evaluate((node: HTMLInputElement) => node.selectionStart), 3)
+  }
+  await input.fill('')
   const playback = page.locator('#execute')
   for (let i = 0; i < 2; i++) {
     const paused = (await state()).phase === 'paused'

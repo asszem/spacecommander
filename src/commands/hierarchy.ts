@@ -141,6 +141,7 @@ export function hierarchy(
       membershipNote: level === 'Management' || (level === 'root' && !body) ? membershipNote : undefined,
       canTarget: !group && ids.length === 1 && !partial && ['root', 'Navigation'].includes(level),
       commandOptions: { address: path, options },
+      ambiguous: !!partial && options.length > 1,
       path,
       plot: prefix + ' Navigation Travel',
     }
@@ -226,17 +227,15 @@ export function hierarchy(
     if (!args || selection) {
       if (/^\s*(?:p(?:o(?:w(?:e(?:r)?)?)?)?\s*)?-\s*\d/i.test(rest))
         return invalid('Power must be positive.')
-      const stored = ships.length && ships.every(u => u.weapons.length ? !u.weapons.at(-1)?.target : !!(u.chargeTarget || u.charge))
-      const options = ['Maximum', '50%', '30']
-      if (stored) options.push('Stored charge')
+      const options = ['Full', '50%', '30']
       if (!power) return {
         ...base, path: fire, firePower: power,
-        text: 'Choose shot power or type an energy amount or percentage. Then select a target.',
+        text: 'Full uses all stored charge. Choose a percentage or an exact amount to fire less. ' + ships.map(u => u.id + ' has ' + u.charge + ' stored.').join(' '),
         commandOptions: { address: fire + (selection ? ' Power' : ''), options },
       }
       if (/^\d/.test(power) && (!/^[1-9]\d*%?$/.test(power) || !Number.isSafeInteger(parseInt(power)) ||
           (power.endsWith('%') && parseInt(power) > 100))) return invalid('Choose a positive amount or 1–100%.')
-      fire += ' Power ' + power
+      fire += (power === 'Full' ? ' ' : ' Power ') + power
       args = selection!.rest
       if (!args) return {
         ...base, path: prefix + ' Weapons Fire', firePower: power,
@@ -283,7 +282,7 @@ export function hierarchy(
         }
       args = 'H' + number
     }
-    if (power && power !== 'Stored charge') args += ' P' + power
+    if (power) args += ' P' + (power === 'Stored charge' ? 'Full' : power)
   }
   const targeting = name === 'Travel' && /^t/i.test(args)
   if (targeting) {
@@ -364,12 +363,7 @@ export function hierarchy(
   result.path = path
   if (power) {
     result.firePower = power
-    if (power === 'Stored charge' && !result.recognized?.endsWith(' Stored charge'))
-      return { ...base, path, firePower: power, text: 'There is no stored charge available. Choose another power.' }
-    if (result.commit) {
-      result.commandOptions = undefined
-      result.note = result.text = result.text.replace(/ or select Power to set a new total\./, '.')
-    }
+    result.commandOptions = { address: path, options: [] }
   }
   if (system === 'Management') result.membershipNote = membershipNote
   if (name === 'Status' && body.toLowerCase() !== 'status')

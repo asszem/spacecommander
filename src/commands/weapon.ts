@@ -4,6 +4,7 @@ import {
   enqueueShot,
   cancelWeapons,
   chargeTotal,
+  fireAmount,
   powerFor,
   removeShot,
   weaponStatus,
@@ -226,51 +227,39 @@ export function weaponCommand(
   const spec = { target, key }
   if (!charging) base.aim = spec
   const prefix = charging ? verb : verb + ' ' + target
-  const stored =
-    !charging &&
-    power === undefined &&
-    ships.every((u) => {
-      if (pendingCharge.has(u)) return !urgent && !!pendingCharge.get(u)
-      const last = u.weapons.at(-1)
-      return last ? !urgent && !last.target : !!(u.chargeTarget || u.charge)
-    })
-  if (!charging && power === undefined) {
-    base.commandOptions = { address: prefix, options: ['Power'] }
-    if (!stored) return { ...base, text: 'Select Power to set the energy for this shot.' }
-  }
+  const stored = !charging && (power === undefined || (!!power && 'FULL'.startsWith(power)))
+  if (!charging && power === undefined) base.commandOptions = { address: prefix, options: ['Power'] }
   if (!stored && !power && !extra.length)
     return {
       ...base,
-      text: 'Choose Maximum, a percentage or an exact energy amount.',
-      commandOptions: { address: prefix + (charging ? ' to' : ' Power'), options: ['Maximum', '50%', '30'] },
+      text: charging ? 'Choose Maximum, a percentage or an exact energy amount.' : 'Choose Full, a percentage or an amount of stored charge.',
+      commandOptions: { address: prefix + (charging ? ' to' : ' Power'), options: [charging ? 'Maximum' : 'Full', '50%', '30'] },
     }
-  const value = stored ? 'stored' : power && 'MAXIMUM'.startsWith(power) ? 'M' : power
+  const value = stored ? 'stored' : charging && power && 'MAXIMUM'.startsWith(power) ? 'M' : power
   const freeEnergy = (u: Pilot) => u.e + u.charge
   const estimate = (u: Pilot) => {
     if (!urgent && pendingCharge.has(u)) return pendingCharge.get(u)!
-    if (urgent) return u.weapons.length ? 0 : (immediateCharge.get(u) ?? u.charge)
-    if (group && u.weapons.length && !u.weapons[0].group) return 0
+    if (urgent) return immediateCharge.get(u) ?? u.charge
     let stored = u.charge
     for (const shot of u.weapons) {
       if (group && !shot.group) break
-      stored = shot.target ? 0 : (shot.amount ??
+      stored = shot.storedOnly ? Math.max(0, stored - fireAmount(stored, shot.power))
+        : shot.target ? 0 : (shot.amount ??
         chargeTotal(freeEnergy(u), stored, shot.power, run.laser.reserve, shot.legacyTotal))
     }
     return stored
   }
   const cost = (u: Pilot) => {
-    if (stored && !pendingCharge.has(u) && !u.weapons.length) return u.chargeTarget ?? u.charge
-    if (stored) return estimate(u)
     if (charging) return chargeTotal(freeEnergy(u), estimate(u), value, run.laser.reserve)
-    return powerFor(freeEnergy(u), value, run.laser.reserve)
+    return fireAmount(estimate(u), value)
   }
   if (
-    extra.length ||
+    extra.length || (!charging && value === 'M') ||
     (!stored && !/^(M|[1-9]\d*%?)$/.test(value)) ||
     !Number.isSafeInteger(cost(ships[0])) ||
     (value.endsWith('%') && parseInt(value) > 100)
   )
-    return { text: charging ? 'Use Maximum, 1% through 99%, or a positive whole amount.' : 'Use PM, P1% through P100%, or positive whole energy.' }
+    return { text: charging ? 'Use Maximum, 1% through 99%, or a positive whole amount.' : 'Use Full, 1% through 100%, or a positive whole amount of stored charge.' }
   if (charging && ships.some((u) => cost(u) <= 0))
     return { ...base, text: 'There is no energy to store at that level.' }
   if (charging && value.endsWith('%') && parseInt(value) >= 100)
@@ -287,7 +276,11 @@ export function weaponCommand(
     const used = n - estimate(u)
     const energy = used === n ? 'energy' : 'additional energy'
     const detail =
-      used < 0
+      !charging
+        ? n > 0 && n <= estimate(u)
+          ? `${u.id} will fire ${n} energy and keep ${estimate(u) - n} stored.`
+          : `${u.id} has ${estimate(u)} stored. Charge the laser or choose an amount between 1 and the stored charge.`
+        : used < 0
         ? `${u.id} will return ${-used} energy, leaving ${n} stored.`
         : (stored || charging) && free - n < run.laser.reserve
         ? `${u.id} will wait for energy as needed to keep ${run.laser.reserve} in reserve.`
@@ -296,19 +289,16 @@ export function weaponCommand(
         : `${u.id} does not have enough energy.`
     return (
       detail +
-      (!charging && !stored && n === free && n > 0 ? ' This shot will destroy the firing ship. Confirmation is required.' : '') +
       (charging ? '' : d < 0 ? ' There is no firing angle.' : blocked ? ` The shot will hit ${contact.id} first.` : '') +
       ((u.weapons.length || pendingCharge.has(u)) && !urgent ? ' This is an estimate for a queued order.' : '')
     )
   })
-  if (stored) notes.push('Press Enter to fire with stored charge or select Power to set a new total.')
   const note = notes.join('\n')
-  const recognized = prefix + (stored ? ' Stored charge' : (charging ? ' to ' : ' Power ') + (value === 'M' ? 'Maximum' : value))
-  if (ships.some((u) => (urgent || !u.weapons.length) && (cost(u) <= 0 || (!stored && !charging && cost(u) > freeEnergy(u)))))
+  const recognized = prefix + (stored ? ' Power Full' : (charging ? ' to ' : ' Power ') + (value === 'M' ? 'Maximum' : value))
+  if (!charging && ships.some(u => cost(u) <= 0 || cost(u) > estimate(u)))
     return { ...base, text: note, recognized }
   for (const u of ships) {
-    if (urgent && u.weapons.length) immediateCharge.set(u, 0)
-    pendingCharge.set(u, charging ? cost(u) : 0)
+    pendingCharge.set(u, charging ? cost(u) : estimate(u) - cost(u))
   }
   return {
     ...base,
@@ -333,7 +323,7 @@ export function weaponCommand(
           )
         const id = run.nextShot++
         for (const u of ships) {
-          enqueueShot(run, u, { ...spec, id, power: value, group, tracking: !!group })
+          enqueueShot(run, u, { ...spec, id, power: value, storedOnly: charging ? undefined : true, group, tracking: !!group })
           if (urgent || u.weapons.length === 1) u.weaponHeld = false
         }
       })
@@ -350,7 +340,7 @@ export function weaponCommand(
         ' to fire once at ' +
         target +
         ' with ' +
-        (value === 'M' ? 'maximum firepower' : stored ? 'stored energy' : value + ' energy') +
+        (stored ? 'all stored energy' : value.endsWith('%') ? value + ' of stored energy' : value + ' stored energy') +
         '.'
       )
     },

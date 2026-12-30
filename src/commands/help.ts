@@ -20,7 +20,7 @@ const examples: Record<string, string[]> = {
   follow: ['[F]ollow S2 · Stay beside a ship or asteroid.'],
   fire: [
     '[F]ire [P]ower 30 [T]arget C1 · Choose power first, then a visible target. Press Enter to fire.',
-    '[F]ire 50% [H]ex 42 · Use the arrows, keypad or a click to aim. Choose Maximum, a percentage, an exact amount or Stored charge when available. Lethal shots need confirmation.',
+    '[F]ire 50% [H]ex 42 · Use the arrows, keypad or a click to aim. Choose [F]ull for all stored charge, a percentage of it or an exact stored amount.',
   ],
   discharge: ['[D]ischarge [A]ll · Disable automatic charging and return all stored energy, a percentage (50%) or an amount (30). Cancel the active weapon order and hold the rest.'],
   'queue weapon': [

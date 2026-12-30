@@ -4,7 +4,7 @@ import { prefixLength } from './prefix'
 export function firePower(input: string) {
   const marker = prefixLength(input, 'Power')
   const tail = input.slice(marker).trimStart()
-  const label = /^st/i.test(tail) ? 'Stored charge' : 'Maximum'
+  const label = /^st/i.test(tail) ? 'Stored charge' : 'Full'
   const length = prefixLength(tail, label)
   const amount = /^\d+%?/.exec(tail)?.[0] ?? ''
   if (!marker && !length && !amount) return

@@ -8,12 +8,6 @@ Ask AI to balance these, not yet considering shields
 
 
 
-feat!(ux): when subcommands available and enter is pressed, the first subcommand to be selected. this should be the most used command
-The status works like this currently, but for that I want to change, when a ship is selected do not display Status command as selected because that is not the case. The CPA (command panel assistant) should just give a description of available commands
-Change the order of these to the following so those becomes the first command:
-navigation-travel-hex
-weapon-fire-Full-target (remove maximum option, and the percentage and numeric values should reflect the charged values.)
-
 
 Queue fixes
 feat!: shift-enter to Queue an order. Assing the next QID and add it to the Q

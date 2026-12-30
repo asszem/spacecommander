@@ -75,7 +75,7 @@ export function previewTrail(run: Run, preview: Preview, input: string): Step[] 
   } else if (action.startsWith('Fire')) {
     if (action) steps.push(keyword('Fire'))
     if (preview.firePower !== undefined) {
-      steps.push(keyword('Power'))
+      if (preview.firePower !== 'Full') steps.push(keyword('Power'))
       if (preview.firePower) steps.push(parameter(preview.firePower))
     }
     if (preview.aim) target(preview.aim.target)

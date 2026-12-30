@@ -33,6 +33,7 @@ test('direct Comm recognizes every prefix without Tab', () => {
 
 test('intermediate prefixes produce the same preview as expanded commands', () => {
   const run = fleet()
+  run.ships[0].charge = 10
   const cases: [string, string, string, number?][] = [
     ['', 'Ship', '1S'],
     ['', 'Group', '1S'],
