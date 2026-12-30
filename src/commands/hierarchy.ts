@@ -100,7 +100,11 @@ export function hierarchy(
     return { ...base, text: 'Select a group.', resolvedCommand: address + ' G' }
   const targets = run.fleet.some((u) => !members.includes(u.id)) || run.contacts.length || run.objects.length
   const allowed = availableActions(ships, group)
-  const affiliated = [...groups.values()].some((g) => g.members.some((member) => members.includes(member)))
+  const affiliations = [...groups].flatMap(([key, record]) => {
+    const selectedMembers = record.members.filter((member) => members.includes(member))
+    return selectedMembers.length ? [{ key, selectedMembers }] : []
+  })
+  const affiliated = affiliations.length > 0
   const membershipActions = [affiliated ? 'Transfer to group' : 'Add to group']
   if (ids.length > 1) membershipActions.push('Create group')
   function menu(level: string, partial = ''): Preview {
@@ -110,7 +114,7 @@ export function hierarchy(
       if (joint) return ['Navigation', 'Management', 'Travel', 'Combine'].includes(name)
       if (name.startsWith('Follow') && !targets) return false
       if (name === 'Leave group')
-        return !group && ids.length === 1 && [...groups.values()].some((g) => g.members.includes(id))
+        return !group && ids.length === 1 && affiliated
       if (name === 'Combine' && groups.size < 2) return false
       if (name === 'Resume' && group) return !!run.operations.get(id)?.held
       if (name === 'Stop' && group) return !!run.operations.get(id) && !run.operations.get(id)?.held
@@ -121,12 +125,18 @@ export function hierarchy(
     if (level === 'Management' && (!group || joint) && !fresh) {
       if (!group && ids.length > 1) options.length = 0
       options.push(...membershipActions)
+      if (!group && ids.length > 1 && affiliated) options.push('Leave group')
     }
     const path = prefix + (level === 'root' ? '' : ' ' + level)
     const draft =
       level === 'root' && !partial && !selected && !urgent ? dispatch(address) : { ...base, text: path }
     return {
       ...draft,
+      navigationMembership: level === 'Navigation' && !group
+        ? affiliations.map(({ key, selectedMembers }) =>
+            selectedMembers.join(', ') + (selectedMembers.length === 1 ? ' belongs to ' : ' belong to ') + key + '.',
+          ).join(' ')
+        : undefined,
       canTarget: !group && ids.length === 1 && !partial && ['root', 'Navigation'].includes(level),
       commandOptions: { address: path, options },
       path,
@@ -167,7 +177,19 @@ export function hierarchy(
     if (joint && ids.some((key) => !groups.has(key))) return invalid('Choose existing groups.')
     const order = membershipOrder(run, groups, ships.map((ship) => ship.id), prefix, membershipActions, tail)
     if (order) return ships.length ? order : invalid('No live ships selected.')
-    if (!group && ids.length > 1) return invalid()
+    if (!group && ids.length > 1) {
+      if (!affiliated || !isPrefix(tail.trim(), 'Leave group')) return invalid()
+      // Reuse each captain's Leave order, skipping ships with no memberships.
+      const grouped = new Set(affiliations.flatMap(({ selectedMembers }) => selectedMembers))
+      const leaving = ids.filter((ship) => grouped.has(ship))
+      return {
+        ...dispatch(leaving.join(' ') + ' Leave group'),
+        path: prefix + ' Management Leave group',
+        groupMembers: ids,
+        text: leaving.join(', ') + ' will leave all groups and resume individual orders.',
+        commandOptions: { address: '', options: [] },
+      }
+    }
   }
   const action = system ? readLevel(system, tail) : root
   if (!action) return invalid()

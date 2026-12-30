@@ -131,7 +131,7 @@ test('membership menus and required destinations follow staged membership', () =
   const options = (input: string) => parse(run, input).commandOptions?.options
   assert.deepEqual(options('S2M'), ['Name', 'Add to group'])
   assert.deepEqual(options('S1M'), ['Name', 'Leave group', 'Transfer to group'])
-  assert.deepEqual(options('S1S2M'), ['Transfer to group', 'Create group'])
+  assert.deepEqual(options('S1S2M'), ['Transfer to group', 'Create group', 'Leave group'])
   for (const [before, label, target] of [
     ['S2M', 'Add to group', 'G1'],
     ['S1S2M', 'Transfer to group', 'G2'],
@@ -142,7 +142,7 @@ test('membership menus and required destinations follow staged membership', () =
         assert.ok(parse(run, input).commit, input)
     }
   }
-  for (const input of ['S2MA', 'S2MAG9', 'S1MT', 'S1MTG9', 'S1S2MC', 'S1S2MCG2'])
+  for (const input of ['S2MA', 'S2MAG9', 'S1MT', 'S1S2MC', 'S1S2MCG2'])
     assert.equal(parse(run, input).commit, undefined, input)
   assert.deepEqual(options('S1S2MCG2'), ['G3'])
   assert.deepEqual(run.groups.get('G1')?.members, ['S1'])
@@ -165,4 +165,33 @@ test('direct transfers clear overlapping memberships and group creation preserve
   parse(run, 'G1G2MCreG4').commit!()
   assert.deepEqual(run.groups.get('G4')?.members, ['S1', 'S2'])
   assert.deepEqual(run.groups.get('G2')?.members, [])
+})
+
+test('transfer previews creation and stages the destination for later orders', () => {
+  const run = fleet()
+  const draft = directPreview(run, 'S1', 'MTG9')
+  assert.match(draft.text, /G9 will be created/)
+  assert.equal(run.groups.has('G9'), false)
+  assert.match(draft.commit!(), /formed G9/)
+  assert.deepEqual(run.groups.get('G9')?.members, ['S1'])
+  assert.deepEqual(run.groups.get('G1')?.members, [])
+  assert.doesNotMatch(parse(run, 'S1MTG2').text, /created/)
+  parse(run, 'S1S2MTG5, S1ML').commit!()
+  assert.deepEqual(run.groups.get('G5')?.members, ['S2'])
+})
+
+test('multi-ship Leave accepts prefixes and skips ungrouped ships', () => {
+  const run = fleet()
+  parse(run, 'S2ML, G3MAS1').commit!()
+  for (const prefix of prefixes('Leave group')) {
+    for (const input of ['S1S2M' + prefix.replaceAll(' ', ''), 's1 s2 management ' + prefix.toLowerCase()])
+      assert.ok(parse(run, input).commit, input)
+  }
+  assert.equal(parse(run, 'S1S2MLG1').commit, undefined)
+  assert.deepEqual(run.groups.get('G1')?.members, ['S1'])
+  parse(run, 'S1S2ML').commit!()
+  assert.deepEqual(run.groups.get('G1')?.members, [])
+  assert.deepEqual(run.groups.get('G3')?.members, [])
+  assert.equal(parse(run, 'S1S2ML').commit, undefined)
+  assert.deepEqual(parse(run, 'S1S2M').commandOptions?.options, ['Add to group', 'Create group'])
 })

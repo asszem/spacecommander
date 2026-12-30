@@ -37,7 +37,7 @@ const explanations: Record<string, string> = {
   Remove: 'Release selected ships to resume their own orders.',
   Combine: 'Merge the selected groups into the first group.',
   Disband: 'Remove the group and resume individual ship orders.',
-  'Transfer to group': 'Leave previous groups and join an existing group.',
+  'Transfer to group': 'Join an existing group or create one by entering a new ID.',
   'Add to group': 'Join an existing group.',
   'Create group': 'Form a new group and leave previous groups.',
   'Leave group': 'Leave the group and resume individual orders.',
@@ -48,6 +48,8 @@ const explanations: Record<string, string> = {
 export function explainChoice(label: string, preview: Preview) {
   const path = preview.path ?? ''
   const firing = path.includes('Fire')
+  if (label === 'Navigation' && preview.navigationMembership)
+    return explanations.Navigation + ' ' + preview.navigationMembership
   if (label === 'Target') return firing
     ? 'Choose a ship, contact or object in line of sight.'
     : 'Travel to the target’s current hex.'
@@ -87,7 +89,7 @@ export function explainMenu(preview: Preview, accepted: string, labels: string[]
   if (path.endsWith(' Patrol')) return 'Select waypoints for a repeating route. Space pins a waypoint and Enter submits the patrol.'
   if (!preview.commit && path.endsWith(' Add')) return explanations.Add
   if (!preview.commit && path.endsWith(' Remove')) return explanations.Remove
-  if (path.endsWith(' Navigation')) return explanations.Navigation
+  if (path.endsWith(' Navigation')) return explainChoice('Navigation', preview)
   if (path.endsWith(' Management')) return labels.length === 1 && labels[0] === 'Add'
     ? explanations.Add : explanations.Management
   if (path.endsWith(' Weapons')) return explanations.Weapons

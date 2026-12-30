@@ -108,7 +108,8 @@ NQ1 and WQ1 identify the first orders. A position alone can start an eligible or
 
 ### Management and group priority
 
-- Previews separate selected ships or groups with commas. Use `S1S2MAG1` to add ungrouped ships to an existing group. If any ship belongs to a group, use `S1S2MTG2` to transfer the whole selection. Single ships use the same A and T shortcuts.
+- Previews separate selected ships or groups with commas. Use `S1S2MAG1` to add ungrouped ships to an existing group. If any ship belongs to a group, use `S1S2MTG2` to transfer the whole selection. Transfer creates the destination if it does not exist. Command Details tells you before submission. Single ships use the same A and T shortcuts.
+- The Navigation menu shows group IDs for selected ships. Use `S1S2ML` or `S1 S2 Management Leave group` to leave all groups. Ships without memberships are unaffected. This option appears when at least one selected ship belongs to a group.
 - `S1S2MCG3` creates a group. Enter an unused ID or press Tab for the first free one. Transfer and Create remove previous memberships immediately on submission, without confirmation. Empty groups keep their IDs.
 - For multiple groups, `G1G2MTG3` transfers live members and `G1G2MCreG4` creates a new group. Bare `MC` and `MCr` retain their Combine meanings here. Use `MCre` to see the suggested ID.
 - Use `G1MAS1S2`, `S1S2G1MA` or `G1MAA` (all live ships). Append `Name Blue Wing` during creation or send `G1MN Blue Wing`. Groups may overlap. `G1MRS2` removes S2. `S1ML` leaves all groups.

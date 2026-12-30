@@ -19,13 +19,15 @@ export function membershipOrder(
   const action = actions.find((label) => isPrefix(word, label))
   if (!action) return
   const create = action === 'Create group'
+  const transfer = action === 'Transfer to group'
   const target = match[2] && 'G' + match[2]
   const path = address + ' Management ' + action
   const base = { path, groupMembers: ids, u: ids.length === 1 ? run.fleet.find((u) => u.id === ids[0]) : undefined }
   const options = create ? [unusedGroup(groups)] : [...groups.keys()]
-  if (!target || groups.has(target) === create) {
+  if (!target || (!transfer && groups.has(target) === create)) {
     const text = target
       ? target + (create ? ' already exists. Choose an unused group ID.' : ' does not exist. Choose an existing group ID.')
+      : transfer ? 'Choose an existing group or enter a new group ID.'
       : create ? 'Enter an unused group ID.' : options.length ? 'Choose an existing group ID.' : 'Create a group first.'
     return { ...base, text, note: text, commandOptions: { address: path, options } }
   }
@@ -50,11 +52,11 @@ export function membershipOrder(
     sender: base.u ? undefined : commander(target, destination?.name),
     path: path + ' ' + target,
     commandOptions: { address: '', options: [] },
-    text: ids.join(', ') + ' will ' + leaving + 'join ' + target + '.',
+    text: (destination ? '' : target + ' will be created. ') + ids.join(', ') + ' will ' + leaving + 'join ' + target + '.',
     commit: () => {
       for (const [key, record] of updates) run.groups.set(key, record)
       run.schedule()
-      return (create ? 'I formed ' + target + '. ' : '') +
+      return (!destination ? 'I formed ' + target + '. ' : '') +
         ids.join(', ') + (ids.length === 1 ? ' is' : ' are') + ' now in ' + target + '.' + released
     },
   }

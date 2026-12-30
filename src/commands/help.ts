@@ -166,6 +166,8 @@ export function commandGuide(paused: boolean, topic = '', multiplayer = false): 
     'S1NTH50 · Choose [A]fter group orders (default), [N]ow, then rejoin or [L]eave group.',
     'S1[M]anagement [L] · Leave all groups and resume individual orders.',
     'S1M[A]dd to group G1 · Join an existing group. Use S1M[T]ransfer to group G2 to change groups.',
+    'S1S2M[T]G3 · Transfer both ships. If G3 does not exist, I will create it.',
+    'S1S2M[L]eave group · Release each grouped ship from all its groups.',
     'S1S2M[C]reate group G3 · Form a new group with an unused ID. Tab suggests one.',
     'S1 A1 · Inspect an alert for this ship.',
   ])
@@ -218,7 +220,7 @@ export function selectionHelp(run: Run, id: string, ships: Pilot[]): Guide {
   const ship = ships[0]
   if ([...run.groups.values()].some((record) => record.members.includes(id))) {
     rows.push(
-      id + 'M[T]ransfer to group G2 · Leave previous groups and join an existing group.',
+      id + 'M[T]ransfer to group G2 · Leave previous groups and join G2. I will create G2 if needed.',
       id + 'NTH50 · Choose [A]fter group orders (default), [N]ow, then rejoin or [L]eave group.',
       id + '[M]anagement [L] · Leave all groups and resume individual orders.',
     )
