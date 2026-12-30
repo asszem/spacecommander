@@ -380,3 +380,15 @@ test('version 8 queued charges stay additive and do not enable automatic chargin
   copy.advance(80 * copy.laser.charge)
   assert.deepEqual([copy.ships[0].charge, copy.ships[0].chargeTarget], [80, undefined])
 })
+
+test('fire previews show live charge and sum individually rounded shots', () => {
+  const r = scenario()
+  r.fleet[0].charge = 21
+  r.fleet[1].charge = 31
+  assert.match(parse(r, 'S1WF50%T').fireSummary!, /S1 has 21 stored/)
+  assert.match(parse(r, 'S1S2WF').fireSummary!, /full power is 52/)
+  for (const command of ['S1S2WF50%', 'S1S2WF50%E', 'S1S2WFEP50%'])
+    assert.match(parse(r, command).fireSummary!, /S2 has 31 stored. Total potential damage is 25/)
+  assert.doesNotMatch(parse(r, 'S1S2WF30E').fireSummary!, /potential damage/)
+  assert.match(send(r, 'S1S2WF50%E'), /potential damage is 25/)
+})

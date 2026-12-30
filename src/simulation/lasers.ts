@@ -58,6 +58,10 @@ export function visibleFireHexes(run: Run, ships: Pilot[]) {
   return visible
 }
 
+export function tacticalOfficer(u: Pilot) {
+  return u.id + ' Tactical Officer'
+}
+
 function tell(run: Run, u: Pilot, ack: string) {
   run.crews.get(u.owner)!.events.push({ sender: u.id + ' Captain', ack })
 }
@@ -250,34 +254,21 @@ export function resolveWeapons(run: Run) {
       const key = contact.ship ?? contact.p.i
       hits.set(key, (hits.get(key) ?? 0) + power)
     }
-    tell(
-      run,
-      u,
-      'We fired ' +
+    run.crews.get(u.owner)!.events.push({
+      sender: tacticalOfficer(u),
+      ack: 'We fired ' +
         power +
         ' energy at ' +
         shot.target +
-        (contact.id ? ' and hit ' + contact.id + '.' : '. The shot missed.'),
-    )
+        (contact.id ? ' and hit ' + contact.id + '.' : '. The shot missed.') +
+        ' We have ' + u.charge + ' stored.',
+    })
   }
   for (const [target, total] of hits) {
     if (typeof target === 'number') {
       const damage = Math.min(total, run.rockEnergy(target))
       losses.set(target, damage)
       run.asteroids[target] = run.rockEnergy(target) - damage
-      const owners = new Set(shots.filter((s) => s.contact.p.i === target).map((s) => s.u.owner))
-      for (const owner of owners) {
-        const id = run.layout.objectIds![run.layout.rocks.indexOf(target)]
-        run.crews
-          .get(owner)!
-          .events.push(
-            id +
-              ' lost ' +
-              damage +
-              ' energy. ' +
-              (run.asteroids[target] ? run.asteroids[target] + ' remains.' : 'It was destroyed.'),
-          )
-      }
     } else {
       const damage = Math.min(target.e, total)
       losses.set(target, damage)
@@ -308,13 +299,13 @@ export function resolveWeapons(run: Run) {
     const key = contact.ship ?? contact.p.i
     const damage = losses.get(key) ?? 0
     const observer = u.owner + '-' + contact.id
-    if (contact.id && contact.ship && contact.ship.owner !== u.owner && !notified.has(observer)) {
+    if (contact.id && contact.ship?.owner !== u.owner && !notified.has(observer)) {
       notified.add(observer)
-      run.crews
-        .get(u.owner)!
-        .events.push(
-          contact.id + ' lost ' + damage + ' energy in this volley.' + (killed ? ' It was destroyed.' : ''),
-        )
+      const result = killed ? ' It was destroyed.' : contact.ship ? '' : ' ' + left + ' remains.'
+      run.crews.get(u.owner)!.events.push({
+        sender: tacticalOfficer(u),
+        ack: contact.id + ' lost ' + damage + ' energy' + (contact.ship ? ' in this volley.' : '.') + result,
+      })
     }
     const first = !run.beams.some((b) => b.at === run.now && b.to.i === contact.p.i && b.hit)
     run.beams.push({

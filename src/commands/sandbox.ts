@@ -45,6 +45,7 @@ export type Preview = {
   membershipNote?: string
   plot?: string
   firePower?: string
+  fireSummary?: string
   fireHexes?: Set<number>
   aim?: { target: string; key?: string }
   switchId?: number

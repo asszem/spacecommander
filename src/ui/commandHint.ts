@@ -185,7 +185,7 @@ function renderHint(
   }
   function part(kind: string, text?: string, choice?: Choice) {
     if (kind === 'note') {
-      text = [navigation ?? text, preview.membershipNote].filter(Boolean).join('\n')
+      text = [preview.fireSummary, navigation ?? text, preview.membershipNote].filter(Boolean).join('\n')
     }
     if (!text) return
     const span = document.createElement('span')

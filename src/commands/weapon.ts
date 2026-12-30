@@ -1,3 +1,4 @@
+import { fireSummary } from './firePower'
 import { aim, axes, lane, visibleFireHexes } from '../simulation/lasers'
 import {
   answerWeapon,
@@ -272,6 +273,7 @@ export function weaponCommand(
     return { ...base, text: 'There is no energy to store at that level.' }
   if (charging && value.endsWith('%') && parseInt(value) >= 100)
     return { ...base, text: 'Choose a percentage below 100%.' }
+  if (!charging) base.fireSummary = fireSummary(ships, value, estimate)
   const notes = ships.map((u) => {
     const free = freeEnergy(u),
       n = cost(u)
@@ -343,7 +345,7 @@ export function weaponCommand(
           '. I will recharge after firing and keep ' + run.laser.reserve + ' energy in reserve.'
         )
       return (
-        'I have ordered ' +
+        base.fireSummary + '\nI have ordered ' +
         ships.map((u) => u.id).join(', ') +
         ' to fire once at ' +
         target +

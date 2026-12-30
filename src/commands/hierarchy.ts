@@ -1,5 +1,5 @@
 import { cancelWeapons } from '../simulation/weaponOrders'
-import { firePower } from './firePower'
+import { firePower, fireSummary } from './firePower'
 import { directionPolicy } from './individual'
 import { membershipOrder } from './membership'
 import { isPrefix, prefixLength, queueArgument } from './prefix'
@@ -99,7 +99,7 @@ export function hierarchy(
     selectedMembers.join(', ') + (selectedMembers.length === 1 ? ' belongs to ' : ' belong to ') +
     key + (name ? " '" + name + "'" : '') + '.',
   ).join(' ') : undefined
-  const base = { u: group ? undefined : ships[0], groupMembers: members }
+  const base: Pick<Preview, 'u' | 'groupMembers' | 'fireSummary'> = { u: group ? undefined : ships[0], groupMembers: members }
   const invalid = (
     text = 'Use ' +
       id +
@@ -253,13 +253,14 @@ export function hierarchy(
     let fire = prefix + ' Weapons Fire'
     const selection = firePower(args)
     power = selection?.value
+    base.fireSummary = fireSummary(ships, power)
     if (!args || selection) {
       if (/^\s*(?:p(?:o(?:w(?:e(?:r)?)?)?)?\s*)?-\s*\d/i.test(rest))
         return invalid('Power must be positive.')
       const options = ['Full', '50%', '30']
       if (!power) return {
         ...base, path: fire, firePower: power,
-        text: 'Full uses all stored charge. Choose a percentage or an exact amount to fire less. ' + ships.map(u => u.id + ' has ' + u.charge + ' stored.').join(' '),
+        text: 'Full uses all stored charge. Choose a percentage or an exact amount to fire less.',
         commandOptions: { address: fire + (selection ? ' Power' : ''), options },
       }
       if (/^\d/.test(power) && (!/^[1-9]\d*%?$/.test(power) || !Number.isSafeInteger(parseInt(power)) ||
@@ -410,6 +411,7 @@ export function hierarchy(
     return invalid()
   const path = [prefix, system, name, directional ? 'Direction' : targeting ? 'Target' : fireMode].filter(Boolean).join(' ')
   result.path = path
+  if (name === 'Fire') result.fireSummary ??= base.fireSummary
   if (power) {
     result.firePower = power
     result.commandOptions = { address: path, options: [] }

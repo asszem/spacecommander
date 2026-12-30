@@ -101,6 +101,8 @@ Charge stores energy without aiming or firing. In a direct channel, use `WCMax`,
 
 After each shot the laser refills at normal speed to the same level. Charging pauses at the free energy reserve (10 by default) and resumes when energy becomes available. Stationary ships can recover while paused. Stored energy cannot absorb damage. Check `S1WQ` for progress. The setting survives reload. Charging never fires a shot by itself.
 
+The assistant shows current stored charge while aiming. For multiple ships it sums potential damage after rounding each shot down. Queued shots use projected charge once aimed. The tactical officer reports remaining charge after firing.
+
 For `S1WF`, choose **Full** (`F`, `Fu`, `Ful`, `Full`), **50%** or **30**. Full fires all stored charge. A percentage uses that share of the store rounded down, and a number spends exactly that many points. Each shooter must have enough charge to fire at least one point and cover the requested amount. Unused charge stays stored. Maximum is available only for Charge. The word **Power** is optional. The older `St` shortcut still means Full. After aiming, press **Enter** to fire.
 
 `S1WF30T` lists the first ship, contact or object on each firing line. For multiple shooters the target must be visible to all of them. `S1WF30TC3` and `S1 Weapons Fire Power 30 Target C3` are equivalent. In a direct channel, use `WF30TC3`.

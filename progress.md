@@ -77,3 +77,5 @@ M1 · 006 Phase A
 - Command panel separates preview, suggestions, highlighted multiline details and input. Verified row order in Chromium and inspected wrapping. All 188 tests, build and lint passed.
 - Switch command target is capitalized. Tab and Esc hints share a single line. Verified in Chromium.
 - Stable four-row command panel with idle crew prompt, compact command trail, scrollable rows and ready button. Measured 245 px with stationary input at 1024×600, 1280×800 and 1600×800. Verified 188 tests, build, lint and Chromium.
+
+- Fire previews show live charge and summed potential damage. Tactical officers acknowledge shots and report results. Verified 200 tests, build, lint and Chromium.

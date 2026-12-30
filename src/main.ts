@@ -1,3 +1,4 @@
+import { tacticalOfficer } from './simulation/lasers'
 import { type RecipientPicker, recipientPicker } from './ui/recipient'
 import { CommandBack } from './ui/commandBack'
 import { commandResult } from './ui/commandDetails'
@@ -491,7 +492,8 @@ function submit(value: string, clicked = false, clear = false) {
   for (const order of cmd.batch ?? [cmd]) {
     const ack = order.commit!()
     results.push(commandResult(order, ack))
-    const sender = order.sender ?? order.report?.order.groupSender
+    const sender = order.sender ?? order.report?.order.groupSender ??
+      (order.fireSummary && order.u ? tacticalOfficer(order.u) : undefined)
     if (sender) recordReply({ sender, ack, guide: order.guide })
     else
       recordReply(
