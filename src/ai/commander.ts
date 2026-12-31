@@ -133,7 +133,11 @@ export function outcome(run: Run) {
 export function advanceBattle(run: Run, delta: number, hooks: Hooks = {}) {
   if (run.paused) return
   const players = run.players.filter((p) => p.control === 'ai')
-  if (!players.length) return run.advance(delta)
+  const reportImpact = hooks.impact ? () => {
+    hooks.impact!(run)
+    return false
+  } : undefined
+  if (!players.length) return run.advance(delta, reportImpact)
   const end = run.now + Math.floor(delta)
   const views = players.map((p) => forIssuer(run, p.id))
   while (true) {
@@ -149,7 +153,7 @@ export function advanceBattle(run: Run, delta: number, hooks: Hooks = {}) {
     }
     if (!contested) {
       if (outcome(run) !== undefined) run.paused = true
-      else run.advance(end - run.now)
+      else run.advance(end - run.now, reportImpact)
       return
     }
     if (next > run.now) {

@@ -1,21 +1,52 @@
-#fleets {
+.perspectives {
   display: flex;
   flex: none;
+  border-bottom: 1px solid var(--line);
+}
+#fleets {
+  display: flex;
+  flex: 1;
   overflow-x: auto;
   scrollbar-width: thin;
-  border-bottom: 1px solid var(--line);
 }
 #fleets div {
   display: flex;
   flex: 1 0 auto;
-  align-items: center;
-  justify-content: center;
-  padding: 3px 1px;
-  border-bottom: 2px solid transparent;
 }
+#spectator {
+  display: grid;
+  place-items: center;
+  flex: 0 0 36px;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+}
+#spectator svg {
+  width: 21px;
+  height: 21px;
+  color: var(--dim);
+}
+#spectator:hover svg,
+#spectator[aria-pressed='true'] svg {
+  color: var(--cyan);
+}
+#spectator[aria-pressed='true'],
 #fleets div:has([aria-pressed='true']) {
-  border-color: var(--cyan);
   background: #193553;
+  box-shadow: inset 0 -2px var(--cyan);
+}
+#spectator:hover,
+#fleets div:has(button:enabled:hover) {
+  background: #243f60;
+}
+#fleets button[aria-pressed] {
+  flex: 1;
+  padding-inline: 1px 3px;
+}
+#fleets div button {
+  min-height: 36px;
+  border-radius: 0;
 }
 #fleets button,
 button.control-mode {
@@ -35,10 +66,11 @@ button.control-mode,
   opacity: 0.4;
   cursor: not-allowed;
 }
-#fleets button:enabled:hover,
+#fleets .control-mode:enabled:hover,
 button.control-mode:hover {
   background: #314969;
 }
+#spectator:focus-visible,
 #fleets button:focus-visible,
 button.control-mode:focus-visible {
   outline: 2px solid white;

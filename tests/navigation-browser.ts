@@ -474,6 +474,7 @@ try {
   assert.deepEqual((await ship()).queue, [])
   await page.locator('header').screenshot({ path: '/tmp/space-header.png' })
   assert.deepEqual(await page.locator('#speed button').allTextContents(), ['0.5×', '1×', '1.5×', '3×'])
+  assert.equal(await page.locator('aside button').first().getAttribute('id'), 'spectator')
   assert.equal(await page.locator('header button').first().getAttribute('id'), 'execute')
   assert.equal(await page.locator('footer button').count(), 0)
   await tab('Ship1 NT', 'S1 Navigation Travel H')

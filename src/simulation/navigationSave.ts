@@ -113,6 +113,7 @@ export function encodeRun(run: Run) {
     beams: run.beams,
     layout: run.layout,
     now: run.now,
+    hexesTravelled: run.hexesTravelled,
     paused: run.paused,
     awaitingStart: run.awaitingStart,
     ships,
@@ -217,6 +218,9 @@ export function decodeRun(raw: string, layout: Layout) {
     run.profile = profile
   }
   run.now = data.now
+  // Older saves cannot reconstruct distance from the remaining ships.
+  check(data.hexesTravelled === undefined || time(data.hexesTravelled))
+  run.hexesTravelled = data.hexesTravelled
   run.paused = data.paused
   run.awaitingStart = data.awaitingStart === true && run.paused && run.now === 0
   const ids = new Set(layout.ships.map(identity))

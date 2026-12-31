@@ -177,6 +177,7 @@ export class Run extends Players {
   paused = false
   awaitingStart = false
   completedOrders = 0
+  hexesTravelled: number | undefined = 0
   systems = {...ships}
   laser = {...rules}
   nextShot = 1
@@ -641,6 +642,7 @@ export class Run extends Players {
       o.currentMark = mark
     }
     if (o.formation && p === o.goal) o.formation.claimed = true
+    if (this.hexesTravelled !== undefined) this.hexesTravelled++
     advance(u, p, o.d)
     o.path?.shift()
     if (--o.left || o.follow || o.entityId) return

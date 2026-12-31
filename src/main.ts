@@ -1,3 +1,4 @@
+import { announceLoss, announceSummary } from './ui/commentary'
 import { soundControl } from './ui/sound'
 import { advanceBattle } from './ai/commander'
 import { commitOrders } from './commands/submission'
@@ -134,7 +135,27 @@ function resetInput(channel = '') {
   hover = placement = undefined
   hoverId = undefined
 }
+const spectatorButton = el('spectator')
+let spectator = false
+const commentary: HTMLElement[] = []
+let visits = 0
+let announcedLosses = 0
+function setSpectator(enabled: boolean) {
+  spectator = enabled
+  spectatorButton.title = enabled ? 'Next commentary · Select a player to leave' : 'Spectator mode'
+  spectatorButton.setAttribute('aria-pressed', String(enabled))
+}
+spectatorButton.onclick = () => {
+  if (setup.active) return
+  commentary.push(announceSummary(run, visits++))
+  if (spectator) return renderChat(true)
+  protectHuman()
+  setSpectator(true)
+  restoreInput()
+  refresh()
+}
 function protectHuman() {
+  if (spectator) return
   if (run.player.control === 'ai') return
   run.crew.human = {
     draft: picker?.draft ?? input.value, channel: direct,
@@ -142,6 +163,13 @@ function protectHuman() {
   }
 }
 function restoreInput(channel = '') {
+  if (spectator) {
+    resetInput()
+    input.readOnly = true
+    input.placeholder = 'Spectating · Select a player to return'
+    el('channel').textContent = 'Battle commentary'
+    return
+  }
   const ai = run.player.control === 'ai'
   input.readOnly = ai
   const human = run.crew.human
@@ -157,8 +185,9 @@ function restoreInput(channel = '') {
   if (!ai) run.crew.human = undefined
 }
 function watch(id: number) {
-  if (id === run.active) return input.focus()
+  if (!spectator && id === run.active) return input.focus()
   protectHuman()
+  setSpectator(false)
   run.switchTo(id)
   rosterChanged()
 }
@@ -167,7 +196,7 @@ function toggleControl(id: number) {
   if (id === run.active) protectHuman()
   player.control = player.control === 'ai' ? 'human' : 'ai'
   run.crews.get(id)!.commander = undefined
-  if (id === run.active) restoreInput()
+  if (!spectator && id === run.active) restoreInput()
   if (!setup.active) {
     refresh()
     if (id === run.active && !input.readOnly) input.focus()
@@ -236,7 +265,8 @@ function renderChat(latest = false) {
   const crew = run.crew
   const typing = new Set<string>()
   const portrait = playerPortrait(run.roster, run.active)
-  for (const [index, entry] of crew.history.entries()) {
+  if (spectator) chat.append(...commentary)
+  else for (const [index, entry] of crew.history.entries()) {
     // Give plain Bridge notices a stable identity across channel changes.
     const item = typeof entry === 'string' ? (crew.history[index] = { sender: 'Bridge', ack: entry }) : entry
     if (typeof item !== 'string' && 'sender' in item && pendingReplies.has(item)) {
@@ -309,6 +339,7 @@ function paint() {
     editor ? [] : mapped,
     Boolean(portraitIndex),
     editor,
+    spectator,
   )
 }
 function readCommand(value: string) {
@@ -437,8 +468,8 @@ function interpret() {
 function refresh() {
   if (direct && !channelSender(run, direct)) resetInput()
   updateShipColors(run)
-  showRoster(run)
-  showCommanders(run, watch, toggleControl)
+  showRoster(run, spectator)
+  showCommanders(run, watch, toggleControl, spectator)
   const latest = run.events.length > 0
   prepareCrews()
   const action = !run.paused ? 'Pause' : run.awaitingStart ? 'START!' : 'Resume'
@@ -453,6 +484,8 @@ function refresh() {
 function restart(layout: Layout, restored?: Run, channel = '') {
   rotateTagline(el('tagline'))
   resetGridLights()
+  commentary.length = 0
+  visits = announcedLosses = 0
   run = restored ?? new Run(layout)
   restoreInput(channel)
   fraction = 0
@@ -518,6 +551,7 @@ window.addEventListener(
 )
 
 function submit(value: string, clicked = false, queue = false) {
+  if (spectator) return
   if (run.player.control === 'ai') return
   if (picker && !clicked) {
     const id = picker.selection(run, value)
@@ -868,7 +902,7 @@ function selectEntity(id: string) {
 }
 
 canvas.onmousemove = (e) => {
-  if (setup.active || e.buttons) return
+  if (spectator || setup.active || e.buttons) return
   const p = at(e)
   const id = p && boardEntity(run, e, p)?.id
   if (p === hover && id === hoverId) return
@@ -888,7 +922,7 @@ canvas.oncontextmenu = (e) => {
   e.preventDefault()
   menu.hidden = true
   const p = at(e)
-  if (setup.active) return
+  if (spectator || setup.active) return
   if (!p || run.ships.some((u) => u.p === p) || run.layout.rocks.includes(p.i)) return
   if (run.layout.ships.some((s) => s.i === p.i)) {
     add('Reserved starting cell. Select Restart game to restore the saved ships before editing.')
@@ -998,7 +1032,15 @@ function advance(delta: number) {
   const power = run.ships.map(u => [u.e, u.shield, u.charge])
   let submitted = false
   const shots = run.shotsFired
+  const previousCount = commentary.length
+  let before = run.ships
   advanceBattle(run, n, {
+    impact: spectator ? () => {
+      if (before.length === run.ships.length) return
+      for (const ship of before)
+        if (!ship.hull) commentary.push(announceLoss(run, ship, announcedLosses++))
+      before = run.ships
+    } : undefined,
     record(view, command, cmd, queue) {
       submitted = true
       commandsFor(view.active).record(command)
@@ -1006,16 +1048,17 @@ function advance(delta: number) {
     },
     reply: (view, reply) => recordReply(reply, undefined, view.crew),
   })
+  const losses = previousCount !== commentary.length
   if (run.shotsFired > shots) sound.fire(run.shotsFired - shots, Boolean(portraitIndex))
   const draft = run.crew.commander?.draft ?? ''
-  const edited = input.readOnly && input.value !== draft
+  const edited = !spectator && input.readOnly && input.value !== draft
   if (edited) input.value = draft
   inspect(run)
   const lights = advanceGridLights(run, delta)
   const waiting = due && run.ships.some((u) => u.action?.kind === 'retry')
   const alertsChanged = revision !== run.alertRevision
   const pending = [...run.crews.values()].some((crew) => crew.events.length)
-  if (alertsChanged || pending || submitted || run.paused) refresh()
+  if (losses || alertsChanged || pending || submitted || run.paused) refresh()
   else if (edited || due || (effects && input.value) || run.ships.some((u,i) => u.e !== power[i][0] || u.shield !== power[i][1] || u.charge !== power[i][2]))
     interpret()
   else if (lights || effects || run.ships.some((u) => u.action?.move)) paint()
@@ -1057,7 +1100,7 @@ Object.assign(window, {
       time: run.now,
       mapped: mapped.map(({ ship, label, targets }) => ({ ship, label, targets: targets.map((p) => p.i) })),
       overlay: setup.active ? 0 : boardPreview().fireHexes?.size ?? (boardPreview().overlay ? cells.length : 0),
-      player: run.player.name,
+      player: spectator ? null : run.player.name,
       draft: input.value,
       players: run.players.map((p) => ({
         name: p.name,
@@ -1065,14 +1108,14 @@ Object.assign(window, {
         color: p.color,
         unread: run.crews.get(p.id)!.unread.size,
       })),
-      groups: Object.fromEntries(run.groups),
+      groups: spectator ? {} : Object.fromEntries(run.groups),
       objects: run.objects,
       asteroidEnergy: run.rocks.map((i) => run.rockEnergy(i)),
       beams: run.beams.length,
       rocks: run.rocks,
       ships: run.ships.map((u) =>
-        u.owner !== run.active
-          ? { id: setup.active ? u.id : run.label(u), i: u.p.i }
+        spectator || u.owner !== run.active
+          ? { id: spectator || setup.active ? u.id : run.label(u), i: u.p.i }
           : {
               id: u.id,
               i: u.p.i,

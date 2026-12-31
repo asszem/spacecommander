@@ -1,3 +1,4 @@
+import { commentator } from './commentary'
 import { scenarioControls } from './scenario'
 import { modeButton } from './commanders'
 import { playerNameLength } from '../config'
@@ -14,13 +15,14 @@ const chat = document.querySelector<HTMLElement>('#chat')!
 const profile = document.querySelector<HTMLElement>('#crew')!
 export const placementOwner = document.querySelector<HTMLSelectElement>('#placement-owner')!
 
-export function showRoster(run: Run) {
-  const avatar = playerPortrait(run.roster, run.active)
+export function showRoster(run: Run, spectator = false) {
+  const speaker = spectator ? commentator : run.player
+  const avatar = spectator ? commentator : playerPortrait(run.roster, run.active)
   const image = document.querySelector<HTMLImageElement>('.crew-avatar img')!
   if (image.src !== avatar.url) image.src = avatar.url
-  profile.textContent = run.player.name
-  profile.parentElement!.style.setProperty('--profile-color', run.player.color)
-  chat.style.setProperty('--crew-color', run.player.color)
+  profile.textContent = speaker.name
+  profile.parentElement!.style.setProperty('--profile-color', speaker.color)
+  chat.style.setProperty('--crew-color', speaker.color)
   if (placementOwner.parentElement!.hidden) {
     placementOwner.replaceChildren(...run.players.map(player => {
       const option = new Option(player.name, String(player.id))

@@ -59,7 +59,7 @@ export function boardEntity(run: Run, event: MouseEvent, cell: Cell) {
 
 type EditorPreview = { player?: number | null; from?: number; blocked: boolean }
 
-export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrder[] = [], useProfiles = false, editing?: EditorPreview) {
+export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrder[] = [], useProfiles = false, editing?: EditorPreview, spectator = false) {
   function icon(owner: number, heading: number, highlight?: string) {
     const slot = playerSlot(run.roster, owner)
     const portrait = useProfiles ? portraits[slot % portraits.length] : undefined
@@ -72,7 +72,7 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
   // Setup hit tests use the occupied hex, even halfway through a committed step.
   const progress = editing ? new Map<Pilot, number>() : movementProgress(run)
   if (!editing) gridLights(c, run, progress)
-  const displayedOrders = editing ? [] : run.fleet
+  const displayedOrders = editing || spectator ? [] : run.fleet
   function position(u: Pilot) {
     const to = u.action?.to
     const f = progress.get(u)
@@ -152,7 +152,7 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
     c.globalAlpha = 1
   }
   drawOrderRoutes(mapped)
-  if (!editing) drawRouteWaves(c, paths)
+  if (!editing && !spectator) drawRouteWaves(c, paths)
   // Mark the selected position even when a firing ray would hit an obstruction first.
   function targetPosition(spec: Preview['aim']) {
     if (!spec) return
@@ -215,8 +215,8 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
     const { x, y } = pos
     c.save()
     c.translate(x, y)
-    const own = u.owner === run.active
-    const id = editing ? u.id : run.label(u)
+    const own = !spectator && u.owner === run.active
+    const id = editing || spectator ? u.id : run.label(u)
     const ink = ownerColor(u.owner)
     const sender = (preview.alertSender ?? preview.report?.ship) === u
     const member = own && (sender || inspected.has(u.id) || preview.groupMembers?.includes(u.id))

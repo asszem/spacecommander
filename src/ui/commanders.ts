@@ -32,10 +32,11 @@ const tabs = document.getElementById('fleets')!
 const inspector = document.querySelector<HTMLDetailsElement>('#inspector')!
 const result = document.getElementById('outcome')!
 let previous = ''
-export function showCommanders(run: Run, watch: (id: number) => void, toggle: (id: number) => void) {
+export function showCommanders(run: Run, watch: (id: number) => void, toggle: (id: number) => void, spectator = false) {
+  inspector.hidden = spectator
   const owners = new Set(run.ships.map(ship => ship.owner))
   const key = JSON.stringify([
-    run.active,
+    spectator ? null : run.active,
     run.players.map((p) => [p.id, p.name, p.color, p.control, owners.has(p.id), run.crews.get(p.id)!.unread.size]),
   ])
   if (key !== previous) {
@@ -45,19 +46,21 @@ export function showCommanders(run: Run, watch: (id: number) => void, toggle: (i
       ...run.players.map((player) => {
         const pair = document.createElement('div')
         const name = document.createElement('button')
-        const count = run.crews.get(player.id)!.unread.size
+        const count = spectator ? 0 : run.crews.get(player.id)!.unread.size
         name.title = player.name + (count ? ' · ' + count + ' unread alerts' : '')
-        name.disabled = !owners.has(player.id)
+        name.disabled = !owners.has(player.id) && !(spectator && owners.size === 0)
         if (name.disabled) name.title += ' · No ships on the field'
-        name.textContent = (count ? '● ' : '') + player.name
+        const label = document.createElement('span')
+        label.textContent = (count ? '● ' : '') + player.name
+        name.append(label)
         name.setAttribute('aria-label', name.title)
-        name.setAttribute('aria-pressed', String(player.id === run.active))
+        name.setAttribute('aria-pressed', String(!spectator && player.id === run.active))
         name.onclick = () => watch(player.id)
         name.style.color = player.color
         const light = luminance(player.color)
-        if (light < 0.175) name.style.backgroundColor = '#fff'
-        else if (light < 0.34) name.style.backgroundColor = '#000'
-        pair.append(name, modeButton(player, toggle))
+        if (light < 0.175) label.style.backgroundColor = '#fff'
+        else if (light < 0.34) label.style.backgroundColor = '#000'
+        pair.append(modeButton(player, toggle), name)
         return pair
       }),
     )
@@ -77,7 +80,7 @@ export function showCommanders(run: Run, watch: (id: number) => void, toggle: (i
 }
 
 export function inspect(run: Run) {
-  if (!inspector.open) return
+  if (inspector.hidden || !inspector.open) return
   const s = run.crew.commander
   inspector.querySelector('output')!.textContent = [
     run.player.name + (run.player.control === 'ai' ? ' · Phase 0 · Destroy enemy ships' : ' · Human'),

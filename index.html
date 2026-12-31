@@ -66,7 +66,15 @@
       <footer id="orders" aria-label="Selection overview"></footer>
     </main>
     <aside>
-      <nav id="fleets" aria-label="Player perspectives"></nav>
+      <div class="perspectives">
+        <button id="spectator" aria-label="Spectator mode" title="Spectator mode" aria-pressed="false">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M1 8q5-2 11 0 6-2 11 0v2l-1 1-1 5q-7 4-8-5h-2q-1 9-8 5l-1-5-1-1Z"/>
+            <path stroke="#102039" stroke-width="1.6" d="m5 14 3-4m8 4 3-4"/>
+          </svg>
+        </button>
+        <nav id="fleets" aria-label="Player perspectives"></nav>
+      </div>
       <div id="outcome" role="status" hidden></div>
       <h2 class="crew-heading">
         <span class="crew-avatar"><img alt="" /><i></i></span>
