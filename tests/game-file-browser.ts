@@ -23,6 +23,7 @@ export async function gameFileBrowser(page: Page) {
   await input.fill('G1MAS1')
   await submitLive(input, 'Shift+Enter')
   const download = page.waitForEvent('download')
+  await page.click('#players')
   await page.click('#save-game')
   const name = page.locator('#save-name')
   await name.fill('   ')
@@ -54,6 +55,7 @@ export async function gameFileBrowser(page: Page) {
   await page.click('#close-setup')
   await page.click('#kavics')
   await page.click('#speed button[value="300"]')
+  await page.click('#players')
   await page.click('#load-game')
   const choose = async (data: Buffer) => {
     await page.setInputFiles('#game-file', { name: 'game.json', mimeType: 'application/json', buffer: data })

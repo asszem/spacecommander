@@ -15,28 +15,6 @@ export function colorFan(
   options.setAttribute('role', 'group')
   options.setAttribute('aria-label', title + ' colors')
   root.append(trigger, options)
-  options.inert = true
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
-  let motion: Animation | undefined
-
-  function reveal(open: boolean) {
-    motion?.cancel()
-    options.inert = !open
-    if (reducedMotion.matches) {
-      options.hidden = !open
-      return
-    }
-    options.hidden = false
-    motion = options.animate([
-      { opacity: 0, transform: 'translateX(-12px) scale(.85)' },
-      { opacity: 1, transform: 'none' },
-    ], {
-      direction: open ? 'normal' : 'reverse',
-      duration: open ? 260 : 190,
-      easing: open ? 'ease-out' : 'ease-in',
-    })
-    motion.onfinish = () => { options.hidden = options.inert }
-  }
   options.hidden = true
 
   function setOpen(open: boolean) {
@@ -45,7 +23,7 @@ export function colorFan(
     trigger.title = 'Choose color · ' + value()
     trigger.style.backgroundColor = value()
     if (!open) {
-      if (!options.inert) reveal(false)
+      options.hidden = true
       return
     }
     const available = view.colors.filter((c) => c.toLowerCase() !== value().toLowerCase() && !taken(c))
@@ -64,22 +42,22 @@ export function colorFan(
         return button
       }),
     )
-    reveal(true)
+    options.hidden = false
   }
   setOpen(false)
-  trigger.onclick = () => setOpen(options.inert)
+  trigger.onclick = () => setOpen(Boolean(options.hidden))
   root.addEventListener('focusout', (event) => {
     if (!root.contains(event.relatedTarget as Node)) setOpen(false)
   })
   root.onkeydown = (event) => {
-    if (event.key === 'Escape' && !options.inert) {
+    if (event.key === 'Escape' && !options.hidden) {
       event.stopPropagation()
       trigger.focus()
       setOpen(false)
     }
     if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return
     event.preventDefault()
-    if (options.inert) setOpen(true)
+    if (options.hidden) setOpen(true)
     const buttons = [trigger, ...options.querySelectorAll('button')]
     const step = event.key === 'ArrowRight' ? 1 : -1
     buttons[

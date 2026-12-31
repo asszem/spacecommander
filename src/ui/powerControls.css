@@ -5,15 +5,15 @@
   border: 0;
   border-top: 1px solid var(--line);
   padding: 6px 0;
-  margin: 14px 0 0;
+  margin: 4px 0 0;
 }
 #starting-power legend { padding: 0 8px 0 0; color: var(--cyan); font-weight: 650; }
 #starting-power .fleet-row {
   display: grid;
-  grid-template-columns: 80px minmax(38px, 1.25fr) repeat(4, minmax(24px, 1fr)) minmax(37px, 1.45fr) minmax(30px, 1.25fr);
+  grid-template-columns: 80px minmax(38px, 1.25fr) repeat(4, minmax(24px, 1fr));
   align-items: center;
   column-gap: clamp(2px, calc((100% - 281px) / 7), 4px);
-  margin-bottom: 5px;
+  margin-bottom: 3px;
   text-align: center;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
@@ -25,7 +25,7 @@
   appearance: textfield;
   width: 100%;
   min-width: 0;
-  height: 31px;
+  height: 25px;
   padding: 2px 0;
   text-align: center;
   font: 14px/1.2 system-ui;
@@ -42,19 +42,6 @@
 #fleet-totals .invalid, #fleet-totals:has(.invalid) + #included-types { color: #ff9988; }
 #included-types { font-size: 12px; color: #b6cadd; }
 
-#defenses, #defenses > div {
-  display: grid;
-  grid-template-columns: 44px repeat(4, minmax(0, 1fr));
-  gap: 4px;
-  align-items: center;
-  font-size: 11px;
-  color: #b6cadd;
-}
-#defenses { margin-top: 10px; }
-#defenses span { text-align: center; }
-#defenses > div { grid-column: 1 / -1; }
-#defenses input { min-width: 0; width: 100%; padding: 4px 0; appearance: textfield; text-align: center; }
-#defenses input:invalid { border-color: #ff9988; }
 #ship-picker, #ship-stats {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -67,14 +54,46 @@
   cursor: pointer;
   border: 1px solid #364d68;
   border-radius: 8px;
-  padding: 6px 0;
+  padding: 4px 0;
+  margin-bottom: 4px;
   background: #101f33;
   color: #b6cadd;
 }
 #ship-picker label:hover { border-color: #82a2bd; }
-#ship-picker label:has(:checked) { background: #123143; border-color: var(--cyan); color: var(--cyan); }
+#ship-picker label:has(:checked) {
+  background: #123143;
+  border-color: var(--cyan);
+  color: var(--cyan);
+  border-radius: 8px 8px 0 0;
+  border-bottom-color: #123143;
+  margin-bottom: -1px;
+  padding-bottom: 9px;
+  z-index: 1;
+}
 #ship-picker label:has(:focus-visible) { outline: 2px solid white; outline-offset: 1px; }
 #ship-picker input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; opacity: 0; }
-#ship-picker svg { display: block; margin: 0 auto 4px; width: 32px; height: 32px; fill: currentColor; }
-#ship-stats { color: #b6cadd; margin: 7px 0 12px; }
-#ship-stats b { display: block; font-size: 15px; color: white; }
+#ship-picker svg { display: block; margin: 0 auto 2px; width: 25px; height: 25px; fill: currentColor; }
+#ship-stats {
+  color: #b6cadd;
+  margin-bottom: 8px;
+  padding: 6px 0;
+  background: #123143;
+  border: 1px solid var(--cyan);
+  border-radius: 8px;
+}
+#ship-picker:has(label:first-child :checked) + #ship-stats { border-top-left-radius: 0; }
+#ship-picker:has(label:last-child :checked) + #ship-stats { border-top-right-radius: 0; }
+#ship-stats label { display: grid; gap: 3px; min-width: 0; padding-inline: 5px; }
+#setup #ship-stats input {
+  width: 100%;
+  min-width: 0;
+  text-align: center;
+  font: 600 14px var(--command-font);
+  padding: 3px;
+  color: white;
+  background: #081426;
+  border: 1px solid #416880;
+  border-radius: 5px;
+}
+#setup #ship-stats input:invalid { border-color: #ff9988; }
+#setup #ship-stats input:focus { outline: 2px solid var(--cyan); }

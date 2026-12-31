@@ -39,6 +39,8 @@
             <circle cx="12" cy="15" r="1" />
           </svg>
         </div>
+      </div>
+      <div class="game-actions">
         <button id="sound" role="switch" aria-label="Sound" aria-checked="false" title="Turn sound on">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M3 9h4l5-4v14l-5-4H3Z"/>
@@ -52,13 +54,7 @@
             <path d="M2 3 23 12 2 21 7 12Z"/><path fill="#14253b" d="M5 10 16 12 5 14Z"/>
           </svg>
         </button>
-      </div>
-      <div class="game-actions">
         <button id="players" aria-controls="setup" aria-expanded="false">Game Setup</button>
-        <button id="save-game">Save game</button>
-        <button id="load-game" aria-haspopup="dialog">Load game</button>
-        <button id="restart">↻ Restart game</button>
-        <button id="new">New Game</button>
       </div>
     </header>
     <main>
@@ -116,12 +112,10 @@
                   <span>Ship type</span><span>All<br />players</span>
                   <span class="player-slot">P1</span><span class="player-slot">P2</span>
                   <span class="player-slot">P3</span><span class="player-slot">P4</span>
-                  <span>Start<br />energy</span><span>Laser<br />cap.</span>
                 </div>
                 <div id="fleet-types"></div>
                 <div id="fleet-totals" class="fleet-row" role="status"><span>Total ships</span></div>
                 <div id="included-types"></div>
-                <div id="defenses"><span></span></div>
               </fieldset>
               <div class="asteroid-settings">
                 <div>Asteroids <input id="min-rocks" aria-label="Minimum asteroids" type="number" /> to <input id="max-rocks" aria-label="Maximum asteroids" type="number" /></div>
@@ -145,9 +139,15 @@
           <div id="roster"></div>
           <button id="asteroids" class="setup-card"><img src="./assets/asteroid.svg" alt="" />Asteroids <span></span></button>
           <div class="game-options" role="group" aria-labelledby="options-title">
-            <h3 id="options-title">Game options</h3>
+            <h3 id="options-title">Command panel</h3>
             <button id="preserve-command" role="switch" aria-checked="true">Preserve last command</button>
             <button id="show-assistant" role="switch" aria-checked="true">Show Command Panel Assistant</button>
+          </div>
+          <div class="game-files" role="group" aria-label="Game actions">
+            <button id="save-game">Save game</button>
+            <button id="load-game" aria-haspopup="dialog">Load game</button>
+            <button id="restart">↻ Restart game</button>
+            <button id="new">New Game</button>
           </div>
         </div>
         <div id="setup-help">

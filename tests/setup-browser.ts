@@ -3,7 +3,9 @@ import type { Page } from 'playwright'
 import { cells, width, height } from '../src/board'
 
 export async function centeredGame(page: Page) {
+  await page.click('#players')
   await page.click('#new')
+  await page.locator('#ship-picker').getByRole('radio', {name:'Frigate'}).check()
   await page.locator('#roster button[aria-pressed]').first().click()
   await page.locator('canvas').press('Enter')
   await page.click('#close-setup')
@@ -62,11 +64,9 @@ export async function setupBrowser(page: Page) {
   assert.equal(await picker.locator('svg').count(), 4)
   assert.ok(await picker.getByRole('radio', { name: 'Frigate' }).isChecked())
   await picker.getByRole('radio', { name: 'Destroyer' }).check()
-  await page.click('#scenario-options')
   await page.getByLabel('Destroyer hull').fill('220')
   await page.getByLabel('Destroyer shield').fill('0')
-  await page.click('#scenario-options')
-  assert.deepEqual(await page.locator('#ship-stats b').allTextContents(), ['160','40','220','0'])
+  assert.deepEqual(await page.locator('#ship-stats input').evaluateAll(fields => fields.map(el => (el as HTMLInputElement).value)), ['160','40','220','0'])
   await cards.first().locator('button[aria-pressed]').click()
   await clickHex(10)
   await page.mouse.move(...(await point(10)))
@@ -138,6 +138,7 @@ export async function setupBrowser(page: Page) {
   if (await fighter.isHidden()) await page.click('#scenario-options')
   await fighter.fill('0')
   await count.fill('2')
+  await picker.getByRole('radio', { name: 'Scout' }).check()
   await energy.fill('81')
   await page.getByLabel('Scout laser capacity').fill('4')
   await page.locator('#scenario-settings').screenshot({ path: '/tmp/vim-parameters.png' })
@@ -175,10 +176,12 @@ export async function setupBrowser(page: Page) {
   assert.deepEqual((await state()).rocks, [])
   assert.equal(await code.inputValue(), '')
   assert.deepEqual((await state()).players, generated.players)
-  await page.getByRole('button', { name: 'Scenario Parameters' }).click()
+  assert.ok(await page.locator('#setup-tools').evaluate(el => el.scrollHeight <= el.clientHeight))
+  await page.getByRole('button', { name: 'Back to setup' }).click()
   await page.click('#close-setup')
   await page.click('#execute')
   assert.equal((await state()).phase, 'paused')
+  await page.click('#players')
   await page.click('#new')
   assert.equal((await state()).ships.length, 0)
   await checkGlow(true)
@@ -213,7 +216,13 @@ export async function setupBrowser(page: Page) {
   const label = (await name.boundingBox())!
   const chip = (await second.locator('.swatch').boundingBox())!
   const mode = second.locator('.control-mode')
-  for (const item of [chip, label, (await mode.boundingBox())!])
+  const third = (await cards.nth(2).boundingBox())!
+  const fourth = (await cards.nth(3).boundingBox())!
+  assert.equal((await first.boundingBox())!.y, box.y)
+  assert.ok(third.y > box.y && third.y === fourth.y && fourth.x === box.x)
+  assert.ok(await page.locator('#setup-tools').evaluate(el =>
+    el.scrollHeight <= el.clientHeight && el.scrollWidth <= el.clientWidth))
+  for (const item of [chip, (await mode.boundingBox())!])
     assert.ok(Math.abs(item.y + item.height / 2 - box.y - box.height / 2) < 1)
   await name.hover()
   assert.deepEqual(await name.evaluate(el => {
@@ -225,9 +234,9 @@ export async function setupBrowser(page: Page) {
     [box.x + 3, box.y + 5],
     [box.x + box.width - 5, box.y + box.height - 5],
     [box.x + 42, box.y + 32],
-    [box.x + box.width - 35, box.y + box.height / 2],
-    [label.x + label.width + 8, label.y + 10],
-    [chip.x + chip.width + 4, chip.y + 10],
+    [box.x + box.width - 35, box.y + 4],
+    [label.x + 8, box.y + box.height - 8],
+    [chip.x + chip.width + 2, chip.y + 10],
   ]) {
     await first.locator('button[aria-pressed]').click()
     await page.mouse.move(x, y)
@@ -246,11 +255,13 @@ export async function setupBrowser(page: Page) {
   assert.ok(await name.evaluate(el => document.activeElement === el))
   assert.equal(await selected.getAttribute('aria-pressed'), 'false')
   const palette = second.locator('.swatch')
+  const beforePalette = await page.locator('#asteroids').boundingBox()
   await palette.click()
-  assert.ok(await name.isHidden())
-  assert.ok(await mode.isHidden())
+  assert.deepEqual(await page.locator('#asteroids').boundingBox(), beforePalette)
+  assert.ok(await name.isVisible())
+  assert.ok(await mode.isVisible())
   assert.equal(await selected.getAttribute('aria-pressed'), 'false')
-  assert.ok(await second.locator('span').isHidden())
+  assert.ok(await second.locator('span').isVisible())
   assert.equal(await second.locator('.swatches button[title]').count(), 6)
   const original = await palette.getAttribute('aria-label')
   const swatch = second.locator('.swatches button[title]').first()

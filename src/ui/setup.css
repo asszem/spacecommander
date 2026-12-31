@@ -29,28 +29,28 @@
 .setup-actions {
   display: flex;
   justify-content: center;
-  padding: 12px;
+  padding: 6px 10px;
   border-bottom: 1px solid var(--line);
 }
 #close-setup {
   background: var(--cyan);
   color: #082035;
-  padding-inline: 24px;
+  padding: 5px 24px;
   font-weight: 750;
   font-size: 15px;
 }
 #setup-tools {
-  padding: 12px;
+  padding: 6px 10px;
   overflow-y: auto;
 }
 .setup-card {
   display: grid;
   width: 100%;
-  grid-template-columns: 46px minmax(0, 1fr) auto;
-  gap: 6px 9px;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  gap: 0 5px;
   align-items: center;
   background: #101f33;
-  padding: 6px 12px;
+  padding: 5px 7px;
   border-radius: 10px;
   border: 1px solid #364d68;
   margin-bottom: 6px;
@@ -61,7 +61,43 @@
   border-left-color: var(--player-color, var(--cyan));
   box-shadow: inset 4px 0 var(--player-color, var(--cyan));
 }
-#roster .setup-card { cursor: pointer; }
+#roster {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 6px;
+}
+#roster .setup-card {
+  cursor: pointer;
+  grid-template-columns: 30px minmax(0, 1fr) 24px 24px;
+  grid-template-rows: 20px 16px;
+  column-gap: 2px;
+  padding-inline: 5px;
+}
+#roster .setup-card > button { grid-row: 1 / -1; }
+#roster .setup-card > span {
+  grid-column: 2;
+  grid-row: 2;
+  padding-left: 2px;
+  white-space: nowrap;
+}
+#roster .palette { grid-column: 4; grid-row: 1 / -1; }
+#roster .control-mode { grid-column: 3; grid-row: 1 / -1; }
+#roster .palette { position: relative; }
+#roster .swatches:not([hidden]) {
+  position: absolute;
+  z-index: 3;
+  right: -4px;
+  top: calc(100% + 4px);
+  display: grid;
+  grid-template-columns: repeat(3, 24px);
+  gap: 8px;
+  padding: 9px;
+  border-radius: 9px;
+  border: 1px solid #547690;
+  background: #091426;
+  box-shadow: 0 6px 18px #0009;
+}
+
 #roster .setup-card:has(> button[aria-pressed=true]) {
   background: color-mix(in srgb, var(--player-color) 21%, #101f33);
   border-color: var(--player-color);
@@ -87,44 +123,40 @@
   grid-column: 3;
   grid-row: 1;
   color: var(--dim);
-  font: 14px var(--command-font);
+  font: 12px var(--command-font);
 }
 .setup-card img {
-  width: 46px;
+  width: 32px;
   aspect-ratio: 1;
   border-radius: 50%;
   background: #deeaf4;
   object-fit: cover;
 }
-#roster .setup-card img { border: 2px solid var(--player-color); }
+#roster .setup-card img { width: 29px; border: 2px solid var(--player-color); }
 #roster .control-mode {
   display: grid;
   place-items: center;
   padding: 2px;
 }
 #roster .control-mode svg {
-  width: 24px;
-  height: 24px;
+  width: 20px;
+  height: 20px;
 }
-.player-details {
-  display: flex;
-  gap: 8px;
-  align-items: center;
+.player-details { display: contents; }
+.player-details input[type=text] {
   grid-column: 2;
   grid-row: 1;
-  min-width: 0;
-}
-.player-details input[type=text] {
-  font: 650 20px system-ui;
+  font: 650 13px system-ui;
   color: var(--player-color);
   field-sizing: content;
+  justify-self: start;
   text-overflow: ellipsis;
   width: auto;
   max-width: 100%;
   min-width: 1ch;
   cursor: pointer;
   padding: 1px 0;
-  margin-left: -1px;
+  margin-left: 1px;
   background: transparent;
   border-color: transparent;
 }
@@ -137,10 +169,13 @@
   cursor: text;
   background: #070f1e;
   border-color: #7097b4;
-  font-family: monospace;
+  grid-column: 1 / 4;
+  grid-row: 1 / -1;
+  z-index: 1;
+  font: 14px monospace;
+  height: 32px;
   width: calc(var(--name-width) + 14px);
   padding-inline: 5px;
-  flex-shrink: 0;
 }
 .palette, .swatches {
   display: flex;
@@ -148,10 +183,8 @@
   align-items: flex-start;
 }
 .palette { pointer-events: none; }
-#roster .player-details:has(.swatches:not([hidden])) > :is(input, .control-mode) { display: none; }
 .swatches {
-  flex-wrap: wrap;
-  transform-origin: left center;
+  transform-origin: right center;
 }
 .swatches[hidden] { display: none; }
 .palette:has(.swatches:not([hidden])) {
@@ -171,54 +204,44 @@
   outline: 2px solid white;
   outline-offset: 1px;
 }
-#asteroids { text-align: left; font: 650 20px system-ui; }
-#asteroids img { background: #071524; padding: 4px; }
-#roster .setup-card:has(.swatches:not([hidden]), input[type=text]:focus) > span { display: none; }
-#roster .setup-card:has(.swatches:not([hidden]), input[type=text]:focus) .player-details { grid-column-end: -1; }
+#asteroids { text-align: left; font: 650 14px system-ui; padding-block: 3px; }
+#asteroids img { width: 26px; background: #071524; padding: 4px; }
+#roster .setup-card:has(input[type=text]:focus) > span { display: none; }
+
 #setup-help {
   margin-top: auto;
-  padding: 10px 12px;
+  padding: 5px 10px;
   color: var(--dim);
-  font-size: 14px;
+  font-size: 12px;
   border-top: 1px solid var(--line);
 }
 #setup-help [role=alert] { color: #ffb79c; }
 
-@media (max-height: 810px) {
-  .setup-actions { padding: 5px 10px; }
-  #setup-tools { padding: 6px 10px; }
-  .setup-card { padding: 4px 9px; gap: 1px 8px; margin-bottom: 5px; }
-  .setup-card input[type=text] { padding-block: 3px; }
-
-  #asteroids { padding: 6px 10px; }
-  #setup-help { padding-block: 6px; }
-}
-
-#scenario { font-size: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--line); margin-bottom: 22px; }
+#scenario { font-size: 12px; margin-bottom: var(--section-gap); }
 .scenario-row {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
-  gap: 8px;
-  margin-block: 8px;
+  gap: 5px;
+  margin-bottom: 5px;
 }
 #scenario-settings > * {
   display: flex;
   align-items: center;
-  gap: 7px;
-  margin-block: 8px;
+  gap: 4px;
+  margin-block: 4px;
 }
-#scenario button { padding: 6px 8px; font-size: 14px; }
+#scenario button { padding: 6px 8px; font-size: 12px; }
 #scenario #generate { background: #123143; border-color: var(--cyan); color: var(--cyan); font-weight: 700; }
-#scenario .scenario-row button { min-height: 36px; padding: 6px 4px; }
+#scenario .scenario-row button { min-height: 29px; padding: 3px; }
 #scenario-options { line-height: 1.15; }
 #scenario-options[aria-expanded=true] { border-color: var(--cyan); color: var(--cyan); }
 #scenario-options { display: inline-flex; gap: 4px; align-items: center; justify-content: center; }
 #scenario-options span { font: 17px/1 system-ui; }
 #scenario-clear { color: #ffbfac; }
-.seed-field { position: relative; container-type: inline-size; }
+.seed-field { margin-bottom: 5px; position: relative; container-type: inline-size; }
 #scenario-settings .asteroid-settings {
-  font-size: 13px;
+  font-size: 12px;
   white-space: nowrap;
 }
 #scenario-settings .asteroid-settings input[type=number] { width: 36px; margin: 0; }
@@ -237,7 +260,7 @@
   color: var(--dim);
 }
 #scenario #seed-clear:hover { color: white; background: #314969; }
-#scenario-settings { background: #101f33; border-radius: 8px; padding: 1px 10px; }
+#scenario-settings { background: #101f33; border-radius: 8px; padding: 1px 6px; }
 #scenario-settings > * { justify-content: space-between; }
 #scenario-settings input[type=number] { width: 62px; padding: 5px; }
 #scenario-settings input[type=number]:first-child { margin-left: auto; }
@@ -245,13 +268,13 @@
 #scenario-code {
   display: block;
   width: 100%;
-  min-height: 36px;
+  min-height: 29px;
   border: 1px solid #33425a;
   border-radius: 6px;
   background: #081426;
   color: inherit;
   font: 13px/18px monospace;
-  padding: 8px 28px 8px 10px;
+  padding: 4px 28px 4px 8px;
   /* A monospace glyph occupies about 0.6em. Reserve space for the clear button. */
   font-size: min(13px, calc((100cqi - 44px) / var(--characters, 1) / 0.61));
 }
@@ -260,15 +283,15 @@
 #scenario-status { color: #ffce80; }
 .game-options {
   border-top: 1px solid var(--line);
-  padding-top: 12px;
-  margin-top: 16px;
+  padding-top: var(--section-gap);
+  margin-top: var(--section-gap);
 }
-.game-options h3 { margin: 0 0 6px; font-size: 15px; }
+.game-options h3 { margin: 0; font-size: 13px; }
 #setup .game-options button {
   width: 100%;
   justify-content: space-between;
   text-align: left;
-  padding: 7px 0;
+  padding: 3px 0;
   background: none;
   border: 0;
 }
@@ -277,3 +300,52 @@
 #setup input[type=number] { appearance: textfield; }
 #setup input[type=number]::-webkit-inner-spin-button,
 #setup input[type=number]::-webkit-outer-spin-button { appearance: none; margin: 0; }
+
+/* The parameter editor shares the panel with the placement controls. */
+#setup-tools:has(#scenario-options[aria-expanded=true]) > :not(#scenario, #ship-picker, #ship-stats) {
+  display: none;
+}
+
+#setup {
+  --section-gap: clamp(10px, 2vh, 22px);
+}
+#setup-tools { padding-top: var(--section-gap); }
+#setup #ship-stats { margin-bottom: var(--section-gap); }
+#setup #asteroids { margin: 0; }
+.game-files {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  border-top: 1px solid var(--line);
+  padding-top: var(--section-gap);
+  margin-top: var(--section-gap);
+}
+#setup .game-files button { font-size: 12px; padding: 5px 2px; }
+@media (max-height: 800px) {
+  #setup { --section-gap: 9px; }
+}
+@media (max-height: 740px) {
+  #setup { --section-gap: 7px; }
+  #setup-help { font-size: 11px; }
+}
+@media (max-height: 700px) {
+  #setup { --section-gap: 5px; }
+  .setup-actions { padding-block: 3px; }
+  #close-setup { padding-block: 2px; font-size: 13px; }
+  #setup-help { padding-block: 3px; }
+  #scenario .scenario-row { margin-bottom: 3px; }
+  #scenario .scenario-row button { min-height: 25px; padding-block: 2px; }
+  #setup #ship-picker label { padding-block: 2px; }
+  #setup #ship-picker label:has(:checked) { padding-bottom: 7px; }
+  #setup #ship-picker svg { width: 19px; height: 19px; margin: 0 auto; }
+  #setup #ship-picker, #setup #ship-stats { font-size: 11px; }
+  #setup #ship-stats { padding-block: 3px; }
+  #setup #ship-stats label { grid-template-columns: auto 1fr; align-items: center; padding-inline: 1px; }
+  #setup #ship-stats input { font-size: 12px; padding-inline: 0; }
+  #setup .game-files { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; }
+  #setup .game-files button { font-size: 11px; line-height: 1.1; padding: 2px 0; min-height: 27px; }
+  #setup .game-options h3 { display: none; }
+  #setup #starting-power { margin-top: 0; padding-block: 0; }
+  #setup #scenario-settings > * { margin-block: 2px; }
+  #setup #fleet-types input { height: 23px; }
+}

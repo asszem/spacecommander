@@ -15,11 +15,6 @@ export function powerControls() {
   })
   const picker = document.getElementById('ship-picker')!
   const stats = document.getElementById('ship-stats')!
-  const defenses = document.getElementById('defenses')!
-  const hulls = document.createElement('div')
-  const shields = document.createElement('div')
-  hulls.textContent = 'Hull'
-  shields.textContent = 'Shield'
   let selected = Math.max(0, match.scenario.types.findIndex(t => t.name === 'Frigate'))
   const rows = match.scenario.types.map(({ name }, index) => {
     const row = document.createElement('div')
@@ -48,9 +43,6 @@ export function powerControls() {
     }
     choice.append(radio, label.cloneNode(true))
     picker.append(choice)
-    const heading = document.createElement('span')
-    heading.textContent = name
-    defenses.append(heading)
     function field(title: string, min: number, max: number) {
       const input = document.createElement('input')
       input.type = 'number'
@@ -87,25 +79,19 @@ export function powerControls() {
     const maxCharge = field('laser capacity', 1, scenarioLimits.charge)
     const hull = field('hull', 1, scenarioLimits.hp)
     const shield = field('shield', 0, scenarioLimits.hp)
-    hulls.append(hull)
-    shields.append(shield)
+    const inputs = [energy, maxCharge, hull, shield]
+    for (const input of inputs) input.remove()
     list.append(row)
-    return { name, counts, syncAll, energy, maxCharge, hull, shield }
+    return { name, radio, inputs, counts, syncAll, energy, maxCharge, hull, shield }
   })
-  defenses.append(hulls, shields)
   function showStats() {
     const row = rows[selected]
-    stats.replaceChildren()
-    for (const [label, input] of [['Energy', row.energy], ['Laser', row.maxCharge],
-      ['Hull', row.hull], ['Shield', row.shield]] as const) {
-      const field = document.createElement('span')
-      const value = document.createElement('b')
-      value.textContent = input.validity.valid ? input.value : '—'
-      field.append(label, value)
-      stats.append(field)
-    }
+    stats.replaceChildren(...row.inputs.map((input, i) => {
+      const field = document.createElement('label')
+      field.append(['Energy', 'Laser', 'Hull', 'Shield'][i], input)
+      return field
+    }))
   }
-  document.getElementById('starting-power')!.addEventListener('input', showStats)
 
   function update() {
     totals.forEach((element, slot) => {
@@ -122,6 +108,17 @@ export function powerControls() {
   }
 
   return {
+    focusInvalid() {
+      for (const row of rows) {
+        const input = row.inputs.find(input => !input.validity.valid)
+        if (!input) continue
+        row.radio.click()
+        input.focus()
+        input.reportValidity()
+        return true
+      }
+      return false
+    },
     get selected() { return selected },
     refreshPlayers(players: Player[]) {
       headers.forEach((header, i) => {

@@ -883,7 +883,10 @@ input.form!.onsubmit = (e) => {
   submit(input.value)
 }
 execute.onclick = () => pause(!run.paused)
-el('restart').onclick = () => restartPaused(run.layout)
+el('restart').onclick = () => {
+  setup.dismiss()
+  restartPaused(run.layout)
+}
 function restartPaused(layout: Layout) {
   const reset = new Run(layout)
   reset.paused = true
@@ -892,6 +895,7 @@ function restartPaused(layout: Layout) {
   saveProgress(reset, add)
 }
 el('new').onclick = () => {
+  setup.dismiss()
   restart(emptyGame(run))
   setup.open()
 }
@@ -1015,6 +1019,7 @@ const fileDialogOpen = gameFiles(portraits.length, () => encodeGame(run, {
   channel: direct,
   fraction,
 }, owner => commandsFor(owner).snapshot()), (data) => {
+  setup.dismiss()
   const { settings } = data
   for (const owner of run.crews.keys())
     if (!data.run.crews.has(owner)) commandsFor(owner).clear()

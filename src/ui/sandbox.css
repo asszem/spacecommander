@@ -654,19 +654,6 @@ body.paused::after {
   font-variant-numeric: tabular-nums;
 }
 #speed button[aria-pressed=false]:hover { background: #203851; }
-#restart {
-  position: relative;
-  margin-left: 12px;
-}
-#restart::before {
-  content: '';
-  position: absolute;
-  height: 80%;
-  top: 10%;
-  left: -11px;
-  flex: none;
-  border-left: 1px solid #364d68;
-}
 @media (max-width: 1450px) {
   #speed button { padding: 5px 4px; }
   .brand {
@@ -674,14 +661,11 @@ body.paused::after {
     min-height: 56px; /* Reserve two tagline lines when playback changes. */
   }
 }
-@media (min-width: 880px) and (max-width: 1249px) {
+@media (min-width: 880px) {
   header {
     display: grid;
-    grid-template-columns: 1fr auto;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   }
-  .brand {
-    grid-row: span 2;
-    width: auto;
-  }
-  .play-controls, .game-actions { justify-content: flex-end; }
+  header .brand { max-width: 100%; }
+  .game-actions { justify-self: end; }
 }

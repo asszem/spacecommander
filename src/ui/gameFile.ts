@@ -88,7 +88,7 @@ export function gameFiles(models: number, snapshot: () => string, restore: (data
     link.click()
     save.close()
     setTimeout(() => URL.revokeObjectURL(link.href), 60000)
-    document.getElementById('command')!.focus()
+    document.getElementById('save-game')!.focus()
   }
   document.getElementById('load-game')!.onclick = () => {
     input.value = ''

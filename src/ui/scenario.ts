@@ -31,9 +31,16 @@ export function scenarioControls(current: () => Run, apply: (layout: Layout) => 
     mode.value = settings.clustering
   }
   fill(match.scenario)
+  const parameters = Array.from(options.childNodes)
+  function showParameters(open: boolean) {
+    panel.hidden = !open
+    options.setAttribute('aria-expanded', String(open))
+    options.setAttribute('aria-label', open ? 'Back to setup' : 'Scenario Parameters')
+    if (open) options.textContent = '← Back to setup'
+    else options.replaceChildren(...parameters)
+  }
   options.onclick = () => {
-    panel.hidden = !panel.hidden
-    options.setAttribute('aria-expanded', String(!panel.hidden))
+    showParameters(Boolean(panel.hidden))
     if (!panel.hidden) seed.scrollIntoView({ block: 'nearest' })
   }
   button('scenario-reset').onclick = () => {
@@ -42,6 +49,7 @@ export function scenarioControls(current: () => Run, apply: (layout: Layout) => 
   }
 
   let original = ''
+  let editedLayout: Layout | undefined
   function modified() {
     status.textContent = original && positions(current().layout) !== original ? 'Modified · Seed restores the original board.' : ''
     copy.disabled = !seed.value.trim()
@@ -98,6 +106,7 @@ export function scenarioControls(current: () => Run, apply: (layout: Layout) => 
     }
     error.textContent = ''
     apply(layout)
+    editedLayout = layout
     original = positions(layout)
     seed.value = decoded.code
     fill(decoded.code.startsWith('VC3-') ? { ...decoded.settings, types: match.scenario.types } : decoded.settings)
@@ -107,8 +116,9 @@ export function scenarioControls(current: () => Run, apply: (layout: Layout) => 
   button('generate').onclick = () => {
     const settings = { ...match.scenario, ...power.read(), clustering: mode.value }
     for (const key of keys) settings[key] = fields[key].valueAsNumber
+    if (power.focusInvalid()) return
     if (!validShipTypes(settings.types)) {
-      error.textContent = 'Check the fleet total, energy, laser, hull and shield values.'
+      error.textContent = 'Check the fleet total for each player.'
       if (panel.hidden) options.click()
       return
     }
@@ -132,21 +142,22 @@ export function scenarioControls(current: () => Run, apply: (layout: Layout) => 
     validPlacement() {
       const type = power.read().types[power.selected]
       if (validShipTypes([{ ...type, count: 1 }])) return true
-      if (panel.hidden) options.click()
       error.textContent = 'Check energy, laser, hull and shield for ' + type.name + '.'
       return false
     },
     refreshPlayers: () => power.refreshPlayers(current().players),
     open() {
+      showParameters(false)
       const run = current()
       power.refreshPlayers(run.players)
       const decoded = decodeScenario(run.layout.seed, run.players.length)
       seed.value = decoded?.code ?? ''
       original = ''
       if (decoded) {
-        fill(decoded.code.startsWith('VC3-') ? { ...decoded.settings, types: match.scenario.types } : decoded.settings)
+        if (editedLayout !== run.layout) fill(decoded.code.startsWith('VC3-') ? { ...decoded.settings, types: match.scenario.types } : decoded.settings)
         original = positions(generateScenario(run, decoded.code))
       }
+      editedLayout = run.layout
       modified()
     },
   }

@@ -200,24 +200,27 @@ export function playerControls(
       invalid.dispatchEvent(new Event('change'))
       return
     }
+    dismiss()
+    closed()
+  }
+  function dismiss() {
     board.setActive(false)
     panel.hidden = true
     header.inert = false
     button.setAttribute('aria-expanded', 'false')
     document.body.classList.remove('editing-map')
-    closed()
   }
   button.onclick = open
   panel.querySelector<HTMLButtonElement>('#close-setup')!.onclick = close
   window.addEventListener('keydown', (e) => {
-    if (!panel.hidden && e.key === 'Escape' && !e.isComposing) {
+    if (!panel.hidden && !document.querySelector('dialog[open]') && e.key === 'Escape' && !e.isComposing) {
       e.preventDefault()
       if (e.target instanceof HTMLInputElement) e.target.blur()
       close()
     }
   })
   return {
-    open,
+    open, dismiss,
     get preview() { return { ...board.preview(owner), type: scenario.selected.name } },
     get active() {
       return !panel.hidden

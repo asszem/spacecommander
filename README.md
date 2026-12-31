@@ -9,7 +9,7 @@ npm run dev
 
 ## Watch a battle
 
-Choose **New Game**, place one ship per player and switch each brain to a robot. Select **Ready**, then **Resume**. Click a name above chat to watch that commander type. Use **Alt+P** to reach the player buttons by keyboard. **Inspector** shows the current plan. Click the robot to take over, then click the brain to hand control back.
+Open **Game Setup**, choose **New Game**, place one ship per player and switch each brain to a robot. Select **Ready**, then **Resume**. Click a name above chat to watch that commander type. Use **Alt+P** to reach the player buttons by keyboard. **Inspector** shows the current plan. Click the robot to take over, then click the brain to hand control back.
 
 For a reproducible four-player match, run `npm run ai:simulate -- --seed 42 --save /tmp/four_sc-save.json`. Open the resulting file with **Load game** and resume. See [AI matches](docs/ai-matches.md) for settings, timing, batch results and limitations.
 
@@ -19,13 +19,15 @@ In [Pages settings](https://github.com/asszem/vimcommander/settings/pages), set 
 
 ## Players and contacts
 
+Open **Game Setup** at the right of the header for **Save game**, **Load game**, **Restart game** and **New Game**.
+
 **Restart game** restores the starting layout and pauses at time zero. Select **START!** or press **Shift+Space** to start playing.
 
 **New Game** opens an empty map with fresh numbering, keeping player settings and speed. **Game Setup** pauses the current game for live editing with no placement tool selected. Select a player or **Asteroids**, then left-click empty hexes to place objects or right-click any ship or asteroid to remove it. The cursor previews placement in the selected color. Drag any ship or asteroid onto a free hex to move it. Hover over a ship or use the arrow keys on the board to inspect its owner, type and live stats in the bottom bar. Setup hides hex numbers and restores your display preference on close. Edits apply immediately to both play and restart. Outside setup, right-click a free hex for quick placement.
 
-**Generate Scenario** replaces the board and orders while keeping players, controls and speed. **Parameters** defaults to 8–24 asteroids (0–60 allowed) and mixed clustering.
+**Generate Scenario** replaces the board and orders while keeping players, controls and speed. **Parameters** opens the fleet and asteroid settings in the same panel. Choose **Back to setup** to return to the player cards. The defaults are 8–24 asteroids (0–60 allowed) and mixed clustering.
 
-In **Fleet composition**, enter a count under **All players** to fill P1–P4, or edit individual player counts. Hover over a colored header to see the player’s name. The shared field is blank while counts differ and returns when they match. Use zero to skip a type. Each player can have 0–15 ships in total. One ship anywhere on the board is enough to start. Starting energy (0–160) and laser capacity (1–40) apply to the entire type. Lasers start full and refill up to their individual limits. Battery capacity is 100 or the starting energy, whichever is higher. Select a ship icon above the player names, select a player and place ships on the map. The four displayed stats apply to new placements. Set hull (1–10000) and shield (0–10000) per type in Parameters. Zero disables shields.
+In **Fleet composition**, enter a count under **All players** to fill P1–P4, or edit individual player counts. Hover over a colored header to see the player’s name. The shared field is blank while counts differ and returns when they match. Use zero to skip a type. Each player can have 0–15 ships in total. One ship anywhere on the board is enough to start. Starting energy (0–160) and laser capacity (1–40) apply to the entire type. Lasers start full and refill up to their individual limits. Battery capacity is 100 or the starting energy, whichever is higher. Select a ship icon above the player names, select a player and place ships on the map. Edit energy, laser capacity, hull (1–10000) and shield (0–10000) below the selected ship icon. The values apply to new placements and generated fleets. Existing ships keep their stats. Zero disables shields.
 
 Set defaults in `configuration/match.json` under `scenario.types` with `name`, `count`, `energy`, `maxCharge`, `hull` and `shield`. VC6 codes include hull and shield capacities. VC4 codes store shared counts. VC5 codes preserve individual counts in player order. VC3 replays the original Scout, Frigate, Destroyer and Cruiser lineup. VC1 and VC2 codes replay their original fleets with a 20-point laser limit. The editor uses current fleet defaults for those older codes.
 
