@@ -7,6 +7,10 @@ npm ci
 npm run dev
 ```
 
+## GitHub Pages
+
+In [Pages settings](https://github.com/asszem/vimcommander/settings/pages), set **Build and deployment → Source** to **GitHub Actions**. Each push to `master` runs the [deployment workflow](.github/workflows/pages.yml) with Node 26 and publishes only `dist/` to [Vim Commander](https://asszem.github.io/vimcommander/). Keep the relative Vite base so assets load under the repository path.
+
 ## Players and contacts
 
 Open **Players** to pause and manage human players. Give each a distinct name and color. Closing the dialog restores the previous clock state. Right-click a free hex, select an owner and choose **Add ship**. Removing a player deletes their starting and live ships, groups and private channel, even after restart.

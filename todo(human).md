@@ -1,6 +1,8 @@
 # For Human Usage - AI agents do not touch this file
-
 ANDRÁS DO NOT BASSZ EL MORE TOKEN for UI amíg a gameplay FOS!
+
+git@github.com:asszem/vimcommander.git
+https://github.com/asszem/vimcommander
 
 
 Alert
