@@ -728,7 +728,7 @@ try {
   assert.match(await page.innerText(received), /report back every 3 seconds/)
   await advance(3100)
   assert.equal((await ship()).report, undefined)
-  assert.match(await page.innerText('#chat article:last-child'), /still blocked.*check back in 3 seconds/s)
+  assert.match(await page.innerText(received), /still blocked.*check back in 3 seconds/s)
   await send('S1 Nstop')
   await tick()
   assert.equal((await ship()).i, start + 2)

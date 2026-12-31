@@ -514,3 +514,22 @@ test('every compact prefix of Follow and Fire or Focus accepts a ship and a comp
   }
   assert.ok(parse(r, 'S1FF10TS2FE').commit)
 })
+
+test('a lethal hit produces one complete tactical report at impact', () => {
+  const run = new Run(fresh())
+  run.paused = true
+  run.editPlayer('Anna', '#ffff00')
+  run.addShip(90, 2)
+  run.paused = false
+  run.ships[1].shield = 0
+  run.ships[1].hull = 14
+  send(run, 'S1WFFTC1')
+  run.advance(run.laser.launch - 1)
+  assert.deepEqual(run.events, [])
+  run.advance(1)
+  assert.deepEqual(run.events, [{
+    sender: 'S1 Tactical Officer',
+    ack: 'We fired 20 energy at C1. C1 lost 0 shield and 14 hull in this volley. It was destroyed. We have 0 stored.',
+  }])
+  assert.equal(run.ships.length, 1)
+})

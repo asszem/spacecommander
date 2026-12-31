@@ -197,25 +197,6 @@ export function resolveWeapons(run: Run) {
       const key = contact.ship ?? contact.p.i
       hits.set(key, (hits.get(key) ?? 0) + power)
     }
-    run.crews.get(u.owner)!.events.push({
-      sender: tacticalOfficer(u),
-      ack:
-        'We fired ' +
-        power +
-        ' energy at ' +
-        shot.target +
-        (shot.focus ? ' focusing on ' + shot.focus : '') +
-        (contact.id
-          ? ' and hit ' +
-            contact.id +
-            (shot.focus && (!contact.ship || shot.key !== identity(contact.ship))
-              ? ' first. The hit was general.'
-              : '.')
-          : '. The shot missed.') +
-        ' We have ' +
-        u.charge +
-        ' stored.',
-    })
   }
   for (const [target, total] of hits) {
     if (typeof target === 'number') {
@@ -277,18 +258,27 @@ export function resolveWeapons(run: Run) {
     const lost = losses.get(key) ?? 0
     const loss = contact.ship && damage.get(contact.ship)
     const observer = u.owner + '-' + contact.id
-    if (contact.id && contact.ship?.owner !== u.owner && !notified.has(observer)) {
-      notified.add(observer)
-      const result = killed ? ' It was destroyed.' : contact.ship ? '' : ' ' + left + ' remains.'
-      run.crews.get(u.owner)!.events.push({
-        sender: tacticalOfficer(u),
-        ack:
-          contact.id +
-          ' lost ' +
-          (loss ? loss.absorbed + ' shield and ' + loss.hull + ' hull in this volley.' : lost + ' energy.') +
-          result,
-      })
+    // Damage is shared by simultaneous shots. Report the volley total once
+    // per observing crew, alongside the shot that first hit this target.
+    const focus = shot.focus ? ' focusing on ' + shot.focus : ''
+    const report = [`We fired ${shot.amount} energy at ${shot.target}${focus}.`]
+    if (!contact.id) report.push('The shot missed.')
+    else {
+      if (contact.id !== shot.target) {
+        report.push(`We hit ${contact.id} first.`)
+        if (shot.focus) report.push('The hit was general.')
+      }
+      if (contact.ship?.owner !== u.owner && !notified.has(observer)) {
+        notified.add(observer)
+        report.push(loss
+          ? `${contact.id} lost ${loss.absorbed} shield and ${loss.hull} hull in this volley.`
+          : `${contact.id} lost ${lost} energy.`)
+        if (killed) report.push('It was destroyed.')
+        else if (!contact.ship) report.push(left + ' remains.')
+      } else if (contact.id === shot.target) report.push('We hit the target.')
     }
+    report.push(`We have ${u.charge} stored.`)
+    run.crews.get(u.owner)!.events.push({ sender: tacticalOfficer(u), ack: report.join(' ') })
     const first = !run.beams.some((b) => b.at === run.now && b.to.i === contact.p.i && b.hit)
     run.beams.push({
       at: run.now,

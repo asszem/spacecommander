@@ -254,3 +254,50 @@ test('Contact suggests other players, then only their observer-local IDs', () =>
     assert.deepEqual(parse(run, command).sensorContact, { id: 'C1', energy: ship.e, charge: 17 }, command)
   assert.equal(parse(run, 'Contact András C2').sensorContact, undefined)
 })
+
+test('repeat Fire Target after recharge tracks a contact that moved off axis', () => {
+  const run = setup()
+  run.switchTo(2)
+  send(run, 'S1NTNE')
+  run.switchTo(1)
+  run.paused = false
+  send(run, 's1wfftc1')
+  run.advance(5 * run.laser.tick)
+  const shooter = run.fleet[0]
+  assert.equal(shooter.charge, run.systems.laser)
+  assert.equal(shooter.weapons.length, 0)
+  assert.equal(run.completedOrders, 2)
+  assert.deepEqual(parse(run, 'S1WFFT').commandOptions?.options, [])
+  for (const command of ['s1wfftc1', 'S1 WF Ful Tar C1', 'S1 Weapons Fire Full Target C1', 'S1 FC1']) {
+    const draft = parse(run, command)
+    assert.ok(draft.commit, command + ' ' + draft.text)
+    assert.match(draft.text, /no firing angle/)
+  }
+  assert.equal(parse(run, 'S1WFFTC2').commit, undefined)
+  send(run, 'S1 FC1')
+  run.advance(1)
+  assert.equal(shooter.charge, run.systems.laser)
+  assert.equal(parse(run, 'S1WFFTC1').commit, undefined, 'pending shot already reserves the charge')
+  send(run, 'A1W')
+  run.switchTo(2)
+  send(run, 'S1NTSW')
+  run.switchTo(1)
+  run.advance(5 * run.laser.tick)
+  assert.equal(shooter.weapons.length, 0)
+  assert.equal(run.completedOrders, 4)
+  assert.ok(run.ships[1].shield < run.systems.shield)
+})
+
+test('Fire Target still rejects an intervening ship and accepts repeated clear shots', () => {
+  const run = setup()
+  run.paused = false
+  for (const command of ['s1wfftc1', 's1wfftc1', 's1 fc1']) {
+    send(run, command)
+    run.advance(5 * run.laser.tick)
+  }
+  assert.equal(run.completedOrders, 3)
+  run.paused = true
+  run.addShip(89)
+  assert.equal(parse(run, 'S1WFFTC1').commit, undefined)
+  assert.equal(parse(run, 'S1 FC1').commit, undefined)
+})

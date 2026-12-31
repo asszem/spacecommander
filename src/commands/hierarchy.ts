@@ -6,7 +6,7 @@ import { membershipOrder } from './membership'
 import { isPrefix, prefixLength, queueArgument } from './prefix'
 import { headings, type Run } from '../simulation/sandbox'
 import type { Preview } from './sandbox'
-import { axes, lane, visibleFireHexes } from '../simulation/lasers'
+import { aim, axes, lane, visibleFireHexes } from '../simulation/lasers'
 import { availableActions } from './spacing'
 
 export const levels: Record<string, Record<string, string>> = {
@@ -325,7 +325,12 @@ export function hierarchy(
         (id) => !members.includes(id) && visible.length && visible.every((hits) => hits.has(id)),
       )
       const target = args.match(/^[SCO]\d+/)?.[0]
-      if (!target || !targets.includes(target))
+      // A moving contact can leave the firing axis between volleys. Keep the
+      // visible menu, but let a personal shot request the usual angle decision.
+      const offAxisContact = target?.startsWith('C') && !group && ships.length === 1 &&
+        run.contacts.includes(target) && run.entity(target) &&
+        aim(run, ships[0], { target, key: run.targetKey(target) }).d < 0
+      if (!target || (!targets.includes(target) && !offAxisContact))
         return {
           ...base,
           path,

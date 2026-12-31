@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import type { Page } from 'playwright'
+import { view } from '../src/config'
+import { parse } from '../src/commands/sandbox'
 import { fresh, Run } from '../src/simulation/sandbox'
 import { encodeRun } from '../src/simulation/navigationSave'
 
@@ -150,11 +152,8 @@ export async function laserBrowser(page: Page) {
   await input.fill('S1WF10C1')
   assert.match(await page.innerText('#hint'), /The shot will hit S2 first/)
   await input.press('Enter')
-  await page
-    .locator('#chat article')
-    .filter({ hasText: /Ship1 Tactical Officer/i })
-    .first()
-    .waitFor()
+  const tactical = page.locator('#chat article').filter({ hasText: /Ship1 Tactical Officer/i })
+  assert.equal(await tactical.count(), 0)
   await step(310)
   assert.equal((await state()).beams, 1)
   assert.equal((await state()).ships[2].shield, 30)
@@ -203,6 +202,85 @@ export async function laserBrowser(page: Page) {
   assert.ok(await redAt(blockedTarget.x + 0.88, blockedTarget.y, 0.14), 'blocked shot target')
   await send((await state()).ships[1].report + 'F')
   assert.equal((await state()).ships[1].charge, 20)
+
+  // C1 moves off axis after the first shot. Recall must use the current
+  // firing angle and charge, just like fresh input and the default F alias.
+  const repeat = new Run({ ...fresh(), ms: 60000 })
+  repeat.paused = true
+  repeat.editPlayer('Anna', '#ffff00')
+  repeat.addShip(90, 2)
+  repeat.switchTo(2)
+  parse(repeat, 'S1NTNE').commit!()
+  repeat.switchTo(1)
+  await page.evaluate(({ layout, data }) => {
+    localStorage.setItem('space-commander.navigation.v1', layout)
+    localStorage.setItem('space-commander.run.v1', data)
+  }, { layout: JSON.stringify(repeat.layout), data: encodeRun(repeat) })
+  await page.reload()
+  await send('s1wfftc1')
+  assert.equal((await state()).ships[0].weapons[0].target, 'C1')
+  await input.press('Shift+Space')
+  await page.evaluate(() => Reflect.get(window, 'advanceTime')(300000))
+  await input.press('Shift+Space')
+  assert.equal((await state()).ships[0].charge, 20)
+  assert.notEqual((await state()).ships[1].i, 90)
+  await input.press('ArrowUp')
+  assert.equal((await input.inputValue()).toLowerCase(), 's1wfftc1')
+  for (const command of ['', 's1wfftc1', 's1 fc1']) {
+    if (command) {
+      await input.press('Shift+Escape')
+      await input.pressSequentially(command)
+    }
+    assert.match((await state()).preview, /no firing angle/i)
+    assert.ok(await page.locator('#command-ready').isVisible())
+  }
+  await input.press('Enter')
+  assert.equal((await state()).ships[0].weapons[0].target, 'C1')
+
+  // Two shots resolve in quick succession. Both reports need typing time.
+  const combat = new Run({ ...fresh(), ms: 60000 })
+  combat.paused = true
+  combat.editPlayer('Anna', '#ffff00')
+  combat.addShip(90, 2)
+  combat.ships[1].shield = 0
+  combat.ships[1].hull = 14
+  await page.evaluate(({ layout, data }) => {
+    localStorage.setItem('space-commander.navigation.v1', layout)
+    localStorage.setItem('space-commander.run.v1', data)
+  }, { layout: JSON.stringify(combat.layout), data: encodeRun(combat) })
+  await page.reload()
+  const times = page.evaluate(() => new Promise<number[]>((resolve) => {
+    const chat = document.querySelector('#chat')!
+    const stamps: number[] = []
+    const observer = new MutationObserver(() => {
+      const count = [...chat.querySelectorAll('article b')].filter(b => b.textContent === 'Ship1 Tactical Officer').length
+      while (stamps.length < count) stamps.push(performance.now())
+      if (count >= 2) {
+        observer.disconnect()
+        resolve(stamps)
+      }
+    })
+    observer.observe(chat, { childList: true })
+  }))
+  await send('S1WF5TC1')
+  await page.waitForTimeout(view.shipReplyDelayMs.max + 20)
+  assert.equal(await tactical.count(), 0)
+  await input.press('Shift+Space')
+  await page.evaluate(() => Reflect.get(window, 'advanceTime')(18000))
+  await input.press('Shift+Space')
+  const remaining = (await state()).ships[0].charge
+  await send('S1WFFTC1')
+  await input.press('Shift+Space')
+  await page.evaluate(() => Reflect.get(window, 'advanceTime')(18000))
+  await input.press('Shift+Space')
+  await tactical.nth(1).waitFor()
+  const deliveryTimes = await times
+  assert.ok(deliveryTimes[1] - deliveryTimes[0] >= view.shipReplyDelayMs.min - 5)
+  await page.locator('#typing').waitFor({ state: 'hidden' })
+  assert.equal(await tactical.count(), 2)
+  assert.match(await tactical.nth(1).innerText(), new RegExp('We fired ' + remaining + '.*Contact1 lost.*destroyed.*0 stored', 's'))
+  assert.doesNotMatch(await page.innerText('#chat'), /I have ordered/)
+
 }
 
 // H88 and H90 flank Anna's H89. After setup every action is a keystroke.

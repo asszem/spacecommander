@@ -37,9 +37,11 @@ export function queueReply(crew: Crew, reply: Reply, delivered: (item: Reply) =>
         crew.history.splice(index, 1)
         crew.history.push(item)
       }
-      const repeat = entries.find(entry => sameReply(entry.reply, item))
-      if (repeat) repeat.due = performance.now() + repeat.delay
-      if (entries.length) schedule()
+      // Count the next typing delay from delivery, even for the same officer.
+      if (entries.length) {
+        entries[0].due = performance.now() + entries[0].delay
+        schedule()
+      }
       delivered(item)
     }, Math.ceil(entries[0].due - performance.now()))
   }

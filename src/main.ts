@@ -76,7 +76,10 @@ function prepareCrews() {
         sender: firstOfficer,
         ack: 'Welcome aboard, Captain. All systems are nominal. We’re ready to go. If you need help, type XO Help.',
       })
-    crew.history.push(...crew.events.splice(0))
+    for (const event of crew.events.splice(0)) {
+      if (typeof event !== 'string' && 'sender' in event) recordReply(event, undefined, crew)
+      else crew.history.push(event)
+    }
   }
 }
 let channelChanged = true
@@ -130,9 +133,8 @@ function add(message: string | Report) {
   renderChat(true)
 }
 let delayedResult: { text: string; replies: object[] } | undefined
-function recordReply(message: string | Reply, waiting?: object[]) {
+function recordReply(message: string | Reply, waiting?: object[], crew = run.crew) {
   const reply = typeof message === 'string' ? { sender: 'Bridge', ack: message } : message
-  const crew = run.crew
   waiting?.push(reply)
   queueReply(crew, reply, (delivered) => {
     if (crew !== run.crew) return
@@ -515,7 +517,14 @@ function submit(value: string, clicked = false, queue = false) {
   const results: string[] = []
   const waiting: object[] = []
   for (const order of cmd.batch ?? [cmd]) {
+    const shotId = run.nextShot
     const ack = order.commit!(queue ? 'queue' : undefined)
+    // An active personal shot gets its tactical reply after impact. Held and
+    // queued orders still need their queue position and start instructions.
+    if (order.aim && order.fireSummary && !order.sender && order.u?.weapons[0]?.id === shotId && !order.u.weaponHeld) {
+      results.push('Fire order issued.')
+      continue
+    }
     results.push(commandResult(order, ack))
     const sender = order.sender ?? order.report?.order.groupSender ??
       (order.fireSummary && order.u ? tacticalOfficer(order.u) : undefined)
