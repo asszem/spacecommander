@@ -205,7 +205,7 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
     const id = objects[index]
     asteroid(Number(id.slice(1)), x, y)
     c.translate(x, y)
-    drawId(id, preview.follow ? '#fff39c' : '#ffffff')
+    if (preview.asteroidChoices) drawId(id, preview.follow ? '#fff39c' : '#ffffff')
     c.restore()
   }
   for (const u of run.ships) {

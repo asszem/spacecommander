@@ -38,6 +38,14 @@ export async function laserBrowser(page: Page) {
     await input.press('Shift+Space')
     assert.equal((await state()).phase, 'paused')
   }
+  await input.fill('')
+  const boardImage = () => page.locator('canvas').evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL())
+  const plain = await boardImage()
+  await input.press('o')
+  assert.ok(await boardImage() !== plain)
+  await input.press('Escape')
+  assert.equal(await input.inputValue(), '')
+  assert.ok(await boardImage() === plain)
   await input.fill('S1NT')
   const board = await import('../src/board')
   const box = (await page.locator('canvas').boundingBox())!

@@ -88,7 +88,7 @@ npm run browser -- --watch
 npm run preview
 ```
 
-Build emits a static `dist/` with relative asset paths. Serve over HTTP from any directory. The browser test serves the build at a temporary localhost subpath and writes screenshots under /tmp. Rebuild before testing changes. If audio is blocked, click the sound toggle to unlock it. If Chromium is missing, install the browser for the locked Playwright version with the command above.
+Build emits a static `dist/` with relative asset paths. Serve over HTTP from any directory. The browser test serves the build at a temporary localhost subpath and writes screenshots under /tmp. Rebuild before testing changes. The speaker beside Preserve last command starts muted and remembers your choice locally. After reload, click or press a key to unlock audio. Pause fades the ambient score down to soft synth chords. Kavics swaps laser effects for synthesized guinea pig squeaks. Adjust the master gain with `volume` in `configuration/presentation.json`. If Chromium is missing, install the browser for the locked Playwright version with the command above.
 
 ```sh
 npm run simulate -- ORION-42

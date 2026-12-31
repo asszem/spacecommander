@@ -282,11 +282,8 @@ input {
   height: 13px;
   border-inline: 4px solid;
 }
-#execute[data-paused="true"] {
-  background: #53edac;
-  box-shadow: 0 0 14px #39e69b24;
-}
-#execute.awaiting-start {
+body:not(.editing-map) #execute[data-paused="true"],
+body.editing-map #close-setup {
   background: #68ffbc;
   border-color: #cbffe6;
   box-shadow: 0 0 8px #53edac, 0 0 22px #39e69bcc, 0 0 38px #39e69b80;
@@ -302,6 +299,20 @@ input {
   font-size: 13px;
   padding: 0 7px;
 }
+#kavics, #sound {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  min-width: 34px;
+  padding: 4px;
+}
+#kavics { width: 38px; padding: 2px; }
+#kavics img { object-fit: cover; border-radius: 50%; }
+#kavics[aria-pressed="true"] img,
+#kavics[aria-pressed="false"] svg { display: none; }
+#sound[aria-checked="false"] svg { color: var(--dim); }
+#sound[aria-checked="false"] .waves,
+#sound[aria-checked="true"] .mute { display: none; }
 #preserve-command::after {
   content: '';
   width: 32px;

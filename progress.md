@@ -109,3 +109,9 @@ M1 · 006 Phase A
 - Added issuer-scoped live gameplay, timed AI drafts and corrections, handover, spectator tabs, a decision inspector, persistence and a headless match runner. No changes to ship statistics or combat balance.
 - Verified seed 42 through real browser playback and a mid-draft game file round trip. Bram wins at 50,929. See docs/ai-matches.md for the 100-match batch, replay commands and shield stalemates.
 - Additional work for complete 012 coverage includes bounded recovery from repeated obstruction, prolonged pursuit and no hull progress, plus exhaustive nested command and editing parity checks.
+
+## 013 · Sound system
+
+- Added the saved speaker switch, generated laser and Kavics banks, subtle chat cue and shared cabin, electrical and travel loops. See prompts/013-sound-system.md.
+- Verified 262 tests, lint, typecheck, production build and Chromium browser suite. The 12 mono buffers total 780,480 bytes. Tests cover signal levels, distinct samples, burst limits and real playback transitions.
+- Follow-up listening pass for squeak realism, loop seams and mix levels.

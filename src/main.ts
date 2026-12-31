@@ -1,3 +1,4 @@
+import { soundControl } from './ui/sound'
 import { advanceBattle } from './ai/commander'
 import { commitOrders } from './commands/submission'
 import { inspect, showCommanders } from './ui/commanders'
@@ -270,20 +271,21 @@ function renderChat(latest = false) {
     channelChanged = false
     chat.scrollTop = chat.scrollHeight
   } else if (added) {
+    sound.message()
     revealMessages(chat, previousCount)
   } else if ((bottom || latest) && chat.scrollTop + chat.clientHeight < chat.scrollHeight) {
     chat.scrollTop = chat.scrollHeight
   }
 }
 function boardPreview() {
-  if (run.player.control === 'ai')
-    return { ...preview, overlay: false, fireHexes: undefined, path: undefined, match: undefined }
+  if (input.readOnly) return preview
   return showHexes || (!direct && hexPrefix.test(input.value)) ? { ...preview, overlay: true } : preview
 }
 const kavics = el('kavics')
 let portraitIndex = 0
 function selectModel(index: number) {
   portraitIndex = index ? 1 : 0
+  kavics.title = portraitIndex ? 'Show ships' : 'Show Kavics guinea pigs'
   kavics.setAttribute('aria-pressed', String(Boolean(portraitIndex)))
   if (!portraitIndex) return
   for (const portrait of portraits) {
@@ -348,6 +350,21 @@ function backOneLevel() {
 }
 
 function interpret() {
+  if (input.readOnly) {
+    preview = { text: '' }
+    mapped = []
+    const hint = el('hint')
+    if (hint.hasChildNodes()) {
+      hint.replaceChildren()
+      el('command-ready').replaceChildren()
+      el('command-ready').classList.remove('queue')
+      el('switch-draft').hidden = true
+      el('orders').replaceChildren()
+    }
+    paintInput()
+    paint()
+    return
+  }
   const recipients = picker ?? recipientPicker(run, input.value, direct)
   const draftLabel = el('switch-draft')
   if (draftLabel.hidden === !!picker) {
@@ -980,6 +997,7 @@ function advance(delta: number) {
   const effects = run.beams.length > 0 || run.ships.some((u) => u.rotation || u.weapons.length)
   const power = run.ships.map(u => [u.e, u.shield, u.charge])
   let submitted = false
+  const shots = run.shotsFired
   advanceBattle(run, n, {
     record(view, command, cmd, queue) {
       submitted = true
@@ -988,6 +1006,7 @@ function advance(delta: number) {
     },
     reply: (view, reply) => recordReply(reply, undefined, view.crew),
   })
+  if (run.shotsFired > shots) sound.fire(run.shotsFired - shots, Boolean(portraitIndex))
   const draft = run.crew.commander?.draft ?? ''
   const edited = input.readOnly && input.value !== draft
   if (edited) input.value = draft
@@ -1011,9 +1030,11 @@ function frame(now: number) {
   const delta = now - previous
   previous = now
   if (!document.hidden && delta > 0 && delta < 500) advance(delta)
+  sound.update(run, fileDialogOpen())
   requestAnimationFrame(frame)
 }
 const warnings: string[] = []
+const sound = soundControl(el('sound') as HTMLButtonElement, message => run ? add(message) : warnings.push(message))
 let showHexes = hexNumbers((message) => warnings.push(message))
 preserve.setAttribute('aria-checked', String(preserveCommand((message) => warnings.push(message))))
 const savedModel = shipModel((message) => warnings.push(message))

@@ -52,6 +52,7 @@ export async function mouseBrowser(page: Page) {
   })
   assert.deepEqual(lights, { animated: true, ripple: true })
   await input.press('Shift+Space')
+  assert.notEqual(await board.evaluate(el => getComputedStyle(el).cursor), 'none')
   const image = () => board.evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL())
   await board.hover()
   assert.equal(await input.inputValue(), 'S1')
@@ -62,5 +63,6 @@ export async function mouseBrowser(page: Page) {
   assert.equal(await pointer.count(), 0)
   await page.mouse.move(0, 0)
   await input.press('Shift+Space')
+  assert.equal(await board.evaluate(el => getComputedStyle(el).cursor), 'none')
   await page.reload()
 }

@@ -1,3 +1,4 @@
+import { soundBrowser } from './sound-browser'
 import { commanderBrowser } from './commander-browser'
 import { submitLive } from './submit-browser'
 import { centeredGame, setupBrowser } from './setup-browser'
@@ -54,6 +55,10 @@ try {
     if (!r.ok()) errors.push(r.url())
   })
   const url = 'http://127.0.0.1:' + (server.address() as AddressInfo).port + '/arena/'
+  const audio = await browser.newPage({ viewport: { width: 1366, height: 768 } })
+  audio.on('pageerror', err => errors.push(err.message))
+  await soundBrowser(audio, url)
+  await audio.close()
   const spectator = await browser.newPage()
   spectator.on('pageerror', err => errors.push(err.message))
   await commanderBrowser(spectator, url)
@@ -336,7 +341,7 @@ try {
   await page.waitForFunction((before) => document.querySelector('canvas')!.toDataURL() !== before, ships)
   await click('kavics')
   assert.equal(await page.getAttribute('#kavics', 'aria-pressed'), 'false')
-  assert.equal(await page.textContent('#kavics'), 'Kavics')
+  assert.equal(await page.getAttribute('#kavics', 'aria-label'), 'Kavics')
   assert.ok((await mapImage()) === ships)
   const savedModel = () => page.evaluate(() => localStorage.getItem('space-commander.ship-model.v1'))
   assert.equal(await savedModel(), null)
@@ -1552,7 +1557,7 @@ try {
   await click('kavics')
   assert.equal(await savedModel(), '1')
   await page.reload()
-  assert.equal(await page.textContent('#kavics'), 'Kavics')
+  assert.equal(await page.getAttribute('#kavics', 'aria-label'), 'Kavics')
   assert.equal(await page.getAttribute('#kavics', 'aria-pressed'), 'true')
   assert.equal(await page.locator('#hex-ids, #reset').count(), 0)
   const preserve = page.getByRole('switch', { name: 'Preserve last command' })
@@ -1609,7 +1614,7 @@ try {
   })
   await page.reload()
   assert.equal(await savedModel(), null)
-  assert.equal(await page.textContent('#kavics'), 'Kavics')
+  assert.equal(await page.getAttribute('#kavics', 'aria-label'), 'Kavics')
   assert.equal(await page.getAttribute('#speed [aria-pressed=true]', 'value'), '900')
   assert.equal((await ship()).e, 100)
   assert.equal(await page.evaluate(() => localStorage.getItem('hex.practice')), 'untouched')

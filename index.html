@@ -40,7 +40,19 @@
           </svg>
         </div>
         <button id="preserve-command" role="switch" aria-checked="true">Preserve last command</button>
-        <button id="kavics" aria-pressed="false">Kavics</button>
+        <button id="sound" role="switch" aria-label="Sound" aria-checked="false" title="Turn sound on">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 9h4l5-4v14l-5-4H3Z"/>
+            <path class="waves" d="M16 9a5 5 0 0 1 0 6M19 5a10 10 0 0 1 0 14"/>
+            <path class="mute" d="m16 10 5 5m0-5-5 5"/>
+          </svg>
+        </button>
+        <button id="kavics" aria-label="Kavics" aria-pressed="false">
+          <img src="./assets/pigs/pig2.webp" alt="" width="28" height="28"/>
+          <svg width="23" height="23" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M2 3 23 12 2 21 7 12Z"/><path fill="#14253b" d="M5 10 16 12 5 14Z"/>
+          </svg>
+        </button>
       </div>
       <div class="game-actions">
         <button id="players" aria-controls="setup" aria-expanded="false">Game Setup</button>

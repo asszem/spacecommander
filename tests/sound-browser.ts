@@ -1,0 +1,94 @@
+import assert from 'node:assert/strict'
+import type { Page } from 'playwright'
+import { samples } from '../src/audio/samples'
+import { fresh } from '../src/simulation/sandbox'
+
+export async function soundBrowser(page: Page, url: string) {
+  // Observe real Web Audio nodes without adding a test API to the game.
+  await page.addInitScript(
+    (layout) => {
+      if (!localStorage.getItem('space-commander.navigation.v1'))
+        localStorage.setItem('space-commander.navigation.v1', JSON.stringify(layout))
+      const loops: GainNode[] = []
+      const effects: number[] = []
+      const createGain = AudioContext.prototype.createGain
+      AudioContext.prototype.createGain = function () {
+        const gain = createGain.call(this)
+        loops.push(gain)
+        return gain
+      }
+      const start = AudioBufferSourceNode.prototype.start
+      AudioBufferSourceNode.prototype.start = function (...args) {
+        if (!this.loop) effects.push(this.buffer!.length)
+        start.apply(this, args)
+      }
+      Object.assign(window, {
+        playback() {
+          return {
+            state: loops[0]?.context.state,
+            layers: loops.slice(1).map((node) => node.gain.value > 0.5),
+            effects,
+          }
+        },
+      })
+    },
+    { ...fresh(), rocks: [90], objectIds: ['O1'] },
+  )
+  await page.goto(url)
+  const sound = page.getByRole('switch', { name: 'Sound' })
+  const input = page.locator('#command')
+  const playback = async () =>
+    page.evaluate(() => Reflect.get(window, 'playback')()) as Promise<{
+      state?: string
+      layers: boolean[]
+      effects: number[]
+    }>
+  const mix = (expected: boolean[]) =>
+    page.waitForFunction(
+      (expected) => JSON.stringify(Reflect.get(window, 'playback')().layers) === JSON.stringify(expected),
+      expected,
+      { timeout: 3000 },
+    )
+  const send = async (command: string) => {
+    await input.fill(command)
+    await input.press('Enter')
+    await page.evaluate(() => Reflect.get(window, 'advanceTime')(450))
+  }
+  assert.equal(await sound.isChecked(), false)
+  assert.equal((await playback()).state, undefined)
+  await sound.press('Space')
+  await mix([true, true, false])
+  await page.locator('header').screenshot({ path: '/tmp/vim-sound-header.png' })
+  await send('S1WF5TO1')
+  await send('S1WF5TO1')
+  assert.ok(await page.locator('#kavics img').evaluate((img: HTMLImageElement) => img.naturalWidth > 0))
+  await page.click('#kavics')
+  assert.ok(await page.locator('#kavics svg').isVisible())
+  assert.ok(await page.locator('#kavics img').isHidden())
+  await send('S1WF5TO1')
+  await send('S1WF5TO1')
+  await send('S1NTDW3')
+  await mix([true, true, true])
+  await input.press('Shift+Space')
+  await mix([true, false, false])
+  const bank = samples()
+  const { effects } = await playback()
+  assert.ok(effects.includes(bank.chat.length))
+  const shots = effects.filter((length) => length !== bank.chat.length)
+  assert.equal(shots.length, 4)
+  assert.equal(new Set(shots).size, 4)
+  for (const [i, length] of shots.entries())
+    assert.ok((i < 2 ? bank.lasers : bank.squeaks).some((clip) => clip.length === length))
+  await sound.click()
+  await page.waitForFunction(() => Reflect.get(window, 'playback')().state === 'suspended')
+  await input.press('Shift+Space')
+  await send('S1 Status')
+  assert.deepEqual((await playback()).effects, effects)
+  await sound.click()
+  await mix([true, true, true])
+  await page.reload()
+  assert.equal(await sound.isChecked(), true)
+  assert.equal((await playback()).state, undefined)
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => Reflect.get(window, 'playback')().state === 'running')
+}

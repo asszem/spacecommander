@@ -3,7 +3,6 @@
   display: none;
 }
 .editing-map canvas {
-  cursor: none;
   touch-action: none;
 }
 .editing-map canvas[data-grab] {

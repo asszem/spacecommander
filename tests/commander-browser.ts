@@ -27,11 +27,16 @@ export async function commanderBrowser(page: Page, url: string) {
   assert.deepEqual((await state()).ships[0].queue, [])
   await page.keyboard.press('Alt+h')
   assert.ok((await state()).overlay > 0)
+  const glowing = () => page.evaluate(() => ['execute', 'close-setup'].filter(id =>
+    getComputedStyle(document.getElementById(id)!).boxShadow.includes('rgb(83, 237, 172)')))
   await page.click('#players')
+  assert.deepEqual(await glowing(), ['close-setup'])
   for (const button of await page.locator('#roster .control-mode').all()) await button.press('Space')
   assert.equal(await page.locator('#roster [aria-pressed=true]').first().getAttribute('aria-label'), 'Bram')
   await page.keyboard.press('Escape')
   assert.equal(await input.getAttribute('readonly'), '')
+  assert.deepEqual(await glowing(), ['execute'])
+  assert.equal(await page.locator('#hint > *').count(), 0)
   await advance(5000)
   assert.equal((await state()).time, 0)
   await page.evaluate(() => {

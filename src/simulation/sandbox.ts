@@ -180,6 +180,8 @@ export class Run extends Players {
   systems = {...ships}
   laser = {...rules}
   nextShot = 1
+  // Counts emissions even if a large advance expires the visual beams. Never persisted.
+  shotsFired = 0
   beams: Beam[] = []
   asteroids: Record<number,number> = {}
   rockEnergy(i:number) { return this.asteroids[i] ?? this.laser.asteroid }
