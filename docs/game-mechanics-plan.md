@@ -1,4 +1,4 @@
-# Space Commander · Game mechanics plan
+# Vim Commander · Game mechanics plan
 
 **Version 0.1.2 · 29 December 2026 · Design record**
 

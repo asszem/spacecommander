@@ -1,4 +1,4 @@
-# Space Commander playtest 002
+# Vim Commander playtest 002
 
 Run npm run pace for the current 100-seed Watch matrix. Seeds are decimal strings 0 through 99. Seconds include one opening interval plus every tick through settlement, excluding pauses. Percentiles use nearest ranks. First loss estimates use the impact interval midpoint. Contact means effective hostile damage.
 

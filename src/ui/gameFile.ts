@@ -26,7 +26,7 @@ export function encodeGame(run: Run, settings: Settings, history: (owner: number
 }
 
 function check(condition: unknown): asserts condition {
-  if (!condition) throw Error('Invalid Space Commander save.')
+  if (!condition) throw Error('Invalid Vim Commander save.')
 }
 
 export function decodeGame(raw: string, models: number) {
@@ -65,7 +65,7 @@ export function gameFiles(models: number, snapshot: () => string, restore: (data
   const name = save.querySelector('input')!
   const suffix = save.querySelector('#save-suffix')!.textContent!
   document.getElementById('save-game')!.onclick = () => {
-    name.value = 'space-commander-' + new Date().toISOString().slice(0, 10)
+    name.value = 'vim-commander-' + new Date().toISOString().slice(0, 10)
     name.setCustomValidity('')
     save.showModal()
     name.select()
@@ -107,7 +107,7 @@ export function gameFiles(models: number, snapshot: () => string, restore: (data
     try {
       data = decodeGame(await file.text(), models)
     } catch {
-      error.textContent = 'Could not load this file. Choose a valid, compatible Space Commander JSON save. For older games, clear pending weapons and energy decisions in the original version and save again.'
+      error.textContent = 'Could not load this file. Choose a valid, compatible Vim Commander JSON save. For older games, clear pending weapons and energy decisions in the original version and save again.'
       return
     }
     if (!dialog.open || input.files?.[0] !== file) return

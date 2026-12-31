@@ -27,6 +27,7 @@ import { Target, setFireHex } from './ui/target'
 import { setHintShift, showHint } from './ui/commandHint'
 import './ui/sandbox.css'
 import { load, loadProgress, save, saveProgress, checkpointOnExit, hexNumbers, preserveCommand, shipModel } from './ui/layout'
+import { rotateTagline } from './ui/tagline'
 import { controls, match } from './config'
 import { Run, describe, fresh, type Layout, type Report } from './simulation/sandbox'
 import { parse, splitOrders, type Preview } from './commands/sandbox'
@@ -339,6 +340,7 @@ function refresh() {
   renderChat(latest)
 }
 function restart(layout: Layout, restored?: Run, channel = '') {
+  rotateTagline(el('tagline'))
   run = restored ?? new Run(layout)
   resetInput(channel)
   fraction = 0
@@ -353,6 +355,7 @@ function restart(layout: Layout, restored?: Run, channel = '') {
 function pause(value: boolean, message = value ? 'The simulation paused.' : 'The simulation resumed.') {
   lastResult = message
   cycle = []
+  if (value && !run.paused) rotateTagline(el('tagline'))
   run.paused = value
   saveProgress(run, add)
   previous = performance.now()

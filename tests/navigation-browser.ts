@@ -66,10 +66,23 @@ try {
   const ship = async () => (await state()).ships[0]
   const click = (id: string) => page.locator('#' + id).click()
   await page.goto(url)
-  assert.equal(await page.title(), 'Space Commander')
-  assert.equal(await page.locator('header strong').innerText(), 'Space Commander')
+  assert.equal(await page.title(), 'Vim Commander')
+  assert.equal(await page.locator('header strong').innerText(), 'Vim Commander')
   await input.waitFor()
   assert.equal((await state()).phase, 'running')
+  const tagline = () => page.locator('#tagline').innerText()
+  const first = await tagline()
+  assert.ok(view.taglines.includes(first))
+  await page.reload()
+  const second = await tagline()
+  assert.notEqual(second, first)
+  await click('execute')
+  const pausedLine = await tagline()
+  assert.notEqual(pausedLine, second)
+  await click('execute')
+  assert.equal(await tagline(), pausedLine)
+  await click('restart')
+  assert.notEqual(await tagline(), pausedLine)
   const panelLayout = () => page.locator('aside section').evaluate((panel) => [
     panel.getBoundingClientRect().height,
     panel.querySelector('input')!.getBoundingClientRect().top,

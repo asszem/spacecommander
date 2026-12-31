@@ -30,9 +30,9 @@ h2 {
 }
 header {
   grid-column: 1/-1;
-  padding: 13px 20px;
+  padding: 7px 16px;
   border-bottom: 1px solid var(--line);
-  gap: 1vw;
+  gap: 9px;
   flex-wrap: wrap;
 }
 strong {
@@ -43,8 +43,37 @@ svg,
 b {
   color: var(--cyan);
 }
-header > strong {
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
   margin-right: auto;
+  width: min(100%, 372px);
+}
+.brand svg {
+  flex: none;
+}
+.brand strong {
+  line-height: 22px;
+}
+#tagline {
+  margin-top: 2px;
+  color: var(--dim);
+  font: 13px/16px var(--command-font);
+}
+#tagline.long {
+  font-size: 12px;
+  letter-spacing: -0.5px;
+}
+#tagline code {
+  font: inherit;
+  color: var(--cyan);
+}
+#tagline .win {
+  color: #62efaf;
+}
+#tagline .quit {
+  color: #ff998a;
 }
 label,
 footer,
@@ -84,7 +113,7 @@ header button[aria-pressed="true"] {
   color: #091322;
 }
 #restart {
-  padding: 10px 18px;
+  padding: 8px 12px;
   border-color: #5094b4;
 }
 main,
@@ -275,7 +304,7 @@ input {
   min-width: 108px;
   background: var(--cyan);
   color: #082035;
-  padding: 10px 12px;
+  padding: 8px 12px;
 }
 #execute,
 #preserve-command {
@@ -296,7 +325,7 @@ input {
 }
 #preserve-command {
   font-size: 13px;
-  padding: 10px;
+  padding: 7px;
 }
 #preserve-command::before {
   content: '';
@@ -564,7 +593,7 @@ aside section:has(#switch-draft:not([hidden])) .command-suggestions {
   color: var(--dim);
 }
 
-@media (max-width: 1480px) {
+@media (max-width: 1640px) {
   header {
     gap: 7px;
     padding-inline: 12px;
@@ -573,14 +602,31 @@ aside section:has(#switch-draft:not([hidden])) .command-suggestions {
   header button,
   header select,
   #restart {
-    padding-inline: 8px;
+    padding-inline: 6px;
   }
-  header > strong {
+  #execute {
+    min-width: 92px;
+  }
+  .brand strong {
     font-size: 18px;
     gap: 6px;
   }
 }
 
+@media (max-width: 1390px) {
+  .brand { width: min(100%, 350px); }
+  #preserve-command, #restart, header button, #execute {
+    padding-inline: 5px;
+    font-size: 12px;
+    gap: 5px;
+  }
+  #execute { min-width: 84px; }
+  header {
+    gap: 5px;
+    font-size: 12px;
+    padding-inline: 8px;
+  }
+}
 #typing {
   padding: 6px 16px;
   color: #b7cde0;

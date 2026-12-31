@@ -1,5 +1,5 @@
 {
-  "name": "space-commander",
+  "name": "vim-commander",
   "private": true,
   "type": "module",
   "scripts": {

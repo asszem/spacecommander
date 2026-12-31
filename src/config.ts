@@ -145,6 +145,13 @@ export function validateConfig(m = match, a = ai, c = controls, v = view) {
     check('presentation', 'hexNumbers.' + key, typeof color === 'string' && /^#[a-f0-9]{6}$/i.test(color))
   }
   check('presentation', 'title', v.title?.trim())
+  check('presentation', 'taglines', Array.isArray(v.taglines) && v.taglines.length >= 2 &&
+    v.taglines.every(line => typeof line === 'string' && line.trim()) &&
+    new Set(v.taglines).size === v.taglines.length)
+  check('presentation', 'favoriteTaglineCount', Number.isInteger(v.favoriteTaglineCount) &&
+    v.favoriteTaglineCount > 0 && v.favoriteTaglineCount < v.taglines.length)
+  check('presentation', 'favoriteTaglineChance', Number.isFinite(v.favoriteTaglineChance) &&
+    v.favoriteTaglineChance >= 0 && v.favoriteTaglineChance <= 1)
   check('presentation', 'colors', v.colors.length === 6 && v.colors.every((x) => /^#[a-f0-9]{6}$/i.test(x)))
   check('presentation', 'groupColors', Array.isArray(v.groupColors) && v.groupColors.length > 0 &&
     v.groupColors.every((x) => /^#[a-f0-9]{6}$/i.test(x)))
