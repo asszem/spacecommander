@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sound test · Vim Commander</title>
+<style>
+  body { background:#09121b; color:#e7f6fc; font: 1rem/1.5 monospace; max-width:42rem; margin:8vh auto; padding:1rem }
+  a, output { color:#82edd1 }
+  section { display:grid; grid-template-columns:repeat(2,1fr); gap:.6rem; margin:2rem 0 }
+  button { background:#142839; color:inherit; border:1px solid #547690; padding:.85rem; font:inherit; cursor:pointer }
+  button:hover, button:focus-visible { background:#235069; outline:2px solid #82edd1 }
+  #stop { color:#ffcb90; margin-right:1rem }
+</style>
+<main>
+  <a href="./">← Back to game</a>
+  <h1>Sound test</h1>
+  <p>Choose a sound to play it solo. Ambient tracks loop until you stop or choose another sound.</p>
+  <section aria-label="Sounds"></section>
+  <button id="stop">Stop all</button>
+  <output></output>
+</main>
+<script>
+  if (location.protocol === 'file:') {
+    location.replace('./dist/sound-test.html')
+  } else {
+    import('./src/ui/soundTest.ts')
+  }
+</script>
+</html>

@@ -1044,7 +1044,8 @@ function advance(delta: number) {
   const effects = run.beams.length > 0 || run.ships.some((u) => u.rotation || u.weapons.length)
   const power = run.ships.map(u => [u.e, u.shield, u.charge])
   let submitted = false
-  const shots = run.shotsFired
+  run.firingTypes.length = 0
+  const fleet = run.ships
   const previousCount = commentary.length
   let before = run.ships
   advanceBattle(run, n, {
@@ -1062,7 +1063,10 @@ function advance(delta: number) {
     reply: (view, reply) => recordReply(reply, undefined, view.crew),
   })
   const losses = previousCount !== commentary.length
-  if (run.shotsFired > shots) sound.fire(run.shotsFired - shots, Boolean(portraitIndex))
+  if (run.firingTypes.length) sound.volley(run.firingTypes, Boolean(portraitIndex))
+  if (fleet.length !== run.ships.length) {
+    for (const ship of fleet) if (!ship.hull) sound.explode(ship.type)
+  }
   const draft = run.crew.commander?.draft ?? ''
   const edited = !spectator && input.readOnly && input.value !== draft
   if (edited) input.value = draft

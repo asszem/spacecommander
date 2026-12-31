@@ -16,7 +16,7 @@ import assert from 'node:assert/strict'
 import type { AddressInfo } from 'node:net'
 const server = createServer(async (req, res) => {
   const file =
-    req.url?.split('?')[0] === '/arena/' ? 'index.html' : req.url?.match(/^\/arena\/(favicon\.svg|assets\/[\w.-]+)$/)?.[1]
+    req.url?.split('?')[0] === '/arena/' ? 'index.html' : req.url?.match(/^\/arena\/(sound-test\.html|favicon\.svg|assets\/[\w.-]+)$/)?.[1]
   try {
     if (!file) throw Error()
     const data = await readFile('dist/' + file)

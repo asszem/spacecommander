@@ -181,7 +181,10 @@ export function resolveWeapons(run: Run) {
     return [{ u, shot, d, contact: lane(run, u, d) }]
   })
   if (!shots.length) return
-  run.shotsFired += shots.length
+  for (const { u } of shots) {
+    if (run.firingTypes.length >= 4) break
+    run.firingTypes.push(u.type)
+  }
   const progress = movementProgress(run)
   const pose = (u: Pilot) => {
     const f = progress.get(u) ?? 0

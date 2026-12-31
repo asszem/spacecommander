@@ -1,13 +1,6 @@
 # For Human Usage - AI agents do not touch this file
 ANDRÁS DO NOT BASSZ EL MORE TOKEN for UI amíg a gameplay FOS!
 
-fix(UI): review the available player color options and replace them to have a set of 10 discting color in respect to each other. Find a colorset that dont have similar colors
-fix: in chat header, have the player type icon the same color as the player
-fix(UI): the seed has a second row, it should be fit into one row, you can change font size to fit, seed number will be most likely copied anyways
-fix(ui): remove "laser starts ful" label, move asteroids and clustering in one row and below the ship composition as it is not as important.
-
-feat(sound): add ship explosion sounds
-feat(ui): explosion effects, ship damage and degradation on ship icon and even background marker, and destroyed ship persistent derbis
 
 feat(music): rewrite music during simulation to be a much more faster, energetic it should also basic context awarenes, when there are lot of fireing and destroying then make it faster, more dynamic, when game is relaxed, the music should follow
 

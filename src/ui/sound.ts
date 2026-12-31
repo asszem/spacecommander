@@ -60,10 +60,13 @@ export function soundControl(button: HTMLButtonElement, warn: (message: string) 
   return {
     update(run: Run, dialog: boolean) {
       const running = !run.paused && !dialog
-      active()?.mix(running, running && run.ships.some((ship) => ship.action?.move))
+      active()?.mix(running)
     },
-    fire(count: number, pigs: boolean) {
-      active()?.fire(count, pigs)
+    volley(types: Run["firingTypes"], pigs: boolean) {
+      active()?.volley(types, pigs)
+    },
+    explode(type?: string) {
+      active()?.explode(type, 0.045)
     },
     message() {
       active()?.message()

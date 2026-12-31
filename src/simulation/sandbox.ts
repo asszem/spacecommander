@@ -191,8 +191,8 @@ export class Run extends Players {
   systems = {...ships}
   laser = {...rules}
   nextShot = 1
-  // Counts emissions even if a large advance expires the visual beams. Never persisted.
-  shotsFired = 0
+  // Transient emissions survive advances that expire the visual beams.
+  firingTypes: (string | undefined)[] = []
   wrecks: { i: number; at: number; owner: number }[] = []
   beams: Beam[] = []
   asteroids: Record<number,number> = {}
