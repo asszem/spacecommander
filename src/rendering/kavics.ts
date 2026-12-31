@@ -8,8 +8,12 @@ import seated from '../../assets/pigs/pig4.webp'
 export const portraits = [face, side, photo, seated].map((url) => ({ url, image: new Image() }))
 export type Portrait = typeof portraits[number]
 
+export function playerSlot(roster: Roster, owner: number) {
+  return orderedSlots(roster).findIndex(slot => 'id' in slot && slot.id === owner)
+}
+
 export function playerPortrait(roster: Roster, owner: number) {
-  const index = orderedSlots(roster).findIndex(slot => 'id' in slot && slot.id === owner)
+  const index = playerSlot(roster, owner)
   return portraits[index % portraits.length]
 }
 
@@ -17,8 +21,9 @@ export function drawPortrait(c: CanvasRenderingContext2D, { url, image }: Portra
   // Fill the inside of the ring without covering its outline.
   c.save()
   c.beginPath()
-  c.arc(0, 0, 0.785, 0, Math.PI * 2)
+  c.arc(0, 0, 0.62, 0, Math.PI * 2)
   c.clip()
+  c.scale(0.79, 0.79)
   c.imageSmoothingQuality = 'high'
   if (url === side) {
     c.translate(0, 0.18)

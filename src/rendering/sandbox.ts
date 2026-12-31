@@ -3,38 +3,38 @@ import type { VisibleRoute } from './routeWave'
 import { drawRouteWaves, gridLights } from './grid'
 import { asteroid } from './asteroid'
 import { view } from '../config'
-import { drawPortrait, playerPortrait, type Portrait } from './kavics'
+import { drawPortrait, playerSlot, portraits, type Portrait } from './kavics'
 import { aim, lane } from '../simulation/lasers'
 import { drawBeams, drawCharge, drawCrosshair, drawTargetLine } from './laser'
 import { movementProgress } from './movement'
 import { drawOrderLabels, drawOrderRoutes, patrolArrow } from './orderMap'
 import type { MappedOrder } from '../commands/orderMap'
 import { cells, type Cell } from '../board'
-import { backdrop, base, boardPoint, ownerColor, ctx as c, dot, line, playerColor, selectionGlow, silhouettes } from './arena'
+import { backdrop, base, boardPoint, ownerColor, ctx as c, dot, line, playerColor, selectionGlow, hulls } from './arena'
 import { trace, type Pilot, type Run } from '../simulation/sandbox'
 import type { Preview } from '../commands/sandbox'
-const hull = new Path2D(silhouettes[0])
-function shipIcon(ink: string, heading: number, pig?: Portrait) {
+function shipIcon(ink: string, heading: number, hull: Path2D, pig?: Portrait, highlight?: string) {
   c.save()
+  dot(0, 0, 0.81, ink)
+  c.strokeStyle = highlight ?? '#071326'
+  c.lineWidth = highlight ? 0.075 : 0.035
+  c.stroke()
   if (pig) {
     drawPortrait(c, pig, heading, ink)
   } else {
     c.rotate(Math.PI / 2 - heading)
     c.scale(0.008, 0.008)
-    c.strokeStyle = backdrop(ink)
-    c.lineWidth = 5
-    c.stroke(hull)
-    c.fillStyle = ink
+    c.fillStyle = backdrop(ink)
     c.fill(hull)
   }
   c.restore()
 }
 
-function drawId(id: string, ink: string, grouped = false) {
+function drawId(id: string, ink: string, grouped = false, outline = backdrop(ink)) {
   c.textAlign = 'center'
   c.textBaseline = 'middle'
   c.font = 'bold .46px system-ui'
-  c.strokeStyle = backdrop(ink)
+  c.strokeStyle = outline
   c.lineWidth = 0.11
   c.lineJoin = 'round'
   const labelY = grouped ? -0.68 : -0.58
@@ -60,9 +60,12 @@ export function boardEntity(run: Run, event: MouseEvent, cell: Cell) {
 type EditorPreview = { player?: number | null; from?: number; blocked: boolean }
 
 export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrder[] = [], useProfiles = false, editing?: EditorPreview) {
-  function icon(owner: number) {
-    const portrait = useProfiles ? playerPortrait(run.roster, owner) : undefined
-    return portrait?.image.naturalWidth ? portrait : undefined
+  function icon(owner: number, heading: number, highlight?: string) {
+    const slot = playerSlot(run.roster, owner)
+    const portrait = useProfiles ? portraits[slot % portraits.length] : undefined
+    const pig = portrait?.image.naturalWidth ? portrait : undefined
+    shipIcon(ownerColor(owner), heading, hulls[slot % hulls.length], pig, highlight)
+    return pig
   }
   base([], [])
   movingPositions.clear()
@@ -212,7 +215,6 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
     const { x, y } = pos
     c.save()
     c.translate(x, y)
-    const pig = icon(u.owner)
     const own = u.owner === run.active
     const id = editing ? u.id : run.label(u)
     const ink = ownerColor(u.owner)
@@ -225,14 +227,12 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
       c.lineWidth = 0.065
       c.stroke()
     }
-    dot(0, 0, 0.81, '#08182dea')
-    c.strokeStyle = sender ? '#ffe378' : own && (u.report || firing.has(u)) ? '#ff9672' : preview.u === u || preview.follow ? '#ffe09b' : ink
-    c.lineWidth = 0.05
-    c.stroke()
-    if(own)drawCharge(u)
-    shipIcon(ink, Math.PI * u.facing / (3 * run.laser.rotation), pig)
+    const highlight = sender ? '#ffe378' : own && (u.report || firing.has(u)) ? '#ff9672'
+      : preview.u === u || preview.follow ? '#ffe09b' : undefined
+    const pig = icon(u.owner, Math.PI * u.facing / (3 * run.laser.rotation), highlight)
+    if (own) drawCharge(u)
     const groups = own ? [...run.groups].filter(([, g]) => g.members.includes(id)).map(([key]) => key) : []
-    drawId(id, ink, groups.length > 0)
+    drawId(id, pig ? '#ffffff' : backdrop(ink), groups.length > 0, pig ? '#071326' : ink)
     if (groups.length) {
       const label = groups.join(' ')
       c.font = 'bold .29px system-ui'
@@ -244,21 +244,23 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
       [-0.62,u.hull/run.systems.hull,u.hull<=run.systems.hull/4?'#ff785f':'#88f2b0'],
       [0.62,u.shield/(run.systems.shield || 1),'#71bcff'],
     ] as const) {
-      c.fillStyle = '#283647'
+      c.fillStyle = '#081424'
+      c.fillRect(x - 0.09, -0.36, 0.18, 0.72)
+      c.fillStyle = '#374962'
       c.fillRect(x-0.052,-0.32,0.104,0.64)
       c.fillStyle = color
       c.fillRect(x-0.052,0.32-fraction*0.64,0.104,fraction*0.64)
     }
     c.font = 'bold .4px system-ui'
-    c.fillStyle = u.e <= 5 ? '#ff9672' : '#edf6ff'
     const scanned = preview.sensorContact?.id === id
     if (own || scanned) {
       const energy = scanned || u.weapons.length || u.charge ? u.e + ' | ' + u.charge : String(u.e)
-      const energyY = pig ? 0.73 : 0.56
-      if (pig) {
-        c.strokeStyle = '#08182d'
-        c.strokeText(energy, 0, energyY, 1.32)
-      }
+      const energyY = 0.58
+      const low = u.e <= 5
+      c.strokeStyle = pig || low ? '#071326' : ink
+      c.lineWidth = 0.095
+      c.strokeText(energy, 0, energyY, 1.32)
+      c.fillStyle = low ? '#ff9672' : pig ? '#fff' : backdrop(ink)
       c.fillText(energy, 0, energyY, 1.32)
     }
     c.restore()
@@ -320,12 +322,7 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
     if (!editing.blocked) {
       c.globalAlpha = 0.75
       if (editing.player) {
-        const ink = ownerColor(editing.player)
-        dot(0, 0, 0.81, '#08182d')
-        c.strokeStyle = ink
-        c.lineWidth = 0.07
-        c.stroke()
-        shipIcon(ink, 0, icon(editing.player))
+        icon(editing.player, 0)
       } else {
         const serial = editing.from === undefined
           ? (run.layout.lastRock ?? run.layout.rocks.length) + 1

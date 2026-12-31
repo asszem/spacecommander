@@ -25,7 +25,7 @@ In [Pages settings](https://github.com/asszem/vimcommander/settings/pages), set 
 
 The four player slots start enabled with distinct colors. **Ready** or **Escape** returns to chat and leaves the game paused. Press **Shift+Space** to resume.
 
-Each player sees their own S1 and other players’ ships as numbered contacts. Colors follow owners. Try `S1NFC1`, switch using the player buttons or `Player Anna`, then move Anna’s S1. Both crews continue operating on one shared clock. With multiple players, `Player Anna Maria rename` changes the active player’s name to Anna Maria. See the [command reference](docs/commands.md) for matching, privacy and shortcuts.
+Each player sees their own S1 and other players’ ships as numbered contacts. Each player has a distinct ship silhouette and a circle filled with their color. In guinea pig mode, a thick ring shows the same color around the portrait. Try `S1NFC1`, switch using the player buttons or `Player Anna`, then move Anna’s S1. Both crews continue operating on one shared clock. With multiple players, `Player Anna Maria rename` changes the active player’s name to Anna Maria. See the [command reference](docs/commands.md) for matching, privacy and shortcuts.
 
 Reload restores the active player and private channels. Restart keeps the roster, starting ships and contact numbers. New slots default to Human. Older rosters update Captain and numbered Player placeholders in their original slots once, unless a name conflicts. Custom names and colors stay intact.
 

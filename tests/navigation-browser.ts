@@ -879,7 +879,7 @@ try {
   assert.deepEqual((await state()).groups, savedFleet.groups)
   assert.deepEqual((await state()).ships, savedFleet.ships)
   assert.equal((await state()).phase, 'paused')
-  const hullColors = async () => {
+  const shipBackgrounds = async () => {
     const board = await import('../src/board')
     const positions = (await state()).ships.map(({ i }: { i: number }) => board.cells[i])
     return page
@@ -887,20 +887,21 @@ try {
       .evaluate((canvas: HTMLCanvasElement, points: { x: number; y: number }[]) => {
         const ctx = canvas.getContext('2d')!
         return points.map((point) => {
-          const { x, y } = ctx.getTransform().transformPoint(point)
+          // Sample between the central silhouette and the shield gauge.
+          const { x, y } = ctx.getTransform().transformPoint({ x: point.x + 0.46, y: point.y + 0.2 })
           return Array.from(ctx.getImageData(x, y, 1, 1).data.slice(0, 3))
         })
       }, positions)
   }
   const ownerInk = [85, 232, 253]
-  assert.deepEqual(await hullColors(), [ownerInk, ownerInk])
+  assert.deepEqual(await shipBackgrounds(), [ownerInk, ownerInk])
   const unselected = await mapImage()
   await input.fill('g1')
   assert.notEqual(await mapImage(), unselected)
   await page.locator('canvas').screenshot({ path: '/tmp/space-group-highlight.png' })
   assert.match(await details.innerText(), /Status.*Navigation.*Weapons.*Management/s)
   const highlighted = await mapImage()
-  assert.deepEqual(await hullColors(), [ownerInk, ownerInk])
+  assert.deepEqual(await shipBackgrounds(), [ownerInk, ownerInk])
   assert.equal(await recognized.textContent(), "G1 'Blue Fleet'")
   await input.fill('gBlue')
   assert.equal(await mapImage(), highlighted)
@@ -920,7 +921,7 @@ try {
   assert.match(await page.innerText(received), /G3 Navigation Follow S2/)
   await send('g3Md')
   await send('S2ML, G1MaS1, G7Mas2')
-  const [g1, g7] = await hullColors()
+  const [g1, g7] = await shipBackgrounds()
   assert.deepEqual(g1, ownerInk)
   assert.deepEqual(g1, g7)
   await send('G7Md, g4Mas2nBlue Star')
@@ -1219,7 +1220,7 @@ try {
   await place(2, 'ship')
   for (const offset of [-3, -2, -1, 1, 3, 4]) await place(offset, 'ship')
   await send('G1MAS2, G2MAS3, G3MAS4, G4MAS5, G5MAS6, G6MAS7, G7MAS8')
-  const [solo, ...shades] = await hullColors()
+  const [solo, ...shades] = await shipBackgrounds()
   assert.deepEqual(solo, [85, 232, 253])
   for (const shade of shades) assert.deepEqual(shade, solo)
   await centeredGame(page)

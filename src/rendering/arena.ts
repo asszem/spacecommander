@@ -131,7 +131,7 @@ export const silhouettes = [
   'M0 -48L36 -4L30 24L-30 24L-36 -4Z',
   'M0 -50L17 2L42 -22L27 36L-27 36L-42 -22L-17 2Z',
 ]
-const hulls = silhouettes.map((x) => new Path2D(x))
+export const hulls = silhouettes.map((x) => new Path2D(x))
 export function ship(
   s: Unit,
   selected = false,
