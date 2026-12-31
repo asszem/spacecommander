@@ -32,7 +32,7 @@ Type a **space immediately before an alias**. For example, type `S1` and press *
 | `:alias` | List this crew’s aliases and expansions. |
 | `:alias remove F` | Delete F. Removing an override leaves the alias unset. |
 
-H shows hex numbers. To fire at a hex, use `S1WFH42`. Group travel policies still apply. Use `S1H` or `S1 Help` for Help while the default H alias is active.
+H shows hex numbers for human players. While watching an AI player, hex numbers stay hidden and the overlay shortcuts leave your preference unchanged. To fire at a hex, use `S1WFH42`. Group travel policies still apply. Use `S1H` or `S1 Help` for Help while the default H alias is active.
 
 Custom aliases work inside commands too. For example, `S1H :alias X` stores H. Then `S1NT X42` expands to `S1NTH42`. With F set to WFFT, `S1WF F` expands to `S1WFWFFT`, which is invalid and cannot execute. The parser checks the expanded command and still requires all arguments. History records the expanded order.
 

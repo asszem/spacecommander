@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { battle } from '../scripts/deathmatch'
+import { battle, scenarios, simulate } from '../scripts/deathmatch'
 import { advanceBattle, outcome, start } from '../src/ai/commander'
 import { editAI } from '../src/ai/editor'
 import { decide, observe } from '../src/ai/pursuit'
@@ -15,6 +15,15 @@ function send(view: Run, text: string, queue = false) {
   for (const key of text) assert.equal(editAI(view, key), true)
   return editAI(view, queue ? 'Shift+Enter' : 'Enter')
 }
+
+test('AI ships keep moving more often than firing, including in an open firing lane', () => {
+  for (const layout of Object.values(scenarios)) {
+    const report = simulate(battle('42', layout), false, 60000)
+    assert.equal(report.rejected, 0)
+    assert.ok(report.shots > 0)
+    assert.ok(report.moves > report.shots, JSON.stringify(report))
+  }
+})
 
 test('live deathmatch reproduces commands, damage and victory across observation, speed, frames and save', () => {
   function replay(frame: number, owner: number, reload = false) {
@@ -34,10 +43,10 @@ test('live deathmatch reproduces commands, damage and victory across observation
     advanceBattle(run, 755, hooks)
     assert.ok(run.crew.commander?.draft)
     if (reload) run = decodeRun(encodeRun(run), structuredClone(run.layout))
-    while (run.now < 60000 && !run.paused) advanceBattle(run, frame, hooks)
+    while (run.now < 150000 && !run.paused) advanceBattle(run, frame, hooks)
     assert.equal(run.active, owner)
     assert.equal(outcome(run), 1)
-    assert.equal(run.now, 50929)
+    assert.equal(run.now, 138940)
     for (const u of run.ships) assert.ok([u.e, u.charge, u.shield, u.hull].every(Number.isInteger))
     return events
   }
@@ -173,8 +182,16 @@ test('empty maps, allies, obstructions, disabled guns and multiple ships', () =>
   assert.notEqual(blocked.ships[0].p.i, 16)
 })
 
-test('typing profile rejects invalid ranges and probabilities', () => {
-  for (const patch of [{ think: [900, 300] }, { key: [0, 1] }, { typoChance: -1 }, { mixed: 0.6 }])
+test('commander profile rejects invalid ranges and probabilities', () => {
+  for (const patch of [
+    { think: [900, 300] },
+    { key: [0, 1] },
+    { moveChance: 1.1 },
+    { travelLength: 0 },
+    { travelLength: 1.5 },
+    { typoChance: -1 },
+    { mixed: 0.6 },
+  ])
     assert.throws(() => validateCommander({ ...ai.commander, ...patch }))
 })
 
@@ -187,7 +204,7 @@ test('inherited aiming and route alerts are answered before repeated fire', () =
     run.players[1].control = 'human'
     assert.ok(send(run, command))
     const orders: string[] = []
-    advanceBattle(run, 15000, {
+    advanceBattle(run, 45000, {
       submitted(view, text, accepted) {
         assert.ok(accepted)
         assert.equal(view.active, 1)

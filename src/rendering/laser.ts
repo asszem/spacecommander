@@ -38,7 +38,6 @@ export function drawBeams(run: Run) {
     line(from, to, '#fffada', 0.052)
     dot(from.x, from.y, 0.115, '#fff9c1')
     if (b.hit) {
-      dot(to.x, to.y, 0.27, '#fffacd')
       c.beginPath()
       c.arc(to.x, to.y, (b.killed ? 0.75 : 0.45) + (reduced.matches ? 0 : t * 0.5), 0, 2 * Math.PI)
       c.strokeStyle = b.killed ? '#ff674e' : '#ffb859'
@@ -47,14 +46,14 @@ export function drawBeams(run: Run) {
       if (b.damage) {
         c.translate(to.x, to.y + (to.r === 0 ? 1.27 : -1.02))
         c.scale(1 / 32, 1 / 32)
-        c.font = 'bold 18px system-ui'
+        c.font = 'bold 16px system-ui'
         c.textAlign = 'center'
         c.textBaseline = 'middle'
         c.lineWidth = 4
         c.strokeStyle = '#130d16'
         c.fillStyle = '#ffba8d'
         const loss = b.hull === undefined ? '−' + b.damage :
-          [b.absorbed && '−'+b.absorbed+' shield', b.hull && '−'+b.hull+' hull'].filter(Boolean).join(' · ')
+          [b.absorbed && '−'+b.absorbed+' shield', b.hull && '−'+b.hull+' hull'].filter(Boolean).join(' | ')
         c.strokeText(loss, 0, 0)
         c.fillText(loss, 0, 0)
       }

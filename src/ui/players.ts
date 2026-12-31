@@ -96,7 +96,7 @@ export function playerControls(
         })
         return button
       }
-      name.after(mode())
+      name.before(mode())
       name.minLength = playerNameLength.min
       name.maxLength = playerNameLength.max
       name.style.setProperty('--name-width', name.maxLength + 'ch')
@@ -128,7 +128,7 @@ export function playerControls(
         name.value = name.value.trim()
         if (name.value !== slot.name) {
           slot.name = name.value
-          name.nextElementSibling!.replaceWith(mode())
+          name.previousElementSibling!.replaceWith(mode())
           tool.setAttribute('aria-label', slot.name)
           edited()
         }

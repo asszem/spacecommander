@@ -1,5 +1,7 @@
 {
   "commander": {
+    "moveChance": 0.7,
+    "travelLength": 5,
     "think": [300, 900],
     "key": [60, 140],
     "pause": [50, 250],

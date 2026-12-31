@@ -1,4 +1,4 @@
-import { distance, rays } from '../board'
+import { distance, random, rays, type Cell } from '../board'
 import { lane, axes } from '../simulation/lasers'
 import { replyLabel } from '../commands/replies'
 import type { Run } from '../simulation/sandbox'
@@ -34,18 +34,51 @@ export function observe(run: Run) {
     at: r.at,
     choices: [...r.choices],
     weapon: !!r.weapon,
+    blockedGoal: !!r.order.goal && !!run.obstacle(r.order.goal, r.ship),
   }))
-  return { contacts, fleet, alerts }
+  const occupied = new Set([...run.rocks, ...run.ships.map((u) => u.p.i)])
+  return {
+    contacts,
+    fleet,
+    alerts,
+    occupied,
+    profile: run.profile,
+    seed: run.layout.seed,
+    now: run.now,
+  }
 }
 
 type View = ReturnType<typeof observe>
 export type Intent = {
   ship: string
-  action: 'fire' | 'pursue' | 'follow' | 'reply'
+  hex?: number
+  action: 'travel' | 'fire' | 'pursue' | 'follow' | 'reply'
   target: string
   reply?: string
   at?: number
   reason: string
+}
+
+// Prefer a full run along an open ray, ending in a new firing lane.
+function maneuver(view: View, from: Cell, target: Cell) {
+  let best: Cell | undefined
+  let score = -Infinity
+  for (const ray of rays[from.i]) {
+    for (const p of ray.slice(0, view.profile.travelLength)) {
+      if (view.occupied.has(p.i)) break
+      const aligned = rays[p.i].some((line) => line.includes(target))
+      const value =
+        distance(from, p) +
+        (aligned ? view.profile.travelLength : 0) -
+        distance(p, target) / 2 +
+        random(view.seed, view.now, from.i, p.i)
+      if (value > score) {
+        best = p
+        score = value
+      }
+    }
+  }
+  return best
 }
 
 export function decide(view: View, cursor: number): Intent | undefined {
@@ -54,9 +87,13 @@ export function decide(view: View, cursor: number): Intent | undefined {
   for (const u of fleet) {
     const alert = view.alerts.find((a) => a.ship === u.id)
     if (alert) {
-      const reply = (alert.weapon ? ['Follow', 'Cancel'] : ['Navigate', 'Stop', 'Cancel', 'Follow']).find(
-        (c) => alert.choices.includes(c),
-      )
+      // Rerouting cannot help when another ship is parked on the destination.
+      const choices = alert.weapon
+        ? ['Follow', 'Cancel']
+        : alert.blockedGoal
+          ? ['Cancel', 'Navigate']
+          : ['Navigate', 'Stop', 'Cancel', 'Follow']
+      const reply = choices.find((c) => alert.choices.includes(c))
       if (reply)
         return {
           ship: u.id,
@@ -75,6 +112,19 @@ export function decide(view: View, cursor: number): Intent | undefined {
     )
     const ready = !!(u.charge && u.systems.Weapons && !u.pending.length)
     const shot = targets.find((c) => u.clear.includes(c.id))
+    const move = !ready || !shot || random(view.seed, view.now, u.p.i, 'move') < view.profile.moveChance
+    if (move && u.systems.Engines && u.systems.Weapons && (!u.route.length || u.held)) {
+      const destination = maneuver(view, u.p, targets[0].p)
+      if (destination)
+        return {
+          ship: u.id,
+          action: 'travel',
+          target: targets[0].id,
+          hex: destination.i + 1,
+          reason:
+            u.id + ' is moving to H' + (destination.i + 1) + ' to reposition against ' + targets[0].id + '.',
+        }
+    }
     if (ready && shot)
       return {
         ship: u.id,
@@ -102,6 +152,13 @@ export function viable(view: View, intent: Intent) {
         a.ship === u.id && a.ref === intent.target && a.at === intent.at && a.choices.includes(intent.reply!),
     )
   if (!view.contacts.some((c) => c.id === intent.target)) return false
+  if (intent.action === 'travel')
+    return !!(
+      u.systems.Engines &&
+      (!u.route.length || u.held) &&
+      intent.hex &&
+      !view.occupied.has(intent.hex - 1)
+    )
   if (intent.action === 'fire')
     return !!(u.charge && u.systems.Weapons && !u.pending.length && u.clear.includes(intent.target))
   return !!(
@@ -121,6 +178,7 @@ export function spell(intent: Intent, form: number) {
     const label = replyLabel(intent.reply!)
     return target + (form === 0 ? label[0] : ' ' + label)
   }
+  if (action === 'travel') return ship + ['NT', ' Nav Tra ', ' Navigation Travel '][form] + 'H' + intent.hex
   const verb = {
     fire: ['WF', ' Wea Fir ', ' Weapons Fire '],
     pursue: ['FF', ' Fol ', ' Follow and Fire '],

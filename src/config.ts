@@ -90,8 +90,9 @@ export function validateCommander(profile: typeof ai.commander) {
     check('ai', 'commander.' + key, Array.isArray(range) && range.length === 2 &&
       range.every(n => Number.isSafeInteger(n) && n > 0 && n <= 60000) && range[0] <= range[1])
   }
-  for (const key of ['pauseChance', 'typoChance', 'compact', 'mixed'] as const)
+  for (const key of ['moveChance', 'pauseChance', 'typoChance', 'compact', 'mixed'] as const)
     check('ai', 'commander.' + key, Number.isFinite(profile[key]) && profile[key] >= 0 && profile[key] <= 1)
+  check('ai', 'commander.travelLength', Number.isSafeInteger(profile.travelLength) && profile.travelLength > 0)
   check('ai', 'commander spelling', profile.compact + profile.mixed <= 1)
 }
 

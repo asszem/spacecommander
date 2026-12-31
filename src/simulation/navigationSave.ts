@@ -114,6 +114,7 @@ export function encodeRun(run: Run) {
     layout: run.layout,
     now: run.now,
     paused: run.paused,
+    awaitingStart: run.awaitingStart,
     ships,
     ...(run.crews.size === 1
       ? encodeCrew(run.crew)
@@ -211,11 +212,13 @@ export function decodeRun(raw: string, layout: Layout) {
     run.systems = data.systems
   }
   if (data.profile !== undefined) {
-    validateCommander(data.profile)
-    run.profile = data.profile
+    const profile = { moveChance: run.profile.moveChance, travelLength: run.profile.travelLength, ...data.profile }
+    validateCommander(profile)
+    run.profile = profile
   }
   run.now = data.now
   run.paused = data.paused
+  run.awaitingStart = data.awaitingStart === true && run.paused && run.now === 0
   const ids = new Set(layout.ships.map(identity))
   if (data.rules >= 6) {
     validate({ ...defaults, rules: data.laser })

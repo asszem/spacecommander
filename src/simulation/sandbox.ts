@@ -175,6 +175,7 @@ export class Run extends Players {
   profile = structuredClone(ai.commander)
   now = 0
   paused = false
+  awaitingStart = false
   completedOrders = 0
   systems = {...ships}
   laser = {...rules}

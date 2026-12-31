@@ -19,6 +19,8 @@ In [Pages settings](https://github.com/asszem/vimcommander/settings/pages), set 
 
 ## Players and contacts
 
+**Restart game** restores the starting layout and pauses at time zero. Select **START!** or press **Shift+Space** to start playing.
+
 **New Game** opens an empty map with fresh numbering, keeping player settings and speed. **Game Setup** pauses the current game for live editing. Select a player or **Asteroids**, then left-click empty hexes to place objects or right-click any ship or asteroid to remove it. The cursor previews placement in the selected color. Drag any ship or asteroid onto a free hex to move it. Setup hides hex numbers and restores your display preference on close. Edits apply immediately to both play and restart. Outside setup, right-click a free hex for quick placement.
 
 The four player slots start enabled with distinct colors. **Ready** or **Escape** returns to chat and leaves the game paused. Press **Shift+Space** to resume.

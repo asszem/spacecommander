@@ -93,6 +93,16 @@
   background: #deeaf4;
   object-fit: cover;
 }
+#roster .setup-card img { border: 2px solid var(--player-color); }
+#roster .control-mode {
+  display: grid;
+  place-items: center;
+  padding: 2px;
+}
+#roster .control-mode svg {
+  width: 24px;
+  height: 24px;
+}
 .player-details {
   grid-column: 2;
   grid-row: 1;

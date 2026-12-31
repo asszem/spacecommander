@@ -1,4 +1,4 @@
-import { random } from '../board'
+import { cells, random } from '../board'
 import { parse } from '../commands/sandbox'
 import { editAI, type Editor } from './editor'
 import { forIssuer, type Delivery } from '../commands/submission'
@@ -57,7 +57,8 @@ export function validCommander(s: Commander, now: number) {
     (!i ||
       (/^S\d+$/.test(i.ship) &&
         /^[CA]\d+$/.test(i.target) &&
-        ['fire', 'pursue', 'follow', 'reply'].includes(i.action) &&
+        (i.action !== 'travel' || (Number.isSafeInteger(i.hex) && !!cells[i.hex! - 1])) &&
+        ['travel', 'fire', 'pursue', 'follow', 'reply'].includes(i.action) &&
         typeof i.reason === 'string' &&
         (i.action !== 'reply' || (typeof i.reply === 'string' && Number.isSafeInteger(i.at))) &&
         [0, 1, 2].some((form) => spell(i, form) === s.planned)))

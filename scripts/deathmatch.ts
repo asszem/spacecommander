@@ -30,7 +30,9 @@ export function simulate(run: Run, trace = false, limit = 180000) {
   const { seed } = run.layout
   let lastPenetration = 0
   const seen = new Set<Beam>()
-  let commands = 0,
+  const positions = new Map(run.ships.map((u) => [u, u.p]))
+  let moves = 0,
+    commands = 0,
     rejected = 0,
     damage = 0,
     friendlyFire = 0,
@@ -44,6 +46,10 @@ export function simulate(run: Run, trace = false, limit = 180000) {
         if (trace) console.log(view.now, view.active, text, accepted)
       },
     })
+    for (const ship of run.ships) {
+      if (positions.get(ship) !== ship.p) moves++
+      positions.set(ship, ship.p)
+    }
     for (const b of run.beams)
       if (!seen.has(b)) {
         seen.add(b)
@@ -79,6 +85,7 @@ export function simulate(run: Run, trace = false, limit = 180000) {
     duration: run.now,
     commands,
     rejected,
+    moves,
     shots: seen.size,
     damage,
     friendlyFire,

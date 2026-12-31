@@ -201,7 +201,9 @@ const setup = playerControls(() => run, () => pause(true, ''), () => {
   prepareCrews()
   run.crew.history.push({
     sender: firstOfficer,
-    ack: 'The game is paused. Select Resume or press Shift+Space to continue.',
+    ack: run.awaitingStart
+      ? 'The game is paused. Select START! or press Shift+Space to begin.'
+      : 'The game is paused. Select Resume or press Shift+Space to continue.',
   })
   previous = performance.now()
   refresh()
@@ -273,8 +275,10 @@ function renderChat(latest = false) {
     chat.scrollTop = chat.scrollHeight
   }
 }
-function hexesVisible() {
-  return showHexes || preview.overlay || (!direct && hexPrefix.test(input.value))
+function boardPreview() {
+  if (run.player.control === 'ai')
+    return { ...preview, overlay: false, fireHexes: undefined, path: undefined, match: undefined }
+  return showHexes || (!direct && hexPrefix.test(input.value)) ? { ...preview, overlay: true } : preview
 }
 const kavics = el('kavics')
 let portraitIndex = 0
@@ -298,7 +302,7 @@ function paint() {
   const editor = setup.active ? setup.preview : undefined
   draw(
     run,
-    editor ? { text: '' } : hexesVisible() ? { ...preview, overlay: true } : preview,
+    editor ? { text: '' } : boardPreview(),
     editor?.hover,
     editor ? [] : mapped,
     Boolean(portraitIndex),
@@ -420,10 +424,12 @@ function refresh() {
   showCommanders(run, watch, toggleControl)
   const latest = run.events.length > 0
   prepareCrews()
-  el('playback-action').textContent = run.paused ? 'Resume' : 'Pause'
+  const action = !run.paused ? 'Pause' : run.awaitingStart ? 'START!' : 'Resume'
+  el('playback-action').textContent = action
+  execute.classList.toggle('awaiting-start', run.awaitingStart)
   execute.dataset.paused = String(run.paused)
   document.body.classList.toggle('paused', run.paused)
-  execute.title = run.paused ? 'Resume (Shift+Space or E then Enter)' : 'Pause (Shift+Space)'
+  execute.title = run.paused ? action + ' (Shift+Space or E then Enter)' : 'Pause (Shift+Space)'
   interpret()
   renderChat(latest)
 }
@@ -448,6 +454,7 @@ function pause(value: boolean, message = value ? 'The simulation paused.' : 'The
   lastResult = message
   cycle = []
   if (value && !run.paused) rotateTagline(el('tagline'))
+  if (!value) run.awaitingStart = false
   run.paused = value
   saveProgress(run, add)
   previous = performance.now()
@@ -456,6 +463,7 @@ function pause(value: boolean, message = value ? 'The simulation paused.' : 'The
   input.focus()
 }
 function toggleHexes() {
+  if (run.player.control === 'ai') return
   showHexes = !showHexes
   hexNumbers(add, showHexes)
   paint()
@@ -816,7 +824,13 @@ input.form!.onsubmit = (e) => {
   submit(input.value)
 }
 execute.onclick = () => pause(!run.paused)
-el('restart').onclick = () => restart(run.layout)
+el('restart').onclick = () => {
+  const reset = new Run(run.layout)
+  reset.paused = true
+  reset.awaitingStart = true
+  restart(reset.layout, reset)
+  saveProgress(reset, add)
+}
 el('new').onclick = () => {
   restart(emptyGame(run))
   setup.open()
@@ -1021,7 +1035,7 @@ Object.assign(window, {
       phase: run.paused ? 'paused' : 'running',
       time: run.now,
       mapped: mapped.map(({ ship, label, targets }) => ({ ship, label, targets: targets.map((p) => p.i) })),
-      overlay: setup.active ? 0 : preview.fireHexes?.size ?? (hexesVisible() ? cells.length : 0),
+      overlay: setup.active ? 0 : boardPreview().fireHexes?.size ?? (boardPreview().overlay ? cells.length : 0),
       player: run.player.name,
       draft: input.value,
       players: run.players.map((p) => ({

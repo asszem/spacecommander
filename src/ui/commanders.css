@@ -45,6 +45,7 @@ button.control-mode:focus-visible {
   outline-offset: -2px;
 }
 .player-details > div:first-child {
+  gap: 6px;
   display: flex;
   align-items: center;
 }

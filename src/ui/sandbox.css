@@ -286,6 +286,12 @@ input {
   background: #53edac;
   box-shadow: 0 0 14px #39e69b24;
 }
+#execute.awaiting-start {
+  background: #68ffbc;
+  border-color: #cbffe6;
+  box-shadow: 0 0 8px #53edac, 0 0 22px #39e69bcc, 0 0 38px #39e69b80;
+  font-weight: 800;
+}
 #execute[data-paused="true"] > span:first-child {
   border: 0;
   background: currentColor;
