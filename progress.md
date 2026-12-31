@@ -94,3 +94,12 @@ M1 · 006 Phase A
 - Extended the decorative hex lattice to the canvas edges and dimmed its blue lines. Added simulation-timed movement, beam and destruction lights with reduced-motion support. Compared movement with and without reduced motion and inspected a lethal asteroid hit at multiple frames in Chromium.
 
 - Added occasional idle grid sparks and bounded pointer ripples, removed the hover disc, and froze grid effects during pause. Verified the new mouse and pause checks in the full production browser suite.
+
+- Aligned asteroid and ship IDs, centered occupied hex numbers and cached four weathered, rounded asteroid sprites. Inspected both overlay modes and verified the production browser suite.
+
+- Added sticky crew-channel hover selection for ships, contacts and asteroids. Verified draft protection, click deduplication, keyboard continuation, inward pulses and trailing movement lights in Chromium. Production browser suite passed on retry.
+
+- Added directional route waves that fade in place on edits and stronger hex selection dimming. Verified switching routes, prefix filtering and paused comparisons.
+- Added staggered ambient edge lighting, capitalized Object previews and Potato-class asteroid analysis. Verified 247 unit tests, production browser checks, build and lint.
+
+- Verified continuous double-helix route rendering from S1 to H95 after 5.4 seconds. Added a forward-motion regression test and corrected the zero-offset assertion. All 248 tests and production browser checks passed.

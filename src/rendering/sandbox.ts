@@ -1,4 +1,6 @@
-import { gridLights } from './grid'
+import { hexOutline } from './hexOutline'
+import type { VisibleRoute } from './routeWave'
+import { drawRouteWaves, gridLights } from './grid'
 import { asteroid } from './asteroid'
 import { view } from '../config'
 import { drawPortrait, playerPortrait, type Portrait } from './kavics'
@@ -8,7 +10,7 @@ import { movementProgress } from './movement'
 import { drawOrderLabels, drawOrderRoutes, patrolArrow } from './orderMap'
 import type { MappedOrder } from '../commands/orderMap'
 import { cells, type Cell } from '../board'
-import { backdrop, base, ownerColor, ctx as c, dot, line, playerColor, selectionGlow, silhouettes } from './arena'
+import { backdrop, base, boardPoint, ownerColor, ctx as c, dot, line, playerColor, selectionGlow, silhouettes } from './arena'
 import { trace, type Pilot, type Run } from '../simulation/sandbox'
 import type { Preview } from '../commands/sandbox'
 const hull = new Path2D(silhouettes[0])
@@ -28,6 +30,33 @@ function shipIcon(ink: string, heading: number, pig?: Portrait) {
   c.restore()
 }
 
+function drawId(id: string, ink: string, grouped = false) {
+  c.textAlign = 'center'
+  c.textBaseline = 'middle'
+  c.font = 'bold .46px system-ui'
+  c.strokeStyle = backdrop(ink)
+  c.lineWidth = 0.11
+  c.lineJoin = 'round'
+  const labelY = grouped ? -0.68 : -0.58
+  c.strokeText(id, 0, labelY, 1.22)
+  c.fillStyle = ink
+  c.fillText(id, 0, labelY, 1.22)
+}
+
+// During a step, hit-test the ship where it was drawn, not at its departure hex.
+const movingPositions = new Map<Pilot, Cell>()
+
+export function boardEntity(run: Run, event: MouseEvent, cell: Cell) {
+  const { x, y } = boardPoint(event)
+  const ship = run.ships.findLast(u => {
+    const pos = movingPositions.get(u)
+    return pos ? Math.hypot(x - pos.x, y - pos.y) <= .81 : u.p === cell
+  })
+  if (ship) return { ship, id: run.label(ship) }
+  const rock = run.layout.rocks.indexOf(cell.i)
+  if (rock >= 0 && run.rockEnergy(cell.i)) return { id: run.layout.objectIds![rock] }
+}
+
 type EditorPreview = { player?: number | null; from?: number; blocked: boolean }
 
 export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrder[] = [], useProfiles = false, editing?: EditorPreview) {
@@ -36,6 +65,7 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
     return portrait?.image.naturalWidth ? portrait : undefined
   }
   base([], [])
+  movingPositions.clear()
   // Setup hit tests use the occupied hex, even halfway through a committed step.
   const progress = editing ? new Map<Pilot, number>() : movementProgress(run)
   if (!editing) gridLights(c, run, progress)
@@ -46,9 +76,29 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
     if (!to || !f) return u.p
     return { ...u.p, x: u.p.x + (to.x - u.p.x) * f, y: u.p.y + (to.y - u.p.y) * f }
   }
-  if (preview.fireHexes) {
-    for (const i of preview.fireHexes) dot(cells[i].x, cells[i].y, 0.81, '#62e1ff30')
+  const digits = preview.overlay && preview.match?.startsWith('H') ? preview.match.slice(1) : ''
+  const dimmed = new Set<number>()
+  if (digits || preview.fireHexes || preview.path?.endsWith('Travel Hex') || preview.match === 'H') {
+    // Movement orders cannot use asteroid hexes as waypoints. Lasers can target them.
+    const rocks = new Set(run.rocks)
+    c.save()
+    c.beginPath()
+    for (const cell of cells) {
+      const unavailable = preview.fireHexes ? !preview.fireHexes.has(cell.i) : rocks.has(cell.i)
+      if (!unavailable && String(cell.i + 1).startsWith(digits)) continue
+      dimmed.add(cell.i)
+      hexOutline(c, cell)
+    }
+    c.fillStyle = '#01061265'
+    c.fill()
+    c.restore()
   }
+  if (preview.fireHexes) {
+    for (const i of preview.fireHexes) {
+      if (!dimmed.has(i)) dot(cells[i].x, cells[i].y, 0.81, '#62e1ff30')
+    }
+  }
+  const paths: VisibleRoute[] = [...mapped]
   const inspected = new Set(mapped.map((order) => order.ship))
   for (const u of displayedOrders) {
     const member = preview.groupMembers?.includes(u.id)
@@ -56,6 +106,7 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
       const current = u.queue[0]
       if (current) {
         const { route } = trace(u, [current])
+        paths.push({ start: u.p, route })
         const goal = current.follow ? run.entity(current.follow, u.owner, current.targetKey) : current.goal
         drawOrderRoutes([{
           index: 0, start: u.p, route, blocked: true, patrol: !!current.patrol,
@@ -67,6 +118,7 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
     const order = member ? (preview.memberPreviews ?? preview.batch)?.findLast((item) => item.u === u) : undefined
     const draft = order?.route ?? (preview.u === u && preview.route)
     const { route, edge } = draft ? { route: draft, edge: false } : trace(u, u.queue.slice(0, 1))
+    if (!u.report || draft) paths.push({ start: u.p, route })
     const patrolStart = draft ? (order ?? preview).patrolStart : u.queue[0]?.patrol ? 0 : undefined
     let last = u.p,
       blocked = false
@@ -97,6 +149,7 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
     c.globalAlpha = 1
   }
   drawOrderRoutes(mapped)
+  if (!editing) drawRouteWaves(c, paths)
   // Mark the selected position even when a firing ray would hit an obstruction first.
   function targetPosition(spec: Preview['aim']) {
     if (!spec) return
@@ -146,25 +199,17 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
     const { x, y } = cells[i]
     c.save()
     if (editing?.from === i) c.globalAlpha = 0.4
-    if (preview.overlay) {
-      c.translate(x, y + 0.28)
-      c.scale(0.65, 0.65)
-      c.translate(-x, -y)
-    }
     const id = objects[index]
     asteroid(Number(id.slice(1)), x, y)
-    c.textAlign = 'center'
-    c.font = 'bold .48px system-ui'
-    c.fillStyle = preview.follow ? '#fff39c' : 'white'
-    c.lineWidth = .11
-    c.strokeStyle = '#151627'
-    c.strokeText(id, x, y + .14, 1.1)
-    c.fillText(id, x, y + .14, 1.1)
+    c.translate(x, y)
+    drawId(id, preview.follow ? '#fff39c' : '#ffffff')
     c.restore()
   }
   for (const u of run.ships) {
     if (editing?.from === u.p.i && hover !== u.p) continue
-    const { x, y } = position(u)
+    const pos = position(u)
+    if (pos !== u.p) movingPositions.set(u, pos)
+    const { x, y } = pos
     c.save()
     c.translate(x, y)
     const pig = icon(u.owner)
@@ -186,17 +231,8 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
     c.stroke()
     if(own)drawCharge(u)
     shipIcon(ink, Math.PI * u.facing / (3 * run.laser.rotation), pig)
-    c.textAlign = 'center'
-    c.textBaseline = 'middle'
-    c.font = 'bold .46px system-ui'
-    c.strokeStyle = backdrop(ink)
-    c.lineWidth = 0.11
-    c.lineJoin = 'round'
     const groups = own ? [...run.groups].filter(([, g]) => g.members.includes(id)).map(([key]) => key) : []
-    const labelY = groups.length ? -0.68 : -0.58
-    c.strokeText(id, 0, labelY, 1.22)
-    c.fillStyle = ink
-    c.fillText(id, 0, labelY, 1.22)
+    drawId(id, ink, groups.length > 0)
     if (groups.length) {
       const label = groups.join(' ')
       c.font = 'bold .29px system-ui'
@@ -235,7 +271,7 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
     c.textAlign = 'center'
     c.textBaseline = 'middle'
     const rocks = new Set(run.rocks)
-    const raised = new Set(rocks)
+    const raised = new Set<number>()
     if (preview.waypoints || preview.memberPreviews) {
       for (const draft of preview.memberPreviews ?? [preview])
         for (const point of draft.route ?? []) raised.add(point.i)
@@ -249,16 +285,18 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
     c.lineWidth = 0.6
     const style = view.hexNumbers
     c.shadowColor = style.glowColor
-    c.shadowBlur = 3
     c.lineJoin = 'round'
     for (const p of cells) {
       if (preview.fireHexes && !preview.fireHexes.has(p.i)) continue
-      const hit = preview.match && preview.match.length > 1 && ('H' + (p.i + 1)).startsWith(preview.match)
+      const dim = dimmed.has(p.i)
+      const hit = digits && !dim
+      c.globalAlpha = dim ? .24 : 1
+      c.shadowBlur = dim ? 0 : 3
       c.font = '800 ' + (hit ? style.matchFontSize : style.fontSize) + 'px system-ui'
       const label = String(p.i + 1)
-      const overShip = ships.has(p.i)
-      const y = p.y * 32 - (!overShip && raised.has(p.i) ? 17 : 0)
-      if (overShip || rocks.has(p.i)) {
+      const occupied = ships.has(p.i) || rocks.has(p.i)
+      const y = p.y * 32 - (!occupied && raised.has(p.i) ? 17 : 0)
+      if (occupied) {
         // Trace the digits instead of masking the entire hull with a label box.
         c.save()
         c.shadowBlur = 0

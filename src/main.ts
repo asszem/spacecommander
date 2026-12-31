@@ -37,7 +37,7 @@ import { controls, match, view } from './config'
 import { Run, describe, type Layout, type Report } from './simulation/sandbox'
 import { parse, splitOrders, type Preview } from './commands/sandbox'
 import { at, canvas, updateShipColors } from './rendering/arena'
-import { draw } from './rendering/sandbox'
+import { boardEntity, draw } from './rendering/sandbox'
 import { cells, type Cell } from './board'
 const target = new Target()
 const commandBack = new CommandBack()
@@ -78,6 +78,7 @@ function showSpeed() {
 const preserve = el('preserve-command')
 const execute = el('execute') as HTMLButtonElement
 let run: Run, preview: Preview, hover: Cell | undefined, placement: Cell | undefined
+let hoverId: string | undefined
 let fraction = 0,
   previous = performance.now()
 const bindings = new Map<string, Report | null>()
@@ -128,6 +129,7 @@ function resetInput(channel = '') {
   input.value = ''
   menu.hidden = true
   hover = placement = undefined
+  hoverId = undefined
 }
 function rosterChanged() {
   resetInput()
@@ -798,16 +800,33 @@ el('new').onclick = () => {
   setup.open()
 }
 mouseRedirect(canvas, input, menu)
-canvas.onmousemove = (e) => {
-  if (setup.active) return
-  const p = at(e)
-  if (p !== hover) {
-    hover = p
-    if (p && !run.paused) rippleGrid(p)
+function selectEntity(id: string) {
+  if (direct || picker || !menu.hidden) return false
+  const draft = input.value.trim()
+  if (draft && !/^(?:s(?:hip)?|c|o(?:bject)?)[ -]*\d+$/i.test(draft) && !preview.asteroidId) return false
+  if (input.value !== id) {
+    commandBack.reset()
+    input.value = id
+    input.dispatchEvent(new Event('input'))
   }
+  input.focus({ preventScroll: true })
+  input.setSelectionRange(id.length, id.length)
+  return true
+}
+
+canvas.onmousemove = (e) => {
+  if (setup.active || e.buttons) return
+  const p = at(e)
+  const id = p && boardEntity(run, e, p)?.id
+  if (p === hover && id === hoverId) return
+  hover = p
+  hoverId = id
+  if (p && !run.paused) rippleGrid(p, !!id)
+  if (id) selectEntity(id)
 }
 canvas.onmouseleave = () => {
   hover = undefined
+  hoverId = undefined
 }
 document.onpointerdown = (e) => {
   if (!menu.contains(e.target as Node)) menu.hidden = true
@@ -860,10 +879,10 @@ canvas.onclick = (e) => {
     input.focus()
     return
   }
-  const ship = run.ships.find((u) => u.p === p)
-  const rock = run.rocks.indexOf(p.i)
-  const label = ship && run.label(ship)
-  const entity = label ?? (rock >= 0 ? run.objects[rock] : undefined)
+  const hit = boardEntity(run, e, p)
+  const entity = hit?.id
+  const ship = hit?.ship
+  if (entity && selectEntity(entity)) return
   const id =
     entity &&
     (preview.u || preview.memberPreviews) &&
@@ -872,7 +891,7 @@ canvas.onclick = (e) => {
       ? entity.replace(/^S(\d+)/, 'Ship$1')
       : preview.overlay
         ? 'H' + (p.i + 1)
-        : (label ?? ((preview.follow || (!direct && !input.value.trim())) && rock >= 0 ? run.objects[rock] : undefined))
+        : ship || preview.follow ? entity : undefined
   if (!id) return
   const pos = input.selectionStart ?? 0
   const before = input.value.slice(0, pos)

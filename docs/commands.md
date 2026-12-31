@@ -68,6 +68,8 @@ Each crew has its own S, G and A numbers, named ships and groups, history and al
 
 Type **Contact** or **C** to list other players by name. A unique prefix such as `cand` immediately shows András’s contact IDs. Enter expands it to `Contact András`. If several names match, choose one with Tab and Space. For example, `Contact András` might suggest `C1` and `C3`. This lookup issues no orders.
 
+In the crew channel, hover over a ship, contact or asteroid to put its ID in the command field. Move across empty space to keep the selection, or hover over another object to replace a single ID. Continue typing immediately, for example `NTE2` after selecting `S1`. Hover leaves commands, multi-ship selections, recipient searches and direct channels untouched. Selection also works while paused, with the grid lights frozen.
+
 Type `O1` to highlight asteroid O1 and see its hex and remaining hull in the status bar. Enter keeps it selected. Tab cycles matching live IDs. `Obj1` and `Object 1` work too, including in direct channels. Click an asteroid with an empty crew command to select it.
 
 Foreign ships appear as stable contacts in their owner's color. A ship you see as C1 could be its owner's S1. Travel, Follow and Fire accept contacts. Select a contact on the map, type its ID or choose it with Contact to see sensor readings for free energy and stored weapon charge. These readings also appear when targeting a contact. `S1NTC1` records the contact’s current hex. `G1NFC1` tracks it as it moves. Use `S1NFC12` for compact entry. You cannot command a contact, inspect its private status or add it to a group. A lost contact’s number stays reserved until **New Game**.
@@ -122,6 +124,8 @@ Enter `G1C` or `Group 1 Comm` to speak to the G1 commander. The channel shows on
 At the root, use `GL` to list groups, `XO` for fleet status, `XOH` for the guide or `XO Help Navigation` for a topic. Use `A1` for an alert. `H` toggles hex numbers and `HS1NT42` shows them temporarily. Alt+H and Alt+X toggle the same display. **Shift+Space** pauses or resumes even while typing. It leaves the draft unchanged. Plain Space never toggles playback. A white border surrounds the screen while paused. `E` resumes. Separate orders with commas and put Execute last, as in `S1NTE3,S1WCMax,E`. An invalid part blocks submission.
 
 ### Navigation
+
+Two blue strands twist toward the destination for as long as the route is displayed. Changing the route fades the previous wave in place. Pausing freezes the wave, and reduced motion disables it. When you enter a hex number for Travel, Patrol or Fire, the map dims hexes outside the available choices and numbers that don’t start with your digits.
 
 - Travel offers **Direction** (`D`), **Hex** (`H`) and **Target** (`T`) when targets are available. Choose Direction to see the eight headings. `S1NTDNW3` travels northwest three hexes. Typing H keeps the map’s hex numbers visible. Hex requires a destination number, as in `S1 Navigation Travel Hex 42`.
 - `S1NTE3` travels three hexes east. Use E, NE, NW, W, SW, SE, N or S. Distance defaults to one. `S1NTNE3, W 2` plots two legs.

@@ -1,4 +1,7 @@
-import { cells, distance, random, type Cell } from '../board'
+import { cells, distance, type Cell } from '../board'
+import { AmbientLights } from './ambient'
+import { hexOutline } from './hexOutline'
+import { RouteWaves, type VisibleRoute } from './routeWave'
 import { view } from '../config'
 import { beamDuration } from '../simulation/lasers'
 import type { Pilot, Run } from '../simulation/sandbox'
@@ -6,6 +9,13 @@ import type { Pilot, Run } from '../simulation/sandbox'
 const half = Math.sqrt(3) / 2
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const palette = view.grid
+const waves = new RouteWaves()
+
+export function drawRouteWaves(c: CanvasRenderingContext2D, paths: VisibleRoute[]) {
+  if (reduced.matches) return
+  waves.show(paths)
+  waves.draw(c)
+}
 
 export function drawGrid(c: CanvasRenderingContext2D, width: number, height: number, scale: number) {
   // Tile beyond the playable cells, drawing only three edges per decorative hex.
@@ -31,114 +41,96 @@ export function drawGrid(c: CanvasRenderingContext2D, width: number, height: num
 
   // Stroke the playable area as one path so shared edges don't brighten twice.
   c.beginPath()
-  for (const { x, y } of cells) {
-    c.moveTo(x, y - 1)
-    c.lineTo(x + half, y - .5)
-    c.lineTo(x + half, y + .5)
-    c.lineTo(x, y + 1)
-    c.lineTo(x - half, y + .5)
-    c.lineTo(x - half, y - .5)
-    c.closePath()
-  }
+  for (const cell of cells) hexOutline(c, cell)
   c.globalAlpha = .47
   c.stroke()
   c.restore()
 }
 
 // In local coordinates each unit step follows a hex edge along the firing or travel axis.
-function pulse(c: CanvasRenderingContext2D, head: number, side: number, ink: string, strength: number) {
-  const start = Math.max(0, head - 2.4)
-  if (head <= start || strength <= 0) return
+function pulse(c: CanvasRenderingContext2D, head: number, side: number, ink: string, strength: number, trail = 2.4, size = 1) {
+  // A negative trail sends the bright end toward the origin.
+  const start = Math.max(0, head - trail)
+  if (head === start || strength <= 0) return
+  const low = Math.min(start, head)
+  const high = Math.max(start, head)
   const y = (t: number) => side * (.5 + .5 * Math.abs(1 - t % 2))
   const glow = c.createLinearGradient(start * half, 0, head * half, 0)
   glow.addColorStop(0, ink + '00')
   glow.addColorStop(.72, ink + '99')
   glow.addColorStop(1, ink)
   c.beginPath()
-  c.moveTo(start * half, y(start))
-  for (let j = Math.floor(start) + 1; j < head; j++) c.lineTo(j * half, y(j))
-  c.lineTo(head * half, y(head))
+  c.moveTo(low * half, y(low))
+  for (let j = Math.floor(low) + 1; j < high; j++) c.lineTo(j * half, y(j))
+  c.lineTo(high * half, y(high))
   c.strokeStyle = glow
   c.globalAlpha = strength * .18
-  c.lineWidth = .16
+  c.lineWidth = .16 * size
   c.stroke()
   c.globalAlpha = strength
-  c.lineWidth = .047
+  c.lineWidth = .047 * size
   c.stroke()
   c.fillStyle = ink
   c.beginPath()
-  c.arc(head * half, y(head), .055, 0, 2 * Math.PI)
+  c.arc(head * half, y(head), .055 * size, 0, 2 * Math.PI)
   c.fill()
 }
 
 // Presentation time advances only during play. Pointer feedback stays responsive
 // even at slow simulation speeds, without changing simulation state or saves.
-type Ripple = { cell: Cell; age: number }
+type Ripple = { cell: Cell; age: number; inward: boolean }
 const ripples: Ripple[] = []
 const rippleMs = 540
-const ambientMs = 1250
-let ambientAge = 0
-let ambientCell: Cell | undefined
-let direction = 0
+const ambient = new AmbientLights()
 
 export function resetGridLights() {
+  waves.reset()
   ripples.length = 0
-  ambientAge = 0
-  ambientCell = undefined
+  ambient.reset()
 }
 
-export function rippleGrid(cell: Cell) {
+reduced.addEventListener('change', resetGridLights)
+
+export function rippleGrid(cell: Cell, inward: boolean) {
   if (reduced.matches) return
   if (ripples.length >= 8) ripples.shift()
-  ripples.push({ cell, age: 0 })
+  ripples.push({ cell, age: 0, inward })
 }
 
 export function advanceGridLights(run: Run, delta: number) {
-  const active = ripples.length > 0 || !!ambientCell
-  if (reduced.matches) {
-    resetGridLights()
-    return active
-  }
+  if (reduced.matches) return false
+  const active = ripples.length > 0
   for (const ripple of ripples) ripple.age += delta
   while (ripples.length && ripples[0].age >= rippleMs) ripples.shift()
 
-  ambientAge += delta
-  if (ambientCell && ambientAge >= ambientMs) {
-    ambientCell = undefined
-    ambientAge = -300 - random(run.now, 'gap') * 1100
-  }
-  if (!ambientCell && ambientAge >= 0 && !run.beams.length && !run.ships.some(u => u.action?.move)) {
-    ambientCell = cells[Math.floor(random(run.now, 'spark') * cells.length)]
-    direction = Math.floor(random(run.now, 'axis') * 6)
-    ambientAge = 0
-  }
+  const route = waves.advance(delta)
+  const idle = !route && !active && !run.beams.length && !run.ships.some(u => u.action?.move)
   // Also repaint the first frame after the last light fades.
-  return active || !!ambientCell
+  return ambient.advance(run.now, delta, idle) || route || active
 }
 
 function drawRipples(c: CanvasRenderingContext2D) {
-  if (ambientCell) {
-    const t = ambientAge / ambientMs
-    c.save()
-    c.translate(ambientCell.x, ambientCell.y)
-    c.rotate(direction * Math.PI / 3)
-    pulse(c, 6 * t, 1, palette.move, .43 * Math.sin(Math.PI * t))
-    c.restore()
-  }
-  for (const { cell, age } of ripples) {
+  ambient.draw(c)
+  for (const { cell, age, inward } of ripples) {
     const t = age / rippleMs
     c.save()
     c.translate(cell.x, cell.y)
     for (let j = 0; j < 6; j++) {
       c.rotate(Math.PI / 3)
-      pulse(c, 1 + 3 * t, 1, palette.move, .68 * (1 - t) ** 2)
+      if (inward) {
+        const approach = Math.min(1, t / .75)
+        const fade = Math.min(1, (1 - t) * 4)
+        pulse(c, 3 * (1 - approach) ** 2, 1, palette.move, (.32 + .55 * approach) * fade, -1.7, 1.15)
+      } else {
+        pulse(c, 1 + 3 * t, 1, palette.move, .68 * (1 - t) ** 2)
+      }
     }
     c.restore()
   }
 }
 
 export function gridLights(c: CanvasRenderingContext2D, run: Run, progress: Map<Pilot, number>) {
-  if (reduced.matches || (!progress.size && !run.beams.length && !ambientCell && !ripples.length)) return
+  if (reduced.matches) return
   c.save()
   c.lineCap = c.lineJoin = 'round'
   c.globalCompositeOperation = 'lighter'
@@ -149,8 +141,11 @@ export function gridLights(c: CanvasRenderingContext2D, run: Run, progress: Map<
     c.save()
     c.translate(ship.p.x, ship.p.y)
     c.rotate(Math.atan2(to.y - ship.p.y, to.x - ship.p.x))
-    const strength = .45 * Math.sin(Math.PI * t)
-    for (const side of [-1, 1]) pulse(c, 1.5 + 2 * t, side, palette.move, strength)
+    // Anchor the trails two hexes aft so both heads follow the stern on the grid.
+    c.translate(-4 * half, 0)
+    const strength = .62 * Math.sin(Math.PI * t)
+    pulse(c, 3.2 + 2 * t, 1, palette.move, strength, 2.8, 1.15)
+    pulse(c, 3 + 2 * t, -1, palette.move, strength * .85, 2.2, .95)
     c.restore()
   }
   for (const beam of run.beams) {

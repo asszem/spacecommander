@@ -106,7 +106,10 @@ export function inspectAsteroid(run: Run, input: string): Preview | undefined {
   const asteroidChoices = run.objects.filter(value => value.startsWith(id))
   if (!asteroidChoices.includes(id))
     return { asteroidChoices, text: asteroidChoices.length ? 'Choose an asteroid.' : 'No matching asteroid.' }
-  return { asteroidChoices, asteroidId: id, cursor: run.entity(id), text: 'Inspecting asteroid ' + id + '.' }
+  return {
+    asteroidChoices, asteroidId: id, cursor: run.entity(id),
+    text: 'Spectral analysis identifies ' + id + ' as a Potato-class asteroid with a starch-rich crust.',
+  }
 }
 
 export function parseExpanded(run: Run, input: string): Preview {
@@ -422,7 +425,7 @@ function single(run: Run, input: string): Preview {
   if (/^\s*xo\s+help\b/i.test(input)) return result
   result.overlay = /\b(m|move|p|patrol|h\d*)\b/i.test(input)
   result.follow = !result.report && /\b(f|follow)\b/i.test(input)
-  result.match = input.toUpperCase().match(/\b[HSOC]\d*(?=!?$)/)?.[0]
+  result.match = input.trimEnd().toUpperCase().match(/\b[HSOC]\d*(?=!?$)/)?.[0]
   return result
 }
 function interpret(run: Run, input: string): Preview {

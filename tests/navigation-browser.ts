@@ -665,6 +665,9 @@ try {
   assert.match(await alert.locator('.order-line').innerText(), /NQ1.*east/)
   await input.fill('a')
   assert.deepEqual(await options.allTextContents(), ['A1'])
+  // Compare alert selections at the same point in the route and ambient animations.
+  await input.press('Shift+Space')
+  assert.equal((await state()).phase, 'paused')
   const beforeAlert = await mapImage()
   await input.fill(ref)
   const highlightedAlert = await mapImage()
@@ -714,6 +717,7 @@ try {
   await input.fill('S1A1f')
   assert.match((await state()).preview, /Find way/)
   assert.equal(await mapImage(), detourPreview)
+  await input.press('Shift+Space')
   await input.fill('A1 Find w')
   await input.press('Tab')
   assert.equal(await input.inputValue(), 'A1 Find way ')

@@ -37,6 +37,11 @@ export function previewTrail(run: Run, preview: Preview, input: string): Step[] 
     return player ? [keyword('Player'), parameter(player.name)] :
       [keyword('Player'), parameter(input.replace(playerPrefix, '').replace(renameSuffix, '').trim()), keyword('Rename')]
   }
+  if (preview.asteroidChoices) {
+    const steps = [keyword('Object')]
+    if (preview.asteroidId) steps.push(parameter(preview.asteroidId))
+    return steps
+  }
   if (preview.contactName) {
     const steps = [keyword('Contact'), parameter(preview.contactName)]
     const contact = input.trim().match(/ (C\d+)$/i)?.[1].toUpperCase()

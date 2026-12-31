@@ -39,8 +39,12 @@ export const ctx = canvas.getContext('2d')!
 let scale = 1,
   ox = 0,
   oy = 0
+export function boardPoint(e: MouseEvent) {
+  return { x: (e.offsetX - ox) / scale, y: (e.offsetY - oy) / scale }
+}
 export function at(e: MouseEvent) {
-  return pick((e.offsetX - ox) / scale, (e.offsetY - oy) / scale)
+  const { x, y } = boardPoint(e)
+  return pick(x, y)
 }
 export function line(a: Cell, b: Cell, c: string, w: number) {
   ctx.beginPath()

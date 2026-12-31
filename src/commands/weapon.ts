@@ -258,6 +258,7 @@ export function weaponCommand(
   const [target, power, ...extra] = parameters.split(/P(?:O(?:W(?:ER?)?)?)?/)
   if (target.startsWith('H')) {
     base.overlay = true
+    base.match = target
     base.fireHexes = visibleFireHexes(run, ships)
     if (!/^H[1-9]\d*$/.test(target) || !base.fireHexes.has(Number(target.slice(1)) - 1))
       return { ...base, text: 'Choose a highlighted hex in line of sight of every firing ship.' }

@@ -298,6 +298,7 @@ function renderHint(
     const start = cycle.length ? Math.max(0, Math.min(index - 3, count - limit)) : 0
     next.options.slice(start, start + limit).forEach((choice, i) => {
       const { label } = choice
+      if (label === preview.asteroidId) return
       const selected = cycle.length && !selectingOrder && i + start === index
       if (selected && !steps) {
         const direction = short.indexOf(label.toLowerCase())
@@ -314,7 +315,7 @@ function renderHint(
     })
     if (cycle.length) {
       part('suggestion', 'Tab Cycle, Space Accept')
-      part('note', selectingOrder ? preview.text : explainChoice(cycle[index].label, preview))
+      part('note', selectingOrder || preview.asteroidId ? preview.text : explainChoice(cycle[index].label, preview))
     } else {
       part('note', result || (preview.quick || preview.asteroidChoices ? preview.text : undefined) || explainMenu(preview, next.accepted, next.options.map((o) => o.label)))
     }

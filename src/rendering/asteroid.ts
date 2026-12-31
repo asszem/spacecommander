@@ -1,3 +1,4 @@
+import { random } from '../board'
 import { ctx } from './arena'
 
 // Each rim surrounds an offset ridge. Broad facets stay readable at board scale.
@@ -53,39 +54,62 @@ const models = [
     [-53, 43],
   ],
 ]
-const stone = ['#373642', '#514d57', '#69636a', '#93878a', '#b5a69e', '#e1d1b9']
+// Bake the grit and impact pits once per model, independent of frame rate and zoom.
+const sprites = models.map((rim, model) => {
+  const sprite = document.createElement('canvas')
+  sprite.width = sprite.height = 160
+  const c = sprite.getContext('2d')!
+  c.translate(80, 80)
+  c.beginPath()
+  for (const [j, [x, y]] of rim.entries()) {
+    const [a, b] = rim[(j + rim.length - 1) % rim.length]
+    const [u, v] = rim[(j + 1) % rim.length]
+    c.lineTo(x + (a - x) * .28, y + (b - y) * .28)
+    c.quadraticCurveTo(x, y, x + (u - x) * .28, y + (v - y) * .28)
+  }
+  c.closePath()
+  c.lineWidth = 7
+  c.strokeStyle = '#141927'
+  c.stroke()
+  c.clip()
+  const light = c.createRadialGradient(-32, -40, 4, -26, -30, 94)
+  light.addColorStop(0, '#d6c5a9')
+  light.addColorStop(.52, '#968474')
+  light.addColorStop(.86, '#564b49')
+  light.addColorStop(1, '#37323b')
+  c.fillStyle = light
+  c.fillRect(-80, -80, 160, 160)
+  for (const [j, [x, y]] of rim.entries()) {
+    const [u, v] = rim[(j + 1) % rim.length]
+    c.beginPath()
+    c.moveTo(x, y)
+    c.lineTo(u, v)
+    c.lineTo(x * .38, y * .38)
+    c.fillStyle = j % 3 ? '#21172345' : '#fff1cc42'
+    c.fill()
+  }
+  for (let i = 0; i < 430; i++) {
+    const x = random(model, i, 1) * 144 - 72
+    const y = random(model, i, 2) * 144 - 72
+    const r = 1 + random(model, i, 3) ** 4 * (i < 90 ? 15 : 5)
+    c.beginPath()
+    c.ellipse(x, y, r, r * .8, i, 0, Math.PI * 2)
+    c.fillStyle = i % 4 ? '#26181946' : '#ffe5ae50'
+    c.fill()
+  }
+  for (const [x, y, r] of [[-23 + model * 12, -13, 14], [31, 10, 8], [-21, 22, 6]]) {
+    const pit = c.createLinearGradient(x, y - r, x + r / 2, y + r)
+    pit.addColorStop(0, '#1e1522db')
+    pit.addColorStop(.73, '#402e2544')
+    pit.addColorStop(1, '#ffe6b5ba')
+    c.fillStyle = pit
+    c.beginPath()
+    c.ellipse(x, y, r, r * .88, -.5, 0, Math.PI * 2)
+    c.fill()
+  }
+  return sprite
+})
 
 export function asteroid(serial: number, x: number, y: number) {
-  const rim = models[(serial - 1) % models.length]
-  ctx.save()
-  ctx.translate(x, y)
-  ctx.scale(0.01, 0.01)
-  ctx.beginPath()
-  for (const [a, b] of rim) ctx.lineTo(a, b)
-  ctx.closePath()
-  ctx.lineJoin = 'round'
-  ctx.lineWidth = 6
-  ctx.strokeStyle = '#141927'
-  ctx.stroke()
-  ctx.fillStyle = stone[1]
-  ctx.fill()
-  for (let j = 0; j < rim.length; j++) {
-    const [a, b] = rim[j]
-    const [u, v] = rim[(j + 1) % rim.length]
-    const light = (u - a) * 1.4 - (v - b)
-    const shade = Math.min(5, Math.max(0, Math.round(2 + light / 29)))
-    ctx.beginPath()
-    ctx.moveTo(a, b)
-    ctx.lineTo(u, v)
-    ctx.lineTo(-10, -6)
-    ctx.fillStyle = stone[shade]
-    ctx.fill()
-    ctx.beginPath()
-    ctx.moveTo(a, b)
-    ctx.lineTo(u, v)
-    ctx.lineTo(a * 0.57 - 6, b * 0.57 - 4)
-    ctx.fillStyle = j % 3 ? '#18162b42' : '#ffe5c563'
-    ctx.fill()
-  }
-  ctx.restore()
+  ctx.drawImage(sprites[(serial - 1) % sprites.length], x - .8, y - .69, 1.6, 1.6)
 }
