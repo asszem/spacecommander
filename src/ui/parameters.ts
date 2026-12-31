@@ -29,7 +29,9 @@ export function parameters(run: Run, input: string, preview: Preview) {
   })
   const live = run.fleet.map((u) => u.id)
   const groups = [...run.groups.keys()]
-  const root = rootCommands(run.paused, !!run.reports.length, preview.hexPrefix, run.players.length > 1).map(([label]) => label)
+  const root = rootCommands(run.paused, !!run.reports.length, preview.hexPrefix, run.players.length > 1)
+    .filter(([label]) => label !== 'Object' || run.objects.length > 0)
+    .map(([label]) => label)
   if (!id) return hint('', ...root)
   if (/^(HELP|STATUS)$/.test(id) && verb === 'S') return hint(id, ...live)
   if (id === 'S' || id === 'SHIP') return hint('Ship', ...live)

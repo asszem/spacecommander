@@ -1,3 +1,5 @@
+import { gridLights } from './grid'
+import { asteroid } from './asteroid'
 import { view } from '../config'
 import { drawPortrait, playerPortrait, type Portrait } from './kavics'
 import { aim, lane } from '../simulation/lasers'
@@ -5,21 +7,11 @@ import { drawBeams, drawCharge, drawCrosshair, drawTargetLine } from './laser'
 import { movementProgress } from './movement'
 import { drawOrderLabels, drawOrderRoutes, patrolArrow } from './orderMap'
 import type { MappedOrder } from '../commands/orderMap'
-import { cells, random, type Cell } from '../board'
+import { cells, type Cell } from '../board'
 import { backdrop, base, ownerColor, ctx as c, dot, line, playerColor, selectionGlow, silhouettes } from './arena'
 import { trace, type Pilot, type Run } from '../simulation/sandbox'
 import type { Preview } from '../commands/sandbox'
 const hull = new Path2D(silhouettes[0])
-const rock = document.querySelector<HTMLImageElement>('#asteroids img')!
-function asteroid(i: number, x: number, y: number) {
-  c.save()
-  c.translate(x, y)
-  c.rotate((random(i) - .5) * 1.2)
-  if (rock.naturalWidth) c.drawImage(rock, -.76, -.76, 1.52, 1.52)
-  else dot(0, 0, .64, '#938579')
-  c.restore()
-}
-
 function shipIcon(ink: string, heading: number, pig?: Portrait) {
   c.save()
   if (pig) {
@@ -46,6 +38,7 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
   base([], [])
   // Setup hit tests use the occupied hex, even halfway through a committed step.
   const progress = editing ? new Map<Pilot, number>() : movementProgress(run)
+  if (!editing) gridLights(c, run, progress)
   const displayedOrders = editing ? [] : run.fleet
   function position(u: Pilot) {
     const to = u.action?.to
@@ -56,7 +49,6 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
   if (preview.fireHexes) {
     for (const i of preview.fireHexes) dot(cells[i].x, cells[i].y, 0.81, '#62e1ff30')
   }
-  if (hover && (!preview.fireHexes || preview.fireHexes.has(hover.i))) dot(hover.x, hover.y, 0.78, '#78d8ff25')
   const inspected = new Set(mapped.map((order) => order.ship))
   for (const u of displayedOrders) {
     const member = preview.groupMembers?.includes(u.id)
@@ -149,7 +141,8 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
   }
   const focus = marker ?? preview.cursor
   if (focus) selectionGlow(focus.x, focus.y, 0.91)
-  for (const i of run.rocks) {
+  const objects = run.objects
+  for (const [index, i] of run.rocks.entries()) {
     const { x, y } = cells[i]
     c.save()
     if (editing?.from === i) c.globalAlpha = 0.4
@@ -158,13 +151,15 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
       c.scale(0.65, 0.65)
       c.translate(-x, -y)
     }
-    asteroid(i, x, y)
+    const id = objects[index]
+    asteroid(Number(id.slice(1)), x, y)
     c.textAlign = 'center'
     c.font = 'bold .48px system-ui'
     c.fillStyle = preview.follow ? '#fff39c' : 'white'
-    c.fillText(run.objects[run.rocks.indexOf(i)], x, y + 0.07, 1.1)
-    c.font='bold .35px system-ui'
-    c.fillText(String(run.rockEnergy(i)),x,y+.47,1)
+    c.lineWidth = .11
+    c.strokeStyle = '#151627'
+    c.strokeText(id, x, y + .14, 1.1)
+    c.fillText(id, x, y + .14, 1.1)
     c.restore()
   }
   for (const u of run.ships) {
@@ -293,7 +288,12 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
         c.lineWidth = 0.07
         c.stroke()
         shipIcon(ink, 0, icon(editing.player))
-      } else asteroid(editing.from ?? hover.i, 0, 0)
+      } else {
+        const serial = editing.from === undefined
+          ? (run.layout.lastRock ?? run.layout.rocks.length) + 1
+          : Number(objects[run.rocks.indexOf(editing.from)].slice(1))
+        asteroid(serial, 0, 0)
+      }
     } else {
       const invalid = editing.from !== undefined && editing.from !== hover.i
       dot(0, 0, 0.86, invalid ? '#ff725533' : '#ffffff10')

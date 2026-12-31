@@ -55,6 +55,7 @@ const examples: Record<string, string[]> = {
 
 const roots = [
   ['Ship', '[S]hip <number> (action) · Select a ship with S1.'],
+  ['Object', '[O]bject <number> · Select an asteroid with O1 to see its hull in the status bar.'],
   ['Group', '[G]roup <number> (action) · Select a group with G1 or list groups with GL.'],
   ['XO', '[XO] (action) · Ask the First Officer for fleet status or help.'],
   ['H', '[H] (command) · Toggle hex numbers or show them during a command.'],

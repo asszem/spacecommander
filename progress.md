@@ -88,3 +88,9 @@ M1 · 006 Phase A
 - Resumed 010 Phase A after interruption. Integrated focused Fire and Follow and Fire with queues, previews, Tab, direct channels, status and private damage reports. Fixed step reservations on recovery, removed obsolete low-energy and sacrifice decisions, and added version 11 migration with legacy backups. Updated guides and mechanics.
 - Verified typecheck, lint, 211 unit checks, build and a keyboard-only Chromium encounter. Also tested legacy conversion and unsafe-order backups in isolated storage. Captain S1 at H88 and S2 at H90 flank Anna S1 at H89. The second manual save starts with Anna's reactor disabled, engines at 50%, 14 shield, 58 hull and 45 free energy.
 - Production browser suite passed after keeping sensor readings visible during focused previews and sampling repeated chat delivery per frame. Verified http://127.0.0.1:5174/ in isolated Chromium and left Vite running. Await playtest feedback before Phase B or any AI work.
+
+- Added four ID-stable faceted asteroid models, ID-only map labels, and Object selection with live hull in the status bar. Verified with unit and browser tests and inspected four adjacent models in Chromium.
+
+- Extended the decorative hex lattice to the canvas edges and dimmed its blue lines. Added simulation-timed movement, beam and destruction lights with reduced-motion support. Compared movement with and without reduced motion and inspected a lethal asteroid hit at multiple frames in Chromium.
+
+- Added occasional idle grid sparks and bounded pointer ripples, removed the hover disc, and froze grid effects during pause. Verified the new mouse and pause checks in the full production browser suite.

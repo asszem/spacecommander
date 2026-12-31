@@ -16,7 +16,15 @@ function activity(ship: Pilot) {
   return 'Idle'
 }
 
-export function showSelection(bar: HTMLElement, run: Run, recipients: readonly string[]) {
+export function showSelection(bar: HTMLElement, run: Run, recipients: readonly string[], asteroidId?: string) {
+  const rock = asteroidId && run.entity(asteroidId)
+  if (rock && asteroidId) {
+    bar.replaceChildren()
+    field('Asteroid', asteroidId)
+    field('Hex', hex(rock))
+    field('Hull', run.rockEnergy(rock.i))
+    return
+  }
   const fleet = run.fleet
   const ids = [...new Set(recipients)].filter(id => run.groups.has(id) || fleet.some(u => u.id === id))
   if (!ids.length) {

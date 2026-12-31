@@ -35,6 +35,12 @@
     "You know how to quit Vim. But will you?",
     "Command your fleet. Never touch the mouse"
   ],
+  "grid": {
+    "line": "#28548a",
+    "move": "#429bff",
+    "fire": "#ffae55",
+    "destroy": "#ff5845"
+  },
   "hexNumbers": {
     "fontSize": 20,
     "color": "#367ae0",
@@ -57,6 +63,7 @@
     "gameSpeeds": "Four increasing playback multipliers including 1. Tick durations are rounded to whole milliseconds.",
     "playerNames": "Four distinct default names of 3–12 characters in slot order. Bram honors Vim creator Bram Moolenaar.",
     "colors": "Thirteen distinct #RRGGBB player swatches. The first six also color the original fleets.",
+    "grid": "Hex line and travelling light colors in #RRGGBB for movement, firing and destruction.",
     "hexNumbers": "Outline and glow colors use #RRGGBB. Font sizes are whole pixels at base map scale (8–32). Match settings apply to typed hex prefixes.",
     "shipReplyDelayMs": "Inclusive random typing delay per crew reply in milliseconds. Repeated replies queue in order. Use positive integers with min below max.",
     "chatScrollMs": "Chat scroll and message entrance duration in milliseconds. Use a nonnegative integer. Zero disables animation.",

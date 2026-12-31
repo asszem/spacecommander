@@ -68,6 +68,8 @@ Each crew has its own S, G and A numbers, named ships and groups, history and al
 
 Type **Contact** or **C** to list other players by name. A unique prefix such as `cand` immediately shows András’s contact IDs. Enter expands it to `Contact András`. If several names match, choose one with Tab and Space. For example, `Contact András` might suggest `C1` and `C3`. This lookup issues no orders.
 
+Type `O1` to highlight asteroid O1 and see its hex and remaining hull in the status bar. Enter keeps it selected. Tab cycles matching live IDs. `Obj1` and `Object 1` work too, including in direct channels. Click an asteroid with an empty crew command to select it.
+
 Foreign ships appear as stable contacts in their owner's color. A ship you see as C1 could be its owner's S1. Travel, Follow and Fire accept contacts. Select a contact on the map, type its ID or choose it with Contact to see sensor readings for free energy and stored weapon charge. These readings also appear when targeting a contact. `S1NTC1` records the contact’s current hex. `G1NFC1` tracks it as it moves. Use `S1NFC12` for compact entry. You cannot command a contact, inspect its private status or add it to a group. A lost contact’s number stays reserved until **New Game**.
 
 ## Command history

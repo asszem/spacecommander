@@ -51,6 +51,8 @@ export type Preview = {
   fireHexes?: Set<number>
   aim?: { target: string; key?: string }
   switchId?: number
+  asteroidId?: string
+  asteroidChoices?: string[]
   sensorContact?: { id: string; energy: number; charge: number }
   contactName?: string
   contactChoices?: Preview['playerChoices']
@@ -97,7 +99,19 @@ export function parse(run: Run, input: string): Preview {
   return quickOrder(run, input, command => parseExpanded(run, command))
 }
 
+export function inspectAsteroid(run: Run, input: string): Preview | undefined {
+  const match = /^\s*(o[a-z]*)\s*(\d*)\s*$/i.exec(input)
+  if (!match || !'object'.startsWith(match[1].toLowerCase())) return
+  const id = 'O' + match[2]
+  const asteroidChoices = run.objects.filter(value => value.startsWith(id))
+  if (!asteroidChoices.includes(id))
+    return { asteroidChoices, text: asteroidChoices.length ? 'Choose an asteroid.' : 'No matching asteroid.' }
+  return { asteroidChoices, asteroidId: id, cursor: run.entity(id), text: 'Inspecting asteroid ' + id + '.' }
+}
+
 export function parseExpanded(run: Run, input: string): Preview {
+  const asteroid = inspectAsteroid(run, input)
+  if (asteroid) return asteroid
   const issuer = run.active
   const draft = playerCommand(run, input) ?? contactCommand(run, input) ?? parseOrders(run, input)
   const order = (draft.issuedOrders ?? draft.memberPreviews?.[0]?.issuedOrders)?.[0]

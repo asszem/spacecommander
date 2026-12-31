@@ -1,3 +1,4 @@
+import { advanceGridLights, resetGridLights, rippleGrid } from './rendering/grid'
 import { mouseRedirect } from './ui/mouseRedirect'
 import { revealMessages, stopChatScroll } from './ui/chatScroll'
 import { scheduledOrders } from './simulation/groupOperations'
@@ -257,7 +258,7 @@ function paint() {
   draw(
     run,
     editor ? { text: '' } : hexesVisible() ? { ...preview, overlay: true } : preview,
-    editor ? editor.hover : hover,
+    editor?.hover,
     editor ? [] : mapped,
     Boolean(portraitIndex),
     editor,
@@ -277,7 +278,7 @@ function enterAction() {
   if (history) return history.ready ? 'execute' : 'select'
   if (preview.quick && !preview.commit && !preview.comm)
     return preview.quick.canExpand ? 'expand' : 'escape'
-  if (preview.needsTravelPolicy || preview.ambiguous) return 'escape'
+  if (preview.asteroidId || preview.needsTravelPolicy || preview.ambiguous) return 'escape'
   const toggleHexes = !direct && input.value.trim().toLowerCase() === 'h'
   if (preview.commit || preview.execute || preview.comm || toggleHexes) return 'execute'
   const first = preview.commandOptions?.options[0]
@@ -303,7 +304,6 @@ function backOneLevel() {
 
 function interpret() {
   const recipients = picker ?? recipientPicker(run, input.value, direct)
-  showSelection(el('orders'), run, recipients?.current ?? [])
   const draftLabel = el('switch-draft')
   if (draftLabel.hidden === !!picker) {
     draftLabel.hidden = !picker
@@ -312,6 +312,7 @@ function interpret() {
     input.placeholder = picker ? 'Ship or group…' : direct ? 'Order ' + direct + ' or type Close…' : 'Type an order…'
   }
   if (picker) {
+    showSelection(el('orders'), run, picker.current)
     preview = picker.preview(run, input.value)
     paintInput()
     showHint(el('hint'), run, preview, input.value, [], 0, preview.text)
@@ -343,6 +344,7 @@ function interpret() {
     : [...bindings.values()].some((r) => !r || r.answered)
       ? { text: 'Alert expired. Clear this draft and review the current request.' }
       : readCommand(input.value)
+  showSelection(el('orders'), run, preview.asteroidChoices ? [] : recipients?.current ?? [], preview.asteroidId)
   paintInput(
     preview.switchId
       ? run.players.find((p) => p.id === preview.switchId)?.color
@@ -385,6 +387,7 @@ function refresh() {
 }
 function restart(layout: Layout, restored?: Run, channel = '') {
   rotateTagline(el('tagline'))
+  resetGridLights()
   run = restored ?? new Run(layout)
   resetInput(channel)
   fraction = 0
@@ -512,6 +515,11 @@ function submit(value: string, clicked = false, queue = false) {
     refresh()
     saveProgress(run, add)
     chat.scrollTop = chat.scrollHeight
+    return
+  }
+  if (cmd.asteroidId) {
+    input.value = cmd.asteroidId
+    interpret()
     return
   }
   if (cmd.contactName && cmd.completion) {
@@ -795,12 +803,11 @@ canvas.onmousemove = (e) => {
   const p = at(e)
   if (p !== hover) {
     hover = p
-    paint()
+    if (p && !run.paused) rippleGrid(p)
   }
 }
 canvas.onmouseleave = () => {
   hover = undefined
-  paint()
 }
 document.onpointerdown = (e) => {
   if (!menu.contains(e.target as Node)) menu.hidden = true
@@ -865,7 +872,7 @@ canvas.onclick = (e) => {
       ? entity.replace(/^S(\d+)/, 'Ship$1')
       : preview.overlay
         ? 'H' + (p.i + 1)
-        : (label ?? (preview.follow && rock >= 0 ? run.objects[rock] : undefined))
+        : (label ?? ((preview.follow || (!direct && !input.value.trim())) && rock >= 0 ? run.objects[rock] : undefined))
   if (!id) return
   const pos = input.selectionStart ?? 0
   const before = input.value.slice(0, pos)
@@ -917,13 +924,14 @@ function advance(delta: number) {
   const effects = run.beams.length > 0 || run.ships.some((u) => u.rotation || u.weapons.length)
   const power = run.ships.map(u => [u.e, u.shield, u.charge])
   run.advance(n)
+  const lights = advanceGridLights(run, delta)
   const waiting = due && run.ships.some((u) => u.action?.kind === 'retry')
   const alertsChanged = revision !== run.alertRevision
   const pending = [...run.crews.values()].some((crew) => crew.events.length)
   if (alertsChanged || pending) refresh()
   else if (due || (effects && input.value) || run.ships.some((u,i) => u.e !== power[i][0] || u.shield !== power[i][1] || u.charge !== power[i][2]))
     interpret()
-  else if (effects || run.ships.some((u) => u.action?.move)) paint()
+  else if (lights || effects || run.ships.some((u) => u.action?.move)) paint()
   // Refresh drains crew events into the private histories before checkpointing.
   if (alertsChanged || waiting || run.completedOrders !== completed || pending) saveProgress(run, add)
 }

@@ -1,4 +1,5 @@
-import { cells, height, width, random, pick, distance, type Cell, type Unit } from '../board'
+import { drawGrid } from './grid'
+import { height, width, random, pick, distance, type Cell, type Unit } from '../board'
 import { ids, view } from '../config'
 import { identityOwner } from '../simulation/players'
 import type { Run } from '../simulation/sandbox'
@@ -93,14 +94,7 @@ function background(w: number, h: number) {
   }
   c.translate(ox, oy)
   c.scale(scale, scale)
-  c.lineWidth = 0.024
-  c.strokeStyle = '#89bff43d'
-  for (const p of cells) {
-    c.beginPath()
-    for (let j = 0; j < 6; j++) c.lineTo(p.x + Math.sin((j * Math.PI) / 3), p.y + Math.cos((j * Math.PI) / 3))
-    c.closePath()
-    c.stroke()
-  }
+  drawGrid(c, w, h, scale)
 }
 export function base(ships: Unit[], moving: Unit[]) {
   const w = canvas.clientWidth,

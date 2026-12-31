@@ -100,3 +100,10 @@ test('speed options include normal play and distinct increasing rates', () => {
   for (const gameSpeeds of [[], [0, 1, 2, 3], [0.5, 1, 1, 3], [0.5, 1, 3, 2], [0.5, 2, 3, 4]])
     assert.throws(() => validateConfig(match, ai, controls, { ...view, gameSpeeds }), /gameSpeeds/)
 })
+
+test('grid and event lights require six-digit colors', () => {
+  for (const key of Object.keys(view.grid)) {
+    const grid = { ...view.grid, [key]: '#fff' }
+    assert.throws(() => validateConfig(match, ai, controls, { ...view, grid }), /presentation.json.*grid/)
+  }
+})

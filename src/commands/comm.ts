@@ -2,7 +2,7 @@ import { isPrefix } from './prefix'
 import { commander } from './groups'
 import { bridge } from './status'
 import { quickOrder } from './quick'
-import { parseExpanded, splitOrders, type Preview } from './sandbox'
+import { inspectAsteroid, parseExpanded, splitOrders, type Preview } from './sandbox'
 import type { Report, Run } from '../simulation/sandbox'
 import type { Message } from '../simulation/players'
 
@@ -36,7 +36,7 @@ export function recipientOf(order: Preview) {
 }
 
 export function directPreview(run: Run, id: string, input: string): Preview {
-  return quickOrder(run, input, text => directCommand(run, id, text.slice(id.length).trimStart()), id)
+  return inspectAsteroid(run, input) ?? quickOrder(run, input, text => directCommand(run, id, text.slice(id.length).trimStart()), id)
 }
 
 function directCommand(run: Run, id: string, input: string): Preview {

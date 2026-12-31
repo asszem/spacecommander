@@ -316,7 +316,7 @@ function renderHint(
       part('suggestion', 'Tab Cycle, Space Accept')
       part('note', selectingOrder ? preview.text : explainChoice(cycle[index].label, preview))
     } else {
-      part('note', result || (preview.quick ? preview.text : undefined) || explainMenu(preview, next.accepted, next.options.map((o) => o.label)))
+      part('note', result || (preview.quick || preview.asteroidChoices ? preview.text : undefined) || explainMenu(preview, next.accepted, next.options.map((o) => o.label)))
     }
     return
   }

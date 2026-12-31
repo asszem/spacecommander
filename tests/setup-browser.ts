@@ -179,6 +179,17 @@ export async function setupBrowser(page: Page) {
     [11, 22, 12],
   )
   assert.deepEqual((await state()).rocks, [17])
+  await input.fill('obj')
+  await input.press('Tab')
+  const asteroid = await input.inputValue()
+  assert.match(asteroid, /^O\d+$/)
+  await input.fill('object ' + asteroid.slice(1))
+  await input.press('Enter')
+  assert.equal(await input.inputValue(), asteroid)
+  assert.equal((await state()).cursor, 17)
+  assert.deepEqual(await page.locator('#orders b').allTextContents(), [
+    asteroid, 'H18', String((await state()).asteroidEnergy[0]),
+  ])
   await page.mouse.move(0, 0)
   await page.evaluate(() => localStorage.clear())
   await page.reload()

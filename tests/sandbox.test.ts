@@ -612,3 +612,16 @@ test('urgent alert replies discard the backlog before resolving the active order
     assert.equal(run.ships[0].queue.length, 0)
   }
 })
+
+test('object selection resolves live IDs and never renumbers survivors', () => {
+  const run = new Run({ ...fresh(), rocks: [13, 17], objectIds: ['O1', 'O10'] })
+  assert.deepEqual(parse(run, 'Ob').asteroidChoices, ['O1', 'O10'])
+  for (const label of ['o1', 'OB 1', 'obj1', 'Obje 1', 'objec1', 'Object 1']) {
+    assert.equal(parse(run, label).cursor?.i, 13)
+    assert.equal(parse(run, label).asteroidId, 'O1')
+  }
+  run.asteroids[13] = 0
+  assert.equal(parse(run, 'O1').asteroidId, undefined)
+  assert.deepEqual(parse(run, 'O1').asteroidChoices, ['O10'])
+  assert.equal(parse(run, 'O10').cursor?.i, 17)
+})

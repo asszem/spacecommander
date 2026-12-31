@@ -8,6 +8,7 @@ const explanations: Record<string, string> = {
   H: 'Show or hide hex numbers on the map.',
   Alert: 'Choose an alert to read it and send a reply.',
   Player: 'Switch crews or rename your player.',
+  Object: 'Select an asteroid to see its hex and remaining hull in the status bar.',
   Contact: 'Look up another player’s ships by contact ID.',
   Status: 'See energy, current orders and alerts in chat.',
   Help: 'See command examples in chat.',

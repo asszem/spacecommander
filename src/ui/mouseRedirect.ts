@@ -20,6 +20,7 @@ export function mouseRedirect(canvas: HTMLCanvasElement, input: HTMLInputElement
   canvas.addEventListener('pointerenter', (event) => {
     if (
       event.pointerType !== 'mouse' ||
+      document.body.classList.contains('paused') ||
       document.body.classList.contains('editing-map') ||
       event.buttons ||
       reduced.matches ||
