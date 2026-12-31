@@ -89,9 +89,14 @@ test('bounded inspection settings', () => {
     assert.throws(() => validateConfig(match, ai, controls, { ...view, [k]: 1 }))
 })
 
-test('setup requires four distinct player names and eight distinct colors', () => {
+test('setup requires four distinct player names and thirteen distinct colors', () => {
   for (const playerNames of [[], ['A', 'a', 'B', 'C'], ['A', 'B', '', 'C']])
     assert.throws(() => validateConfig(match, ai, controls, { ...view, playerNames }), /playerNames/)
   for (const colors of [view.colors.slice(1), [...view.colors.slice(1), view.colors[1].toUpperCase()]])
     assert.throws(() => validateConfig(match, ai, controls, { ...view, colors }), /colors/)
+})
+
+test('speed options include normal play and distinct increasing rates', () => {
+  for (const gameSpeeds of [[], [0, 1, 2, 3], [0.5, 1, 1, 3], [0.5, 1, 3, 2], [0.5, 2, 3, 4]])
+    assert.throws(() => validateConfig(match, ai, controls, { ...view, gameSpeeds }), /gameSpeeds/)
 })

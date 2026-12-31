@@ -52,34 +52,94 @@ export async function setupBrowser(page: Page) {
   await page.click('#new')
   assert.equal((await state()).ships.length, 0)
   assert.equal(await cards.count(), 4)
+  const avatars = await cards.locator('img').evaluateAll(nodes => nodes.map(node => (node as HTMLImageElement).src))
+  assert.equal(new Set(avatars).size, 4)
+  assert.match(avatars[0], /pig2/)
+  assert.equal(await page.locator('#close-setup').innerText(), 'Ready')
   assert.deepEqual(
     await cards
       .locator('input[type=text]')
       .evaluateAll((nodes) => nodes.map((node) => (node as HTMLInputElement).value)),
     ['Bram', 'Ozzel', 'Piett', 'Pickard'],
   )
-  assert.equal(await cards.first().getByRole('radio').count(), 8)
+  assert.equal(await cards.locator('.swatch[aria-expanded=false]').count(), 4)
   assert.equal(await page.locator('#setup input[type=color]').count(), 0)
   assert.doesNotMatch(await page.innerText('#setup h2'), /Paused/)
-  const palette = cards.first().getByRole('radio')
-  await palette.first().press('ArrowRight')
-  assert.ok(await palette.nth(1).isChecked())
-  await palette.nth(1).press('ArrowLeft')
-  assert.ok(await palette.first().isChecked())
-  assert.ok(await cards.first().getByRole('switch').isDisabled())
+  const first = cards.first()
+  const second = cards.nth(1)
+  const selected = second.locator('button[aria-pressed]')
+  const name = second.locator('input')
+  const box = (await second.boundingBox())!
+  const label = (await name.boundingBox())!
+  const chip = (await second.locator('.swatch').boundingBox())!
+  assert.ok(label.width < box.width / 3)
+  for (const [x, y] of [
+    [box.x + 3, box.y + 5],
+    [box.x + box.width - 5, box.y + box.height - 5],
+    [box.x + 42, box.y + 32],
+    [box.x + box.width - 35, box.y + box.height / 2],
+    [label.x + label.width + 8, label.y + 10],
+    [chip.x + chip.width + 8, chip.y + 10],
+  ]) {
+    await first.locator('button[aria-pressed]').click()
+    await page.mouse.move(x, y)
+    assert.equal(await second.evaluate(el => getComputedStyle(el).outlineStyle), 'solid')
+    await page.mouse.click(x, y)
+    assert.equal(await selected.getAttribute('aria-pressed'), 'true')
+  }
+  await first.locator('button[aria-pressed]').click()
+  await name.click()
+  assert.ok((await name.boundingBox())!.width > label.width * 2)
+  assert.ok(await name.evaluate(el => document.activeElement === el))
+  assert.equal(await selected.getAttribute('aria-pressed'), 'false')
+  const palette = second.locator('.swatch')
+  await palette.click()
+  assert.equal((await name.boundingBox())!.width, label.width)
+  assert.equal(await selected.getAttribute('aria-pressed'), 'false')
+  assert.ok(await second.locator('span').isHidden())
+  assert.equal(await second.locator('.swatches button[title]').count(), 9)
+  const original = await palette.getAttribute('aria-label')
+  const swatch = second.locator('.swatches button[title]').first()
+  await swatch.hover()
+  assert.equal(await second.evaluate(el => getComputedStyle(el).outlineStyle), 'none')
+  const rect = (await swatch.boundingBox())!
+  await page.mouse.move(rect.x + rect.width + 3, rect.y + 10)
+  assert.equal(await second.evaluate(el => getComputedStyle(el).outlineStyle), 'none')
+  await palette.press('ArrowRight')
+  assert.equal(await palette.getAttribute('aria-label'), original)
+  await page.keyboard.press('Escape')
+  assert.equal(await palette.getAttribute('aria-expanded'), 'false')
+  assert.equal(await palette.getAttribute('aria-label'), original)
+  await second.locator('span').waitFor({ state: 'visible' })
+  assert.equal(await cards.getByRole('switch').count(), 0)
+  await drag(24, 27)
+  assert.deepEqual((await state()).ships.map((s: { i: number }) => s.i), [24, 25, 26, 27])
+  await page.mouse.down({ button: 'right' })
+  await page.mouse.move(...(await point(24)))
+  await page.mouse.up({ button: 'right' })
+  assert.equal((await state()).ships.length, 0)
+  const [x, y] = await point(10)
+  const origin = () => page.screenshot({ clip: { x: x - 10, y: y - 10, width: 20, height: 20 } })
+  const emptyHex = await origin()
   await clickHex(10)
+  await page.mouse.down()
+  await page.mouse.move(...(await point(11)))
+  assert.ok((await origin()).equals(emptyHex), 'drag leaves the original hex visually empty')
+  await page.mouse.move(x, y)
+  await page.mouse.up()
   assert.equal(await page.locator('.runaway-pointer').count(), 0)
   await clickHex(11)
-  await cards.nth(1).getByRole('switch').click()
-  await cards.nth(1).locator('button').click()
+
+  await cards.nth(1).locator('button[aria-pressed]').click()
   await clickHex(9)
   await clickHex(10, 'right')
   assert.equal((await state()).ships.length, 2)
   await clickHex(12)
+  assert.deepEqual((await state()).ships.map((s: { id: string }) => s.id), ['S6', 'S1', 'S2'])
   await page.click('#asteroids')
   await clickHex(13)
   assert.deepEqual((await state()).rocks, [13])
-  await cards.first().locator('button').click()
+  await cards.first().locator('button[aria-pressed]').click()
   await clickHex(13, 'right')
   await page.click('#asteroids')
   await clickHex(14)
@@ -93,7 +153,7 @@ export async function setupBrowser(page: Page) {
     (await state()).ships.map((s: { i: number }) => s.i),
     [11, 22, 12],
   )
-  await cards.first().locator('button').click()
+  await cards.first().locator('button[aria-pressed]').click()
   await drag(14, 17)
   assert.deepEqual((await state()).rocks, [17])
   await page.mouse.move(...(await point(35)))
@@ -111,6 +171,7 @@ export async function setupBrowser(page: Page) {
   assert.ok(await page.locator('#setup').evaluate((node) => node.scrollWidth <= node.clientWidth))
   await page.screenshot({ path: '/tmp/011-narrow.png' })
   await page.click('#close-setup')
+  assert.deepEqual((await state()).ships.map((s: { id: string }) => s.id), ['S6', 'C1', 'C2'])
   await page.setViewportSize(size)
   await page.reload()
   assert.deepEqual(

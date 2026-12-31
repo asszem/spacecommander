@@ -20,6 +20,8 @@ body {
   grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) clamp(340px, 28vw, 460px);
 }
 header,
+.play-controls,
+.game-actions,
 footer,
 strong,
 form,
@@ -107,7 +109,7 @@ button:disabled {
   opacity: 0.55;
   cursor: default;
 }
-header button[aria-pressed="true"] {
+#speed button[aria-pressed="true"] {
   background: var(--cyan);
   border-color: var(--cyan);
   color: #091322;
@@ -302,8 +304,9 @@ input {
 }
 #execute {
   min-width: 108px;
-  background: var(--cyan);
+  background: #ffcb71;
   color: #082035;
+  border-color: transparent;
   padding: 8px 12px;
 }
 #execute,
@@ -318,23 +321,28 @@ input {
   height: 13px;
   border-inline: 4px solid;
 }
+#execute[data-paused="true"] {
+  background: #53edac;
+  box-shadow: 0 0 14px #39e69b24;
+}
 #execute[data-paused="true"] > span:first-child {
   border: 0;
   background: currentColor;
   clip-path: polygon(0 0, 100% 50%, 0 100%);
 }
 #preserve-command {
+  align-self: stretch;
   font-size: 13px;
-  padding: 7px;
+  padding: 0 7px;
 }
-#preserve-command::before {
+#preserve-command::after {
   content: '';
   width: 32px;
   height: 18px;
   border-radius: 12px;
   background: radial-gradient(circle at 9px center, white 6px, transparent 7px) #536880;
 }
-#preserve-command[aria-checked="true"]::before {
+#preserve-command[aria-checked="true"]::after {
   background: radial-gradient(circle at 23px center, #082035 6px, transparent 7px) var(--cyan);
 }
 #menu {
@@ -661,4 +669,57 @@ body.paused::after {
   border: 4px solid white;
   pointer-events: none;
   z-index: 1000;
+}
+
+.play-controls, .game-actions {
+  gap: inherit;
+  flex-wrap: wrap;
+}
+#speed {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  background: #06101e;
+  border: 1px solid #364d68;
+  border-radius: 9px;
+}
+#speed svg { margin-inline: 5px; }
+#speed button {
+  background: transparent;
+  padding: 5px 7px;
+  border: 0;
+  border-radius: 5px;
+  font-variant-numeric: tabular-nums;
+}
+#speed button[aria-pressed=false]:hover { background: #203851; }
+#restart {
+  position: relative;
+  margin-left: 12px;
+}
+#restart::before {
+  content: '';
+  position: absolute;
+  height: 80%;
+  top: 10%;
+  left: -11px;
+  border-left: 1px solid #364d68;
+}
+@media (max-width: 1450px) {
+  #speed button { padding: 5px 4px; }
+  .brand {
+    width: clamp(260px, 100vw - 1000px, 315px);
+    min-height: 56px; /* Reserve two tagline lines when playback changes. */
+  }
+}
+@media (min-width: 880px) and (max-width: 1249px) {
+  header {
+    display: grid;
+    grid-template-columns: 1fr auto;
+  }
+  .brand {
+    grid-row: span 2;
+    width: auto;
+  }
+  .play-controls, .game-actions { justify-content: flex-end; }
 }

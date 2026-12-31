@@ -1,11 +1,11 @@
-import { view } from '../config'
+import { playerNameLength, view } from '../config'
 import type { Operation } from './groupOperations'
 import type { BridgeMessage } from './obstruction'
 import type { Layout, Pilot, Report } from './sandbox'
 
 export type Player = { id: number; name: string; color: string; contacts: string[]; lastShip?: number }
 export type DisabledSlot = { index: number; name: string; color: string }
-export type Roster = { disabled?: DisabledSlot[]; active: number; next: number; players: Player[] }
+export type Roster = { namedSlots?: boolean; disabled?: DisabledSlot[]; active: number; next: number; players: Player[] }
 export type Message =
   | string
   | Report
@@ -31,6 +31,14 @@ export function identity(ship: { id: string; owner?: number }) {
 export const foldName = (name: string) => name.trim().normalize('NFC').toLowerCase()
 
 export function playerError(players: Player[], name: string, color: string, id?: number) {
+  const { min, max } = playerNameLength
+  if (typeof name === 'string' && (name.trim().length < min || name.trim().length > max))
+    return `Player names must be ${min}–${max} characters long.`
+  return storedPlayerError(players, name, color, id)
+}
+
+// Existing saves can contain names chosen before the length limit.
+function storedPlayerError(players: Player[], name: string, color: string, id?: number) {
   if (typeof name !== 'string' || !name.trim()) return 'Enter a player name.'
   if (/[,!\r\n]|(?:^|\s)rename$/i.test(name.trim())) return 'Avoid commas, ! and a final word of rename.'
   if (players.some((p) => p.id !== id && foldName(p.name) === foldName(name)))
@@ -47,7 +55,7 @@ export function suggestColor(players: Pick<Player, 'color'>[]) {
 }
 
 export function initialRoster(): Roster {
-  return { active: 1, next: 2, players: [{ id: 1, name: view.playerNames[0], color: view.colors[0], contacts: [] }] }
+  return { namedSlots: true, active: 1, next: 2, players: [{ id: 1, name: view.playerNames[0], color: view.colors[0], contacts: [] }] }
 }
 
 export function identityOwner(key: string) {
@@ -61,12 +69,13 @@ export function validateRoster(layout: Layout) {
     throw Error('Invalid player roster or ship registry.')
   }
   if (!Number.isSafeInteger(next) || !Array.isArray(players)) invalid()
+  if (roster.namedSlots !== undefined && typeof roster.namedSlots !== 'boolean') invalid()
   if (roster.disabled !== undefined) {
     const slots = roster.disabled
     if (!Array.isArray(slots) || new Set(slots.map(s => s.index)).size !== slots.length) invalid()
     for (const slot of slots)
       if (!Number.isInteger(slot.index) || slot.index < 0 || slot.index >= 4 ||
-        playerError([], slot.name, slot.color)) invalid()
+        storedPlayerError([], slot.name, slot.color)) invalid()
   }
   const owners = new Set(players.map((p) => p.id))
   if (
@@ -81,7 +90,7 @@ export function validateRoster(layout: Layout) {
       p.id < 1 ||
       p.id >= next ||
       p.name !== p.name.trim() ||
-      playerError(players, p.name, p.color, p.id) ||
+      storedPlayerError(players, p.name, p.color, p.id) ||
       !Array.isArray(p.contacts) ||
       new Set(p.contacts).size !== p.contacts.length
     )

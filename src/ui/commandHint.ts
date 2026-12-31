@@ -1,3 +1,4 @@
+import { profile } from './chatProfile'
 import { drawTrail, previewTrail, simpleTrail } from './commandTrail'
 import { navigationDetails } from './navigationDetails'
 import { chatText } from './chatText'
@@ -131,7 +132,7 @@ export function showHint(
   const sender = document.createElement('strong')
   sender.className = 'assistant-sender'
   sender.textContent = 'Command Panel Assistant'
-  briefing.append(sender)
+
   if (preview.sensorContact) {
     const { id, energy, charge } = preview.sensorContact
     const reading = document.createElement('span')
@@ -146,6 +147,10 @@ export function showHint(
     prompt.textContent = 'Your orders, Captain?'
     briefing.append(prompt)
   }
+  const previous = target.querySelector('.assistant-briefing')
+  const unchanged = previous && Array.from(previous.children).slice(1).map(node => node.textContent).join('') === briefing.textContent
+  const time = unchanged && previous?.querySelector('time')?.dateTime
+  briefing.prepend(profile(sender, time || new Date().toTimeString().slice(0, 5)))
   panel.append(briefing, command, suggestions)
   if (!command.hasChildNodes() && !input.trim() && !action) {
     command.textContent = 'Awaiting input'

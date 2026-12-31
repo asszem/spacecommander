@@ -1,3 +1,4 @@
+import { profile } from './chatProfile'
 import { playerPrefix, renameSuffix } from '../commands/player'
 import { replyLabel } from '../commands/replies'
 import { alertTitle } from '../commands/status'
@@ -12,6 +13,8 @@ export type ChatItem = Message
 export function chatCard(
   item: ChatItem,
   playerName: string,
+  playerImage: string,
+  time: string,
   selectAlert: (ref: string) => void,
   answer: (command: string) => void,
 ) {
@@ -73,6 +76,7 @@ export function chatCard(
       }
     }
   }
+  card.prepend(profile(title, time, card.classList.contains('outgoing') ? playerImage : undefined))
   return card
 }
 

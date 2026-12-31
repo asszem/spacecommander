@@ -24,15 +24,42 @@ aside h2 {
   padding: 12px;
   white-space: nowrap;
 }
-#channel {
-  white-space: normal;
+aside .crew-heading {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: 1px 12px;
+  padding: 10px 16px;
+  align-items: center;
+}
+.crew-avatar {
+  position: relative;
+  grid-row: span 2;
+}
+.crew-avatar img {
+  display: block;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 2px solid var(--profile-color);
+  background: #deeaf4;
+  object-fit: cover;
+}
+.crew-avatar i {
+  position: absolute;
+  bottom: 1px;
+  right: 0;
+  outline: 2px solid #0d192a;
 }
 #crew {
-  min-width: 0;
-  margin-left: auto;
-  max-width: 53%;
+  overflow: hidden;
   text-overflow: ellipsis;
-  font-size: 15px;
+  font: 650 17px/21px system-ui;
+  color: #f0f6ff;
+}
+.crew-heading #channel {
+  color: #a9bed5;
+  font: 500 13px/17px system-ui;
+  letter-spacing: normal;
 }
 #placement-owner {
   margin: 0 0 5px;

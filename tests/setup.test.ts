@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Run, fresh } from '../src/simulation/sandbox'
-import { editHex, moveObject, emptyGame, setupSlots, toggleSlot } from '../src/simulation/setup'
+import { enablePlayers, editHex, moveObject, migratePlayerNames, emptyGame, setupSlots, toggleSlot } from '../src/simulation/setup'
 import { encodeGame, decodeGame } from '../src/ui/gameFile'
 import { parse } from '../src/commands/sandbox'
 
@@ -163,4 +163,52 @@ test('dragging moves the original ship and asteroid with their identity, damage 
   loaded.paused = false
   loaded.advance(10 * loaded.laser.tick)
   assert.equal(loaded.ships[1].p.i, 28)
+})
+
+test('saved placeholder names migrate once, without overwriting custom or conflicting names', () => {
+  const run = empty()
+  const slots = setupSlots(run)
+  delete run.roster.namedSlots
+  slots[0].name = 'Captain'
+  slots[1].name = 'Player 2'
+  slots[2].name = 'Pickard'
+  slots[3].name = 'Player 4'
+  toggleSlot(run, 1)
+  const copy = restore(run)
+  assert.ok(migratePlayerNames(copy))
+  assert.deepEqual(setupSlots(copy).map(s => s.name), ['Bram', 'Ozzel', 'Pickard', 'Player 4'])
+  copy.player.name = 'Captain'
+  const saved = restore(copy)
+  assert.equal(migratePlayerNames(saved), false)
+  assert.equal(saved.player.name, 'Captain')
+})
+
+test('New Game resets enabled and disabled names by slot, keeping colors and ownership', () => {
+  const run = empty()
+  toggleSlot(run, 2)
+  const slots = setupSlots(run)
+  const defaults = slots.map(slot => slot.name)
+  slots.forEach((slot, index) => { slot.name = 'Custom ' + index })
+  toggleSlot(run, 0)
+  const next = new Run(emptyGame(run))
+  assert.deepEqual(setupSlots(next).map(slot => slot.name), defaults)
+  assert.equal(next.player.name, defaults[2])
+  assert.equal(next.player.color, slots[2].color)
+  assert.equal(run.player.name, 'Custom 2')
+})
+
+test('older rosters regain all four slots without replacing active crews', () => {
+  const run = empty()
+  toggleSlot(run, 2)
+  toggleSlot(run, 0)
+  const crew = run.crew
+  const player = run.player
+  setupSlots(run)[0].name = player.name
+  setupSlots(run)[0].color = player.color
+  assert.ok(enablePlayers(run))
+  assert.equal(run.players.length, 4)
+  assert.equal(run.players[2], player)
+  assert.equal(run.crew, crew)
+  assert.equal(enablePlayers(run), false)
+  assert.deepEqual(restore(run).players, run.players)
 })

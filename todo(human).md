@@ -1,19 +1,21 @@
 # For Human Usage - AI agents do not touch this file
 ANDRÁS DO NOT BASSZ EL MORE TOKEN for UI amíg a gameplay FOS!
 
-git@github.com:asszem/vimcommander.git
-https://github.com/asszem/vimcommander
-
 
 Alert
 fix: when alert was sent because of blocking, but user did not respond, then keep trying to find way automatically and report back again if not successfull
 
 
 # bottom bar 
-feat: bottom bar only show data for actually selected ship or group. 
+feat: bottom bar only show data for actually selected ship or group, or multiselected ships or groups
 Visually redesign bottom bar to be consistent in presentation.
 Values should be highlighted (numbers, IDs)
-Do not use . as a separator. 
+Do not use middle dot . as a separator.
+Displayed info should be consistent. Bottom bar can never grow vertically or wrap. 
+The intent for it is to get a quick overview of most important information of selected entities.
+Detailed information is provided by status command. the bottom bar displays information immediately
+You may change font size, layout, add separators, its up to you
+Design it and implement it. 
 
 Ship
 Ship Name - Ship activity - Energy level - Energy Status - Laser Charge value - Laser Status - Active Nav Queue - Active Weapon Queue

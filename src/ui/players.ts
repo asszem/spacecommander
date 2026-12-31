@@ -1,32 +1,33 @@
-import { view } from '../config'
+import { playerNameLength } from '../config'
+import { playerPortrait } from '../rendering/kavics'
+import { colorFan } from './colorFan'
 import { playerError } from '../simulation/players'
-import { setupSlots, toggleSlot, editHex, moveObject } from '../simulation/setup'
+import { editHex, moveObject } from '../simulation/setup'
 import { setupBoard } from './setupBoard'
 import type { Run } from '../simulation/sandbox'
-import { backdrop } from '../rendering/arena'
 import { tint } from './tint'
 import './players.css'
 import './setup.css'
 const chat = document.querySelector<HTMLElement>('#chat')!
-const selector = document.querySelector<HTMLSelectElement>('#crew')!
+const profile = document.querySelector<HTMLElement>('#crew')!
 export const placementOwner = document.querySelector<HTMLSelectElement>('#placement-owner')!
 
 export function showRoster(run: Run) {
-  function options(list: HTMLSelectElement, alerts: boolean) {
-    list.replaceChildren(
-      ...run.players.map((player) => {
-        const unread = alerts && run.crews.get(player.id)!.unread.size
-        const option = new Option(player.name + (unread ? ' · ' + unread + ' unread' : ''), String(player.id))
-        tint(option, player.color)
-        return option
-      }),
-    )
-    list.value = String(run.active)
-    tint(list, run.player.color)
-  }
+  const avatar = playerPortrait(run.roster, run.active)
+  const image = document.querySelector<HTMLImageElement>('.crew-avatar img')!
+  if (image.src !== avatar.url) image.src = avatar.url
+  profile.textContent = run.player.name
+  profile.parentElement!.style.setProperty('--profile-color', run.player.color)
   chat.style.setProperty('--crew-color', run.player.color)
-  options(selector, true)
-  if (placementOwner.parentElement!.hidden) options(placementOwner, false)
+  if (placementOwner.parentElement!.hidden) {
+    placementOwner.replaceChildren(...run.players.map(player => {
+      const option = new Option(player.name, String(player.id))
+      tint(option, player.color)
+      return option
+    }))
+    placementOwner.value = String(run.active)
+    tint(placementOwner, run.player.color)
+  }
   placementOwner.hidden = run.players.length === 1
   placementOwner.onchange = () =>
     tint(placementOwner, run.players.find((p) => p.id === +placementOwner.value)!.color)
@@ -34,9 +35,8 @@ export function showRoster(run: Run) {
 
 export function playerControls(
   current: () => Run,
-  change: (id: number) => void,
   pause: () => void,
-  edited: (removed?: number) => void,
+  edited: () => void,
   closed: () => void,
   paint: () => void,
 ) {
@@ -48,7 +48,6 @@ export function playerControls(
   const board = setupBoard(current, paint, place)
   const header = document.querySelector('header')!
   let owner: number | null
-  selector.onchange = () => change(+selector.value)
 
   function update() {
     const run = current()
@@ -59,7 +58,7 @@ export function playerControls(
       const tool = card.querySelector('button')!
       tool.setAttribute('aria-pressed', String(owner === id))
       const count = run.ships.filter((u) => u.owner === id).length
-      tool.querySelector('span')!.textContent = count + (count === 1 ? ' ship' : ' ships')
+      card.querySelector('span')!.textContent = count + (count === 1 ? ' ship' : ' ships')
     }
   }
 
@@ -73,59 +72,38 @@ export function playerControls(
   function render() {
     const run = current()
     list.replaceChildren()
-    setupSlots(run).forEach((slot, index) => {
-      const id = 'id' in slot ? slot.id : undefined
+    run.players.forEach((slot, index) => {
+      const id = slot.id
       const title = 'Player ' + (index + 1)
       const card = document.createElement('div')
       card.className = 'setup-card'
       card.innerHTML = `
-        <button type="button">${title}${id === run.active ? ' · Active' : ''}<span></span></button>
-        <label><input type="checkbox" role="switch" aria-label="Enable ${title}" /> Enabled</label>
-        <input type="text" aria-label="${title} name" autocomplete="off" />
-        <div class="palette" role="radiogroup" aria-label="${title} color"></div>`
+        <button type="button"><img src="${playerPortrait(run.roster, id).url}" alt="" /></button><span></span>
+        <div class="player-details">
+          <input type="text" aria-label="${title} name" autocomplete="off" />
+          <div class="palette"></div>
+        </div>`
       const tool = card.querySelector('button')!
-      const [enabled, name] = card.querySelectorAll('input')
-      enabled.checked = !!id
-      enabled.disabled = !!id && run.players.length === 1
-      if (enabled.disabled) {
-        enabled.parentElement!.title = 'At least one player must remain enabled.'
-        enabled.setAttribute('aria-description', enabled.parentElement!.title)
+      const name = card.querySelector('input')!
+      name.minLength = playerNameLength.min
+      name.maxLength = playerNameLength.max
+      name.style.setProperty('--name-width', name.maxLength + 'ch')
+      card.style.setProperty('--player-color', slot.color)
+      card.dataset.owner = String(id)
+      card.onclick = (e) => {
+        if (!(e.target as Element).closest('input,.palette')) select(id)
       }
-      tool.disabled = !id
-      if (id) {
-        card.dataset.owner = String(id)
-        card.onclick = (e) => {
-          if (!(e.target as Element).closest('input,label,.palette')) select(id)
-        }
-      }
-      const palette = card.querySelector('.palette')!
-      name.style.borderLeftColor = slot.color
-      for (const swatch of view.colors) {
-        const radio = document.createElement('input')
-        radio.type = 'radio'
-        radio.name = 'color-' + index
-        radio.value = swatch
-        radio.title = swatch
-        radio.setAttribute('aria-label', swatch)
-        radio.checked = swatch.toLowerCase() === slot.color.toLowerCase()
-        radio.style.backgroundColor = swatch
-        radio.style.color = backdrop(swatch)
-        radio.onchange = () => {
-          if (playerError(run.players, slot.name, swatch, id)) {
-            error.textContent = 'Another player already uses that color.'
-            for (const option of palette.querySelectorAll('input'))
-              option.checked = option.value.toLowerCase() === slot.color.toLowerCase()
-            return
-          }
-          slot.color = swatch
-          name.style.borderLeftColor = swatch
+      colorFan(card.querySelector<HTMLElement>('.palette')!, title, () => slot.color,
+        color => run.players.some(p => p.id !== id && p.color.toLowerCase() === color.toLowerCase()),
+        color => {
+          slot.color = color
+          card.style.setProperty('--player-color', color)
           error.textContent = ''
           edited()
           if (card.classList.contains('invalid')) commit()
-        }
-        palette.append(radio)
-      }
+        })
       name.value = slot.name
+      tool.setAttribute('aria-label', slot.name)
       function commit() {
         const problem = playerError(run.players, name.value, slot.color, id)
         if (problem) {
@@ -138,6 +116,7 @@ export function playerControls(
         name.value = name.value.trim()
         if (name.value !== slot.name) {
           slot.name = name.value
+          tool.setAttribute('aria-label', slot.name)
           edited()
         }
         return true
@@ -151,27 +130,6 @@ export function playerControls(
       }
       name.onkeydown = (e) => {
         if (e.key === 'Enter') commit()
-      }
-      enabled.onchange = () => {
-        enabled.checked = !!id
-        if (!commit() || list.querySelector('.invalid')) return
-        if (id) {
-          const live = run.ships.filter((s) => s.owner === id).length
-          const starts = run.layout.ships.filter((s) => (s.owner ?? 1) === id).length
-          const crew = run.crews.get(id)!
-          if (
-            (starts || crew.groups.size || crew.history.length > 1 || crew.aliases.size !== 2) &&
-            !confirm(
-              `Disable ${slot.name}? This permanently removes ${live} live ships, ${starts} starting ships, ${crew.groups.size} groups, orders and private history.`,
-            )
-          )
-            return
-        }
-        toggleSlot(run, index)
-        if (owner === id) owner = run.active
-        edited(id)
-        render()
-        list.querySelectorAll<HTMLInputElement>('[role=switch]')[index]?.focus()
       }
       list.append(card)
     })
@@ -227,7 +185,6 @@ export function playerControls(
   })
   return {
     open,
-    remove: board.remove,
     get preview() { return board.preview(owner) },
     get active() {
       return !panel.hidden

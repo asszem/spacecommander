@@ -301,3 +301,16 @@ test('Fire Target still rejects an intervening ship and accepts repeated clear s
   assert.equal(parse(run, 'S1WFFTC1').commit, undefined)
   assert.equal(parse(run, 'S1 FC1').commit, undefined)
 })
+
+test('player rename enforces both name length boundaries', () => {
+  const run = setup()
+  for (const name of ['Jo', '1234567890123']) {
+    const command = parse(run, 'Player ' + name + ' rename')
+    assert.match(command.text, /3–12/)
+    assert.equal(command.commit, undefined)
+  }
+  for (const name of ['Joe', '123456789012']) {
+    parse(run, 'Player ' + name + ' rename').commit!()
+    assert.equal(run.player.name, name)
+  }
+})

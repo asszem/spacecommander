@@ -1,10 +1,17 @@
+import { orderedSlots } from '../simulation/setup'
+import type { Roster } from '../simulation/players'
 import side from '../../assets/pigs/pig1.avif'
 import face from '../../assets/pigs/pig2.webp'
 import photo from '../../assets/pigs/pig3.jpg'
 import seated from '../../assets/pigs/pig4.webp'
 
-export const portraits = [side, face, photo, seated].map((url) => ({ url, image: new Image() }))
+export const portraits = [face, side, photo, seated].map((url) => ({ url, image: new Image() }))
 export type Portrait = typeof portraits[number]
+
+export function playerPortrait(roster: Roster, owner: number) {
+  const index = orderedSlots(roster).findIndex(slot => 'id' in slot && slot.id === owner)
+  return portraits[index % portraits.length]
+}
 
 export function drawPortrait(c: CanvasRenderingContext2D, { url, image }: Portrait, heading: number, ink: string) {
   // Fill the inside of the ring without covering its outline.

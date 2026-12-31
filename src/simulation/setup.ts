@@ -1,11 +1,14 @@
-import { view } from '../config'
+import { playerNameLength, view } from '../config'
 import { cells } from '../board'
 import { clearLostTargets, removeLost } from './destruction'
-import { foldName, identity, suggestColor, type DisabledSlot, type Player } from './players'
+import { foldName, identity, suggestColor, type DisabledSlot, type Player, type Roster } from './players'
 import { fresh, type Run } from './sandbox'
 
 export function emptyGame(run: Run) {
   const roster = structuredClone(run.roster)
+  orderedSlots(roster).forEach((slot, index) => {
+    slot.name = view.playerNames[index] ?? 'Player ' + (index + 1)
+  })
   for (const player of roster.players) {
     player.contacts = []
     delete player.lastShip
@@ -14,10 +17,15 @@ export function emptyGame(run: Run) {
 }
 
 // Enabled players stay in slot order. Only disabled slots need separate storage.
+export function orderedSlots(roster: Roster) {
+  const slots: (Player | DisabledSlot)[] = [...roster.players]
+  for (const slot of [...(roster.disabled ?? [])].sort((a, b) => a.index - b.index)) slots.splice(slot.index, 0, slot)
+  return slots
+}
+
 export function setupSlots(run: Run) {
-  const slots: (Player | DisabledSlot)[] = [...run.players]
+  const slots = orderedSlots(run.roster)
   const disabled = (run.roster.disabled ??= [])
-  for (const slot of disabled.sort((a, b) => a.index - b.index)) slots.splice(slot.index, 0, slot)
   while (slots.length < view.playerNames.length) {
     const index = slots.length
     const base = view.playerNames[index]
@@ -28,6 +36,45 @@ export function setupSlots(run: Run) {
     slots.push(slot)
   }
   return slots
+}
+
+// Older local layouts and portable saves stored the original placeholder names.
+export function migratePlayerNames(run: Run) {
+  if (run.roster.namedSlots) return false
+  const slots = setupSlots(run)
+  view.playerNames.forEach((name, index) => {
+    const slot = slots[index]
+    const placeholder = slot.name === 'Player ' + (index + 1) || (index === 0 && slot.name === 'Captain')
+    if (placeholder && !slots.some(other => other !== slot && foldName(other.name) === foldName(name)))
+      slot.name = name
+  })
+  run.roster.namedSlots = true
+  return true
+}
+
+// Restore missing slots from older saves without changing existing crew IDs.
+export function enablePlayers(run: Run) {
+  const slots = setupSlots(run)
+  if (!slots.some(slot => 'index' in slot)) return false
+  for (const [index, slot] of slots.entries()) {
+    if ('id' in slot) continue
+    const length = slot.name.trim().length
+    const name = length < playerNameLength.min || length > playerNameLength.max ||
+      run.players.some(p => foldName(p.name) === foldName(slot.name))
+      ? view.playerNames[index] : slot.name
+    let unique = name
+    for (let n = 2; run.players.some(p => foldName(p.name) === foldName(unique)); n++) {
+      const suffix = ' ' + n
+      unique = name.slice(0, playerNameLength.max - suffix.length) + suffix
+    }
+    const color = run.players.some(p => p.color.toLowerCase() === slot.color.toLowerCase())
+      ? suggestColor(run.players) : slot.color
+    const player = run.editPlayer(unique, color)
+    run.players.pop()
+    run.players.splice(index, 0, player)
+  }
+  run.roster.disabled = []
+  return true
 }
 
 export function toggleSlot(run: Run, index: number) {

@@ -10,6 +10,7 @@ export const doctrines = ['focus', 'phalanx', 'skirmish', 'preserve'] as const
 export const tactics = ['hunter', 'battery', 'finisher', 'withdraw', 'lifeline', 'recharge'] as const
 export type Doctrine = (typeof doctrines)[number]
 export type Tactic = (typeof tactics)[number]
+export const playerNameLength = { min: 3, max: 12 } as const
 export const ids = 'ABCDEF'
 export const policies = ['hold', 'safe', 'adaptive', 'last'] as const
 export type Policy = (typeof policies)[number]
@@ -156,12 +157,18 @@ export function validateConfig(m = match, a = ai, c = controls, v = view) {
     v.favoriteTaglineCount > 0 && v.favoriteTaglineCount < v.taglines.length)
   check('presentation', 'favoriteTaglineChance', Number.isFinite(v.favoriteTaglineChance) &&
     v.favoriteTaglineChance >= 0 && v.favoriteTaglineChance <= 1)
+  check('presentation', 'gameSpeeds', Array.isArray(v.gameSpeeds) && v.gameSpeeds.length === 4 &&
+    v.gameSpeeds.includes(1) && v.gameSpeeds.every((rate, index, rates) => {
+      const ms = Math.round(m.tickMs / rate)
+      return Number.isFinite(rate) && ms > 0 && ms <= 60000 && (!index || ms < Math.round(m.tickMs / rates[index - 1]))
+    }))
   check('presentation', 'playerNames', Array.isArray(v.playerNames) && v.playerNames.length === 4 &&
-    v.playerNames.every(name => typeof name === 'string' && /^[\p{L}\d_]+$/u.test(name) && !/^rename$/i.test(name)) &&
+    v.playerNames.every(name => typeof name === 'string' && name.length >= playerNameLength.min &&
+      name.length <= playerNameLength.max && /^[\p{L}\d_]+$/u.test(name) && !/^rename$/i.test(name)) &&
     new Set(v.playerNames.map(name => name.normalize('NFC').toLowerCase())).size === 4)
-  check('presentation', 'colors', Array.isArray(v.colors) && v.colors.length === 8 &&
+  check('presentation', 'colors', Array.isArray(v.colors) && v.colors.length === 13 &&
     v.colors.every(x => typeof x === 'string' && /^#[a-f0-9]{6}$/i.test(x)) &&
-    new Set(v.colors.map(color => color.toLowerCase())).size === 8)
+    new Set(v.colors.map(color => color.toLowerCase())).size === v.colors.length)
   check('presentation', 'groupColors', Array.isArray(v.groupColors) && v.groupColors.length > 0 &&
     v.groupColors.every((x) => /^#[a-f0-9]{6}$/i.test(x)))
   check('presentation', 'names', v.names.length === 6 && v.names.every((x) => /^[\p{L}\d_]+$/u.test(x)))

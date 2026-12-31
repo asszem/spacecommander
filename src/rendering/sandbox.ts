@@ -1,30 +1,23 @@
 import { view } from '../config'
-import { drawPortrait, type Portrait } from './kavics'
+import { drawPortrait, playerPortrait, type Portrait } from './kavics'
 import { aim, lane } from '../simulation/lasers'
 import { drawBeams, drawCharge, drawCrosshair, drawTargetLine } from './laser'
 import { movementProgress } from './movement'
 import { drawOrderLabels, drawOrderRoutes, patrolArrow } from './orderMap'
 import type { MappedOrder } from '../commands/orderMap'
 import { cells, random, type Cell } from '../board'
-import { backdrop, base, ownerColor, color as shipColor, ctx as c, dot, line, playerColor, selectionGlow, silhouettes } from './arena'
+import { backdrop, base, ownerColor, ctx as c, dot, line, playerColor, selectionGlow, silhouettes } from './arena'
 import { trace, type Pilot, type Run } from '../simulation/sandbox'
 import type { Preview } from '../commands/sandbox'
 const hull = new Path2D(silhouettes[0])
+const rock = document.querySelector<HTMLImageElement>('#asteroids img')!
 function asteroid(i: number, x: number, y: number) {
-  c.beginPath()
-  for (let j = 0; j < 10; j++) {
-    const a = (j * Math.PI) / 5,
-      r = 0.48 + random(i, j) * 0.25
-    c.lineTo(x + r * Math.cos(a), y + r * Math.sin(a))
-  }
-  c.closePath()
-  c.fillStyle = '#938579'
-  c.fill()
-  c.strokeStyle = '#edcfaa'
-  c.lineWidth = 0.046
-  c.stroke()
-  dot(x - 0.17, y - 0.16, 0.18, '#605855')
-  dot(x + 0.22, y + 0.2, 0.12, '#706560')
+  c.save()
+  c.translate(x, y)
+  c.rotate((random(i) - .5) * 1.2)
+  if (rock.naturalWidth) c.drawImage(rock, -.76, -.76, 1.52, 1.52)
+  else dot(0, 0, .64, '#938579')
+  c.restore()
 }
 
 function shipIcon(ink: string, heading: number, pig?: Portrait) {
@@ -45,7 +38,11 @@ function shipIcon(ink: string, heading: number, pig?: Portrait) {
 
 type EditorPreview = { player?: number | null; from?: number; blocked: boolean }
 
-export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrder[] = [], pig?: Portrait, editing?: EditorPreview) {
+export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrder[] = [], useProfiles = false, editing?: EditorPreview) {
+  function icon(owner: number) {
+    const portrait = useProfiles ? playerPortrait(run.roster, owner) : undefined
+    return portrait?.image.naturalWidth ? portrait : undefined
+  }
   base([], [])
   // Setup hit tests use the occupied hex, even halfway through a committed step.
   const progress = editing ? new Map<Pilot, number>() : movementProgress(run)
@@ -171,13 +168,14 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
     c.restore()
   }
   for (const u of run.ships) {
+    if (editing?.from === u.p.i && hover !== u.p) continue
     const { x, y } = position(u)
     c.save()
     c.translate(x, y)
-    if (editing?.from === u.p.i) c.globalAlpha = 0.4
+    const pig = icon(u.owner)
     const own = u.owner === run.active
-    const id = run.label(u)
-    const ink = shipColor(id)
+    const id = editing ? u.id : run.label(u)
+    const ink = ownerColor(u.owner)
     const sender = (preview.alertSender ?? preview.report?.ship) === u
     const member = own && (sender || inspected.has(u.id) || preview.groupMembers?.includes(u.id))
     if (member || preview.u === u) selectionGlow(0, 0, member ? 0.95 : 0.81)
@@ -294,7 +292,7 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
         c.strokeStyle = ink
         c.lineWidth = 0.07
         c.stroke()
-        shipIcon(ink, 0, pig)
+        shipIcon(ink, 0, icon(editing.player))
       } else asteroid(editing.from ?? hover.i, 0, 0)
     } else {
       const invalid = editing.from !== undefined && editing.from !== hover.i

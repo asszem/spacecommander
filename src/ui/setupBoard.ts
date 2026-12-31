@@ -1,4 +1,4 @@
-import { cells, type Cell } from '../board'
+import { cells, distance, pick, type Cell } from '../board'
 import { match } from '../config'
 import { canvas, at } from '../rendering/arena'
 import { fresh, type Run } from '../simulation/sandbox'
@@ -13,6 +13,25 @@ export function setupBoard(
   let hover: Cell | undefined
   let source: Cell | undefined
   let pointer: number | undefined
+  let removing = false
+  function brush(p: Cell) {
+    if (occupied(p) === removing) apply(p.i, removing)
+  }
+  function move(p?: Cell) {
+    if (p === hover) return
+    if (pointer !== undefined && !source && p) {
+      // Fill skipped hexes even when pointer events arrive several cells apart.
+      if (hover) {
+        const steps = distance(hover, p)
+        for (let n = 1; n < steps; n++) {
+          const cell = pick(hover.x + (p.x - hover.x) * n / steps, hover.y + (p.y - hover.y) * n / steps)
+          if (cell) brush(cell)
+        }
+      }
+      brush(p)
+    }
+    show(p)
+  }
   const center = cells[fresh().ships[0].i]
   function occupied(p: Cell) {
     return current().ships.some((s) => s.p === p) || current().rocks.includes(p.i)
@@ -31,28 +50,30 @@ export function setupBoard(
   }
   canvas.addEventListener('pointermove', (e) => {
     if (!active || (pointer !== undefined && e.pointerId !== pointer)) return
-    const p = at(e)
-    if (p !== hover) show(p)
+    move(at(e))
   })
   canvas.addEventListener('pointerleave', () => {
     if (active && pointer === undefined) show()
   })
   canvas.addEventListener('pointerdown', (e) => {
-    if (!active || e.button !== 0 || pointer !== undefined) return
+    if (!active || ![0, 2].includes(e.button) || pointer !== undefined) return
     const p = at(e)
     if (!p) return
     pointer = e.pointerId
-    source = occupied(p) ? p : undefined
+    removing = e.button === 2
+    source = !removing && occupied(p) ? p : undefined
+    if (!source) brush(p)
     canvas.setPointerCapture(pointer)
     show(p)
   })
   canvas.addEventListener('pointerup', (e) => {
-    if (pointer !== e.pointerId || e.button !== 0) return
+    if (pointer !== e.pointerId) return
     const p = at(e)
+    move(p)
     const from = source
     source = undefined
     pointer = undefined
-    if (p && p !== from) apply(p.i, false, from?.i)
+    if (from && p && p !== from) apply(p.i, false, from.i)
     show(p)
   })
   canvas.addEventListener('lostpointercapture', (e) => {
@@ -107,12 +128,6 @@ export function setupBoard(
         canvas.removeAttribute('aria-description')
         cancel()
       }
-    },
-    remove(p: Cell) {
-      if (pointer !== undefined) return
-      source = undefined
-      apply(p.i, true)
-      show(p)
     },
     preview(owner: number | null) {
       const from = source?.i

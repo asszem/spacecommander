@@ -31,31 +31,35 @@
           <div id="tagline"></div>
         </div>
       </div>
-      <label
-        >Speed
-        <select id="ms">
-          <option value="250">3.6×</option>
-          <option value="500">1.8×</option>
-          <option value="900">1×</option>
-          <option value="1500">0.6×</option>
-          <option value="3000">0.3×</option>
-        </select></label
-      >
-      <button id="execute"><span aria-hidden="true"></span><span id="playback-action">Pause</span></button>
-      <button id="preserve-command" role="switch" aria-checked="true">Preserve last command</button>
-      <button id="kavics" aria-pressed="false">Kavics</button>
-      <button id="players" aria-controls="setup" aria-expanded="false">Game Setup</button>
-      <button id="save-game">Save game</button>
-      <button id="load-game" aria-haspopup="dialog">Load game</button>
-      <button id="new">New Game</button>
-      <button id="restart">↻ Restart game</button>
+      <div class="play-controls">
+        <button id="execute"><span aria-hidden="true"></span><span id="playback-action">Pause</span></button>
+        <div id="speed" role="group" aria-label="Game speed" title="Game speed">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M3 19a10 10 0 1 1 18 0H3ZM12 5v2M5 10l2 1m12-1-2 1M12 15l4-7"/>
+            <circle cx="12" cy="15" r="1" />
+          </svg>
+        </div>
+        <button id="preserve-command" role="switch" aria-checked="true">Preserve last command</button>
+        <button id="kavics" aria-pressed="false">Kavics</button>
+      </div>
+      <div class="game-actions">
+        <button id="players" aria-controls="setup" aria-expanded="false">Game Setup</button>
+        <button id="save-game">Save game</button>
+        <button id="load-game" aria-haspopup="dialog">Load game</button>
+        <button id="restart">↻ Restart game</button>
+        <button id="new">New Game</button>
+      </div>
     </header>
     <main>
       <canvas aria-label="Navigation arena"></canvas>
       <footer id="orders" aria-label="Selected ship"></footer>
     </main>
     <aside>
-      <h2><i></i><span id="channel">Crew channel</span><select id="crew" aria-label="Active player"></select></h2>
+      <h2 class="crew-heading">
+        <span class="crew-avatar"><img alt="" /><i></i></span>
+        <span id="crew"></span>
+        <span id="channel">Crew channel</span>
+      </h2>
       <div id="chat" role="log" aria-labelledby="channel"></div>
       <div id="typing" role="status" hidden></div>
       <section>
@@ -76,14 +80,14 @@
         </form>
       </section>
       <div id="setup" hidden>
-        <h2>Game Setup <button id="close-setup">Close</button></h2>
+        <h2>Game Setup <button id="close-setup">Ready</button></h2>
         <div id="setup-tools">
           <div id="roster"></div>
-          <button id="asteroids" class="setup-card">Asteroids <span></span></button>
+          <button id="asteroids" class="setup-card"><img src="./assets/asteroid.svg" alt="" />Asteroids <span></span></button>
         </div>
         <div id="setup-help">
           <div role="alert"></div>
-          <div>Left-click to place · Drag to move · Right-click to remove</div>
+          <div>Hold left to place · Drag objects to move · Hold right to remove</div>
         </div>
       </div>
     </aside>

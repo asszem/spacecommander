@@ -45,22 +45,22 @@ Every command and nested subcommand accepts its shortcut, every unambiguous pref
 
 ## Game Setup
 
-**Game Setup** pauses live play. **New Game** opens setup with an empty map. Select a player card or **Asteroids**. Left-click a free hex to place, or right-click any ship or asteroid to remove it regardless of the selected card. Choose a player color from eight swatches with the arrow keys or a click. The cursor shows the selected ship or asteroid. Drag any object to a free hex, regardless of the selected card. This also moves its restart position. Ship placement does not switch the active crew. Disabling a player deletes their ships and private progress.
+**Game Setup** pauses live play. **New Game** opens setup with an empty map and restores all default player names. All four players are enabled. Setup shows every ship’s own S-number in its owner’s color. After **Ready**, other crews’ ships return to C-numbers. Select a player card or **Asteroids**. Left-click a free hex to place, or right-click any ship or asteroid to remove it regardless of the selected card. Hold the left or right button while moving to keep placing or removing objects. Starting a left drag on an object moves only that object. Click a player’s color to reveal available swatches. Click a swatch to confirm the color, or browse with the arrow keys and press Enter. Escape or clicking away keeps the current color. The cursor shows the selected ship or asteroid. Drag any object to a free hex, regardless of the selected card. This also moves its restart position. Ship placement does not switch the active crew.
 
-Use **Tab** to move between controls and **Space** to select a tool or toggle a player. Tab to the map and use the arrow keys to move the preview. Press **Enter** on an empty hex to place, or on an object to pick it up. Press **Enter** again to drop or **Escape** to cancel the move. **Delete** removes the object under the cursor. Hex numbers are hidden during setup. Gameplay shortcuts are suspended. **Escape** or **Close** returns to the command field. The XO confirms the game is paused. Use **Resume** or **Shift+Space** to continue.
+Use **Tab** to move between controls and **Space** to select a tool. Tab to the map and use the arrow keys to move the preview. Press **Enter** on an empty hex to place, or on an object to pick it up. Press **Enter** again to drop or **Escape** to cancel the move. **Delete** removes the object under the cursor. Hex numbers are hidden during setup. Gameplay shortcuts are suspended. **Escape** or **Ready** returns to the command field. The XO confirms the game is paused. Use **Resume** or **Shift+Space** to continue.
 
 ## Players and contacts
 
-With multiple players, use the Crew channel selector or type `Player` followed by a name. The root shortcut is **P**. Both `pAnna` and `P Anna` switch to Anna. Tab and Shift+Tab cycle matching names. Matching ignores case, accepts a unique prefix and gives the full name priority. An ambiguous or missing name leaves you in the same crew.
+With multiple players, type `Player` followed by a name. The root shortcut is **P**. Both `pAnna` and `P Anna` switch to Anna. Tab and Shift+Tab cycle matching names. Matching ignores case, accepts a unique prefix and gives the full name priority. An ambiguous or missing name leaves you in the same crew.
 
 | Standalone command | Effect |
 | --- | --- |
 | `Player Anna` | Switch to Anna. The clock keeps its current state. |
 | `Player Anna Maria rename` | Rename the active player to Anna Maria. This never switches players. |
 
-A trailing prefix of `rename` (such as `ren`) renames the active player if the entire input after Player does not match an existing player name or name prefix. Names can include spaces and accents. Choose a unique name and color. Omit commas, exclamation marks and the final word `rename` in names. Send Player commands separately from orders and Execute. With one player, use **Game Setup** to edit the name or enable another player.
+A trailing prefix of `rename` (such as `ren`) renames the active player if the entire input after Player does not match an existing player name or name prefix. Player names must be 3–12 characters long and can include spaces and accents. Choose a unique name and color. Omit commas, exclamation marks and the final word `rename` in names. Send Player commands separately from orders and Execute.
 
-Each crew has its own S, G and A numbers, named ships and groups, history and alert replies. `XO`, `G list` and `G1MAA` only see your fleet. Switching clears the draft and route overlays. Other crews keep flying. The selector shows unread alert counts. Reading a channel leaves unanswered alerts open.
+Each crew has its own S, G and A numbers, named ships and groups, history and alert replies. `XO`, `G list` and `G1MAA` only see your fleet. Switching clears the draft and route overlays. Other crews keep flying. The Crew channel header shows the current player’s name and portrait. **Kavics** toggles between ship icons and each owner’s portrait. Reading a channel leaves unanswered alerts open.
 
 Type **Contact** or **C** to list other players by name. A unique prefix such as `cand` immediately shows András’s contact IDs. Enter expands it to `Contact András`. If several names match, choose one with Tab and Space. For example, `Contact András` might suggest `C1` and `C3`. This lookup issues no orders.
 

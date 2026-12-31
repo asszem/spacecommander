@@ -44,8 +44,9 @@
     "occupiedMatchColor": "#fff0a8",
     "glowColor": "#1261ff"
   },
+  "gameSpeeds": [0.5, 1, 1.5, 3],
   "playerNames": ["Bram", "Ozzel", "Piett", "Pickard"],
-  "colors": ["#55e8fd", "#ff8669", "#c098ff", "#fbd563", "#80f698", "#ff83cf", "#659dff", "#ecf4ff"],
+  "colors": ["#55e8fd", "#ff8669", "#c098ff", "#fbd563", "#80f698", "#ff83cf", "#659dff", "#ecf4ff", "#ff5268", "#34dab2", "#ffac42", "#c1ed47", "#a4b7ce"],
   "groupColors": ["#4782ff", "#dcefff", "#00afff", "#aa9aff", "#659ab6", "#87caff", "#7e79ed"],
   "names": ["Pickard", "Ozell", "Donald", "Kavics", "Blö", "Beűű"],
   "watch": 1.25,
@@ -53,8 +54,9 @@
   "volume": 0.4,
   "particles": 14,
   "$comments": {
-    "playerNames": "Four distinct default names in slot order. Bram honors Vim creator Bram Moolenaar.",
-    "colors": "Eight distinct #RRGGBB player swatches. The first six also color the original fleets.",
+    "gameSpeeds": "Four increasing playback multipliers including 1. Tick durations are rounded to whole milliseconds.",
+    "playerNames": "Four distinct default names of 3–12 characters in slot order. Bram honors Vim creator Bram Moolenaar.",
+    "colors": "Thirteen distinct #RRGGBB player swatches. The first six also color the original fleets.",
     "hexNumbers": "Outline and glow colors use #RRGGBB. Font sizes are whole pixels at base map scale (8–32). Match settings apply to typed hex prefixes.",
     "shipReplyDelayMs": "Inclusive random typing delay per crew reply in milliseconds. Repeated replies queue in order. Use positive integers with min below max.",
     "chatScrollMs": "Chat scroll and message entrance duration in milliseconds. Use a nonnegative integer. Zero disables animation.",

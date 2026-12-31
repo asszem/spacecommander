@@ -9,7 +9,7 @@ import { commandResult } from './ui/commandDetails'
 import { portraits } from './rendering/kavics'
 import { contactPrefix, playerPrefix } from './commands/player'
 import { commandInk, tintIds } from './ui/tint'
-import { emptyGame, editHex } from './simulation/setup'
+import { emptyGame, editHex, enablePlayers, migratePlayerNames } from './simulation/setup'
 import { playerControls, placementOwner, showRoster } from './ui/players'
 import { groupAddress } from './commands/groupAddress'
 import { orderMap, type MappedOrder } from './commands/orderMap'
@@ -18,6 +18,8 @@ import { bridge, firstOfficer } from './commands/status'
 import { addressed, channelSender, directPreview, inChannel, recipientOf, withoutAddress } from './commands/comm'
 import { pendingReplies, queueReply, type Reply } from './ui/chatReplies'
 import { captainOrders } from './ui/chatText'
+import { playerPortrait } from './rendering/kavics'
+import { messageTime } from './ui/chatProfile'
 import { showTyping, chatCard } from './ui/chat'
 import { showHistory } from './ui/historyDialog'
 import { CommandHistory, historyCommand, historySelector } from './ui/commandHistory'
@@ -27,9 +29,10 @@ import { showShip } from './ui/shipStatus'
 import { Target, setFireHex } from './ui/target'
 import { setHintShift, showHint } from './ui/commandHint'
 import './ui/sandbox.css'
+import './ui/chatProfile.css'
 import { load, loadProgress, save, saveProgress, checkpointOnExit, hexNumbers, preserveCommand, shipModel } from './ui/layout'
 import { rotateTagline } from './ui/tagline'
-import { controls, match } from './config'
+import { controls, match, view } from './config'
 import { Run, describe, type Layout, type Report } from './simulation/sandbox'
 import { parse, splitOrders, type Preview } from './commands/sandbox'
 import { at, canvas, updateShipColors } from './rendering/arena'
@@ -51,7 +54,26 @@ const input = el('command') as HTMLInputElement,
   chat = el('chat'),
   menu = el('menu')
 const paintInput = commandInk(input)
-const ms = el('ms') as HTMLSelectElement
+const speed = el('speed')
+for (const rate of view.gameSpeeds) {
+  const button = document.createElement('button')
+  button.textContent = rate + '×'
+  button.title = 'Game speed ' + rate + '×'
+  button.value = String(Math.round(match.tickMs / rate))
+  button.onclick = () => {
+    run.layout.ms = +button.value
+    showSpeed()
+    save(run.layout, add)
+    saveProgress(run, add)
+  }
+  speed.append(button)
+}
+function showSpeed() {
+  const ms = run.layout.ms
+  for (const button of speed.querySelectorAll('button'))
+    button.setAttribute('aria-pressed', String(+button.value === ms))
+  speed.title = 'Game speed ' + Number((match.tickMs / ms).toFixed(3)) + '×'
+}
 const preserve = el('preserve-command')
 const execute = el('execute') as HTMLButtonElement
 let run: Run, preview: Preview, hover: Cell | undefined, placement: Cell | undefined
@@ -125,13 +147,7 @@ function changePlayer(id: number) {
   rosterChanged()
   input.focus()
 }
-const setup = playerControls(() => run, changePlayer, () => pause(true, ''), (removed) => {
-  if (removed !== undefined) {
-    const switched = commandHistory === histories.get(removed)
-    commandsFor(removed).clear()
-    histories.delete(removed)
-    if (switched) resetInput()
-  }
+const setup = playerControls(() => run, () => pause(true, ''), () => {
   updateShipColors(run)
   paint()
   save(run.layout, add)
@@ -176,15 +192,21 @@ function renderChat(latest = false) {
   chat.replaceChildren()
   const crew = run.crew
   const typing = new Set<string>()
-  for (const item of crew.history) {
-    if (direct && !inChannel(item, direct)) continue
+  const portrait = playerPortrait(run.roster, run.active)
+  for (const [index, entry] of crew.history.entries()) {
+    // Give plain Bridge notices a stable identity across channel changes.
+    const item = typeof entry === 'string' ? (crew.history[index] = { sender: 'Bridge', ack: entry }) : entry
     if (typeof item !== 'string' && 'sender' in item && pendingReplies.has(item)) {
-      typing.add(item.sender)
+      if (!direct || inChannel(item, direct)) typing.add(item.sender)
       continue
     }
+    const time = messageTime(item)
+    if (direct && !inChannel(item, direct)) continue
     const card = chatCard(
       item,
       run.player.name,
+      portrait.url,
+      time,
       (ref) => {
         if (run.crew !== crew) return
         picker = undefined
@@ -217,30 +239,29 @@ function hexesVisible() {
 const kavics = el('kavics')
 let portraitIndex = 0
 function selectModel(index: number) {
-  portraitIndex = index
-  const portrait = portraits[portraitIndex - 1]
-  kavics.textContent = portrait ? 'Kavics ' + portraitIndex : 'Kavics'
-  kavics.setAttribute('aria-pressed', String(Boolean(portrait)))
-  if (portrait && !portrait.image.src) {
+  portraitIndex = index ? 1 : 0
+  kavics.setAttribute('aria-pressed', String(Boolean(portraitIndex)))
+  if (!portraitIndex) return
+  for (const portrait of portraits) {
+    if (portrait.image.src) continue
     portrait.image.onload = paint
     portrait.image.src = portrait.url
   }
 }
 kavics.onclick = () => {
-  selectModel((portraitIndex + 1) % (portraits.length + 1))
+  selectModel(1 - portraitIndex)
   shipModel(add, portraitIndex)
   paint()
   input.focus()
 }
 function paint() {
-  const portrait = portraits[portraitIndex - 1]
   const editor = setup.active ? setup.preview : undefined
   draw(
     run,
     editor ? { text: '' } : hexesVisible() ? { ...preview, overlay: true } : preview,
     editor ? editor.hover : hover,
     editor ? [] : mapped,
-    portrait?.image.naturalWidth ? portrait : undefined,
+    Boolean(portraitIndex),
     editor,
   )
 }
@@ -371,9 +392,12 @@ function restart(layout: Layout, restored?: Run, channel = '') {
   resetInput(channel)
   fraction = 0
   previous = performance.now()
-  if (![...ms.options].some((o) => +o.value === layout.ms))
-    ms.add(new Option((match.tickMs / layout.ms).toFixed(2) + '×', String(layout.ms)))
-  ms.value = String(layout.ms)
+  showSpeed()
+  const migrated = migratePlayerNames(run)
+  if (enablePlayers(run) || migrated) {
+    save(layout, add)
+    if (restored) saveProgress(run, add)
+  }
   if (!restored) saveProgress(null, add)
   refresh()
   input.focus()
@@ -768,11 +792,6 @@ el('new').onclick = () => {
   restart(emptyGame(run))
   setup.open()
 }
-ms.onchange = () => {
-  run.layout.ms = +ms.value
-  saveProgress(run, add)
-  save(run.layout, add)
-}
 mouseRedirect(canvas, input, menu)
 canvas.onmousemove = (e) => {
   if (setup.active) return
@@ -793,10 +812,7 @@ canvas.oncontextmenu = (e) => {
   e.preventDefault()
   menu.hidden = true
   const p = at(e)
-  if (setup.active) {
-    if (p) setup.remove(p)
-    return
-  }
+  if (setup.active) return
   if (!p || run.ships.some((u) => u.p === p) || run.layout.rocks.includes(p.i)) return
   if (run.layout.ships.some((s) => s.i === p.i)) {
     add('Reserved starting cell. Select Restart game to restore the saved ships before editing.')
@@ -960,7 +976,7 @@ Object.assign(window, {
       rocks: run.rocks,
       ships: run.ships.map((u) =>
         u.owner !== run.active
-          ? { id: run.label(u), i: u.p.i }
+          ? { id: setup.active ? u.id : run.label(u), i: u.p.i }
           : {
               id: u.id,
               i: u.p.i,
