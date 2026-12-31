@@ -25,8 +25,9 @@ export async function soundBrowser(page: Page, url: string) {
       Object.assign(window, {
         playback() {
           return {
+            duck: loops[2]?.gain.value,
             state: loops[0]?.context.state,
-            layers: loops.slice(1).map((node) => node.gain.value > 0.5),
+            layers: loops.slice(1, 2).map((node) => node.gain.value > 0.5),
             effects,
           }
         },
@@ -57,7 +58,7 @@ export async function soundBrowser(page: Page, url: string) {
   assert.equal(await sound.isChecked(), false)
   assert.equal((await playback()).state, undefined)
   await sound.press('Space')
-  await mix([true, true])
+  await mix([true])
   await page.locator('header').screenshot({ path: '/tmp/vim-sound-header.png' })
   await send('S1WF5TO1')
   await send('S1WF5TO1')
@@ -68,9 +69,9 @@ export async function soundBrowser(page: Page, url: string) {
   await send('S1WF5TO1')
   await send('S1WF5TO1')
   await send('S1NTDW3')
-  await mix([true, true])
+  await mix([true])
   await input.press('Shift+Space')
-  await mix([true, false])
+  await mix([false])
   const bank = samples()
   const { effects } = await playback()
   assert.ok(effects.includes(bank.chat.length))
@@ -86,7 +87,7 @@ export async function soundBrowser(page: Page, url: string) {
   await send('S1 Status')
   assert.deepEqual((await playback()).effects, effects)
   await sound.click()
-  await mix([true, true])
+  await mix([true])
   await page.reload()
   assert.equal(await sound.isChecked(), true)
   assert.equal((await playback()).state, undefined)
@@ -95,12 +96,22 @@ export async function soundBrowser(page: Page, url: string) {
 
   await page.goto(url + 'sound-test.html')
   const buttons = page.locator('section button')
-  assert.equal(await buttons.count(), 15)
+  assert.equal(await buttons.count(), 13)
   for (const button of await buttons.all()) {
     await button.press('Enter')
     assert.equal(await page.locator('output').textContent(), await button.textContent())
   }
   assert.equal((await playback()).effects.length, 13)
+  await page.getByRole('slider').press('End')
+  await mix([true])
+  await page.getByText('1.00 intensity · 170 BPM').waitFor({ timeout: 3000 })
+  await page.getByRole('button', { name: 'Destroyer explosion' }).click()
+  await page.waitForFunction(() => Reflect.get(window, 'playback')().duck < 0.5)
+  await page.waitForFunction(() => Reflect.get(window, 'playback')().duck > 0.95)
+  await page.getByRole('button', { name: 'Pause music' }).click()
+  await mix([false])
+  await page.getByRole('button', { name: 'Play music' }).click()
+  await mix([true])
   await page.getByRole('button', { name: 'Stop all' }).click()
-  await mix([false, false])
+  await mix([false])
 }

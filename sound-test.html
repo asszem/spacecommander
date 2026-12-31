@@ -9,12 +9,20 @@
   section { display:grid; grid-template-columns:repeat(2,1fr); gap:.6rem; margin:2rem 0 }
   button { background:#142839; color:inherit; border:1px solid #547690; padding:.85rem; font:inherit; cursor:pointer }
   button:hover, button:focus-visible { background:#235069; outline:2px solid #82edd1 }
+  #meter { color:#82edd1; white-space:nowrap }
+  input { vertical-align:middle; accent-color:#82edd1 }
   #stop { color:#ffcb90; margin-right:1rem }
 </style>
 <main>
   <a href="./">← Back to game</a>
   <h1>Sound test</h1>
-  <p>Choose a sound to play it solo. Ambient tracks loop until you stop or choose another sound.</p>
+  <h2>Battle music</h2>
+  <label for="energy">Target intensity</label>
+  <input id="energy" type="range" min="0" max="1" step="0.01" value="0">
+  <span id="meter">0.00 intensity · 120 BPM</span>
+  <p><button id="music">Play music</button></p>
+  <p>Layers change on the next bar. Try a Frigate or Destroyer explosion to hear the music duck.</p>
+  <h2>Sound effects</h2>
   <section aria-label="Sounds"></section>
   <button id="stop">Stop all</button>
   <output></output>

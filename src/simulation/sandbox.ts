@@ -192,7 +192,7 @@ export class Run extends Players {
   laser = {...rules}
   nextShot = 1
   // Transient emissions survive advances that expire the visual beams.
-  firingTypes: (string | undefined)[] = []
+  emissions?: { type?: string; hit: boolean; target?: string }[]
   wrecks: { i: number; at: number; owner: number }[] = []
   beams: Beam[] = []
   asteroids: Record<number,number> = {}

@@ -1,7 +1,6 @@
-import { score, sampleRate } from './score'
 import { match } from '../config'
 // Mono effects. Render once, independent of the device sample rate.
-export { sampleRate } from './score'
+export const sampleRate = 16000
 const tau = 2 * Math.PI
 const wave = (cycles: number) => Math.sin(tau * cycles)
 
@@ -83,6 +82,5 @@ export function samples() {
       squeak(0.43, 620, 740, 3),
     ],
     chat: sample(0.085, (t, x) => 0.074 * wave(630 * t + 95 * t * x) * (1 - x) ** 3),
-    ...score(),
   }
 }

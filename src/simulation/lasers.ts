@@ -181,10 +181,8 @@ export function resolveWeapons(run: Run) {
     return [{ u, shot, d, contact: lane(run, u, d) }]
   })
   if (!shots.length) return
-  for (const { u } of shots) {
-    if (run.firingTypes.length >= 4) break
-    run.firingTypes.push(u.type)
-  }
+  for (const { u, contact } of shots)
+    run.emissions?.push({ type: u.type, hit: Boolean(contact.id), target: contact.ship?.type })
   const progress = movementProgress(run)
   const pose = (u: Pilot) => {
     const f = progress.get(u) ?? 0

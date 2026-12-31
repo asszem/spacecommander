@@ -62,7 +62,7 @@ export function soundControl(button: HTMLButtonElement, warn: (message: string) 
       const running = !run.paused && !dialog
       active()?.mix(running)
     },
-    volley(types: Run["firingTypes"], pigs: boolean) {
+    volley(types: NonNullable<Run['emissions']>, pigs: boolean) {
       active()?.volley(types, pigs)
     },
     explode(type?: string) {

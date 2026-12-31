@@ -1,3 +1,5 @@
+import { score } from './score'
+import { activity, Intensity, size, type Emission } from './intensity'
 import { view } from '../config'
 import { classes, sampleRate, samples } from './samples'
 
@@ -48,39 +50,34 @@ export function soundscape(context: AudioContext) {
     source.start(context.currentTime + delay)
   }
 
-  function layer(data: Float32Array) {
-    const source = context.createBufferSource()
-    const gain = context.createGain()
-    gain.gain.value = 0
-    source.buffer = buffer(data)
-    source.loop = true
-    source.connect(gain).connect(compressor)
-    source.start()
-    let active = false
-    return (enabled: boolean) => {
-      if (enabled === active) return
-      active = enabled
-      gain.gain.setTargetAtTime(enabled ? 1 : 0, context.currentTime, 0.075)
-    }
+  const intensity = new Intensity()
+  let music: ReturnType<typeof score> | undefined
+  function mix(running: boolean, target?: number) {
+    if (running) music ??= score(context, compressor, intensity)
+    if (target !== undefined) music?.setTarget(target)
+    music?.run(running)
   }
-  const pads = layer(pcm.pads)
-  const bells = layer(pcm.bells)
   function fire(type?: string, pigs = false, delay = 0) {
     play(pigs ? squeak() : lasers[index(type)], delay, pigs ? 1 : 0.96 + Math.random() * 0.08)
   }
   function explode(type?: string, delay = 0) {
+    const weight = size(type)
+    intensity.add(context.currentTime, 0.25 + 0.45 * weight)
+    if (weight >= 0.6) music?.duck(context.currentTime + delay)
     // Reserve two extra voices for losses during sustained fire.
     play(explosions[index(type)], delay, 1, 8)
   }
-  function silence() {
+  function stopEffects() {
     for (const voice of voices) voice.stop()
     voices.clear()
     nextChat = 0
-    pads(false)
-    bells(false)
   }
   return {
-    silence,
+    stopEffects,
+    silence() {
+      stopEffects()
+      mix(false)
+    },
     previews: [
       ...classes.flatMap(name => [
         { name: name + ' laser', play: () => fire(name) },
@@ -88,15 +85,12 @@ export function soundscape(context: AudioContext) {
       ]),
       ...squeaks.map((clip, i) => ({ name: 'Kavics squeak ' + (i + 1), play: () => play(clip) })),
       { name: 'Chat', play: () => play(chat) },
-      { name: 'Ambient pads', play: () => pads(true) },
-      { name: 'Ambient bells', play: () => bells(true) },
     ],
-    mix(running: boolean) {
-      pads(true)
-      bells(running)
-    },
-    volley(types: (string | undefined)[], pigs: boolean) {
-      types.slice(0, 4).forEach((type, i) => fire(type, pigs, i * 0.018))
+    mix,
+    intensity,
+    volley(shots: Emission[], pigs: boolean) {
+      intensity.add(context.currentTime, activity(shots))
+      shots.slice(0, 4).forEach(({type}, i) => fire(type, pigs, i * 0.018))
     },
     explode,
     message() {

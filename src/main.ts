@@ -1044,7 +1044,7 @@ function advance(delta: number) {
   const effects = run.beams.length > 0 || run.ships.some((u) => u.rotation || u.weapons.length)
   const power = run.ships.map(u => [u.e, u.shield, u.charge])
   let submitted = false
-  run.firingTypes.length = 0
+  run.emissions = []
   const fleet = run.ships
   const previousCount = commentary.length
   let before = run.ships
@@ -1063,7 +1063,7 @@ function advance(delta: number) {
     reply: (view, reply) => recordReply(reply, undefined, view.crew),
   })
   const losses = previousCount !== commentary.length
-  if (run.firingTypes.length) sound.volley(run.firingTypes, Boolean(portraitIndex))
+  if (run.emissions.length) sound.volley(run.emissions, Boolean(portraitIndex))
   if (fleet.length !== run.ships.length) {
     for (const ship of fleet) if (!ship.hull) sound.explode(ship.type)
   }
