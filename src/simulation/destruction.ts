@@ -4,14 +4,17 @@ import type { Run, Order } from './sandbox'
 export function removeLost(run: Run, combat: boolean) {
   const dead = run.ships.filter((u) => !u.hull)
   for (const u of dead) {
-    run.resolveReport(u, 'Ship lost')
+    run.resolveReport(u, combat ? 'Ship lost' : 'Removed in Game Setup')
     const crew = run.crews.get(u.owner)!
-    for (const r of crew.weaponAlerts) if (r.weapon?.amounts[u.id]) retire(run, r, 'Ship lost')
+    for (const r of crew.weaponAlerts) if (r.weapon?.amounts[u.id]) retire(run, r, combat ? 'Ship lost' : 'Removed in Game Setup')
     for (const g of crew.groups.values()) g.members = g.members.filter((id) => id !== u.id)
     if (combat) crew.events.push(u.id + ' has been destroyed.')
   }
   run.ships = run.ships.filter((u) => u.hull)
-  if (!combat) return
+  if (combat) clearLostTargets(run)
+}
+
+export function clearLostTargets(run: Run) {
   const lost = (o: Order, owner: number) => {
     // A Move retains its original destination even when its reference vanishes.
     if (o.entityId && !run.entity(o.entityId, owner, o.targetKey)) {

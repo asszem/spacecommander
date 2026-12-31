@@ -41,7 +41,7 @@ export function validate(s: Setup) {
   ] as const)
     check('match', key, Number.isInteger(n) && n >= min && n <= max)
   check('match', 'seed', typeof s.seed === 'string' && /^[\w-]{1,32}$/.test(s.seed))
-  check('match', 'version', s.version === 11)
+  check('match', 'version', s.version === 12)
   check('ai', 'fire', policies.includes(s.fire))
   for (const [key, value] of Object.entries(s.doctrineFire))
     check('ai', 'doctrineFire', doctrines.includes(key as Doctrine) && policies.includes(value))
@@ -133,6 +133,10 @@ export function validateConfig(m = match, a = ai, c = controls, v = view) {
   for (const key of ['prefixMs', 'doubleEscapeMs'] as const)
     check('controls', key, Number.isInteger(c[key]) && c[key] > 0)
   check('presentation', 'chatScrollMs', Number.isSafeInteger(v.chatScrollMs) && v.chatScrollMs >= 0)
+  check('presentation', 'mouseFlightMs', Number.isSafeInteger(v.mouseFlightMs) && v.mouseFlightMs > 0)
+  check('presentation', 'mouseCooldownMs', Number.isSafeInteger(v.mouseCooldownMs) && v.mouseCooldownMs >= 0)
+  check('presentation', 'mouseMessages', Array.isArray(v.mouseMessages) && v.mouseMessages.length > 0 &&
+    v.mouseMessages.every(line => typeof line === 'string' && line.trim()))
   const delay = v.shipReplyDelayMs
   check('presentation', 'shipReplyDelayMs', delay && Number.isInteger(delay.min) &&
     Number.isInteger(delay.max) && delay.min > 0 && delay.min < delay.max && delay.max <= 2_147_483_647)
@@ -152,7 +156,12 @@ export function validateConfig(m = match, a = ai, c = controls, v = view) {
     v.favoriteTaglineCount > 0 && v.favoriteTaglineCount < v.taglines.length)
   check('presentation', 'favoriteTaglineChance', Number.isFinite(v.favoriteTaglineChance) &&
     v.favoriteTaglineChance >= 0 && v.favoriteTaglineChance <= 1)
-  check('presentation', 'colors', v.colors.length === 6 && v.colors.every((x) => /^#[a-f0-9]{6}$/i.test(x)))
+  check('presentation', 'playerNames', Array.isArray(v.playerNames) && v.playerNames.length === 4 &&
+    v.playerNames.every(name => typeof name === 'string' && /^[\p{L}\d_]+$/u.test(name) && !/^rename$/i.test(name)) &&
+    new Set(v.playerNames.map(name => name.normalize('NFC').toLowerCase())).size === 4)
+  check('presentation', 'colors', Array.isArray(v.colors) && v.colors.length === 8 &&
+    v.colors.every(x => typeof x === 'string' && /^#[a-f0-9]{6}$/i.test(x)) &&
+    new Set(v.colors.map(color => color.toLowerCase())).size === 8)
   check('presentation', 'groupColors', Array.isArray(v.groupColors) && v.groupColors.length > 0 &&
     v.groupColors.every((x) => /^#[a-f0-9]{6}$/i.test(x)))
   check('presentation', 'names', v.names.length === 6 && v.names.every((x) => /^[\p{L}\d_]+$/u.test(x)))

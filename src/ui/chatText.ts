@@ -10,7 +10,7 @@ import { color, luminance } from '../rendering/arena'
 // Match quoted names before their contents, including punctuation and IDs.
 // IDs can be adjacent in compact orders such as G1MAS1S2.
 const tokens =
-  /(?<![\p{L}\d])'[^'\n]*(?:'[\p{L}\d][^'\n]*)*'|(?:ship|qw|nq|wq|[scagohq])\d+|\b(?:XO|Alt\+[HX]|Tab|Enter|Escape|help|status|execute|delete|top|bottom|swap|swapped|navigation|travel|weapons|hull|shield generator|shield|reactor|engines|disabled|focus|absorbed|vented|management|charge|move|patrol|follow|fire|fired|discharge|charged|laser|destroyed|hit|power|wait|stop|navigate|recalculate|resume|recharge|cancel|paused|braking|queued|idle|underway|recharging|lost|disbanded|formed)\b|\d+(?:\.\d+)?(?: energy| hex(?:es)?)?|\n|(?<=[.!?]) (?=[A-Z])/giu
+  /(?<![\p{L}\d])'[^'\n]*(?:'[\p{L}\d][^'\n]*)*'|(?:ship|qw|nq|wq|[scagohq])\d+|\b(?:XO|Shift\+Space|Alt\+[HX]|Tab|Enter|Escape|help|status|execute|delete|top|bottom|swap|swapped|navigation|travel|weapons|hull|shield generator|shield|reactor|engines|disabled|focus|absorbed|vented|management|charge|move|patrol|follow|fire|fired|discharge|charged|laser|destroyed|hit|power|wait|stop|navigate|recalculate|resume|recharge|cancel|paused|braking|queued|idle|underway|recharging|lost|disbanded|formed)\b|\d+(?:\.\d+)?(?: energy| hex(?:es)?)?|\n|(?<=[.!?]) (?=[A-Z])/giu
 
 const orderTokens = new RegExp(
   tokens.source + String.raw`|\b(?:report|open|close|priority order|queue|list|add|remove|name|join|transfer|form|combine|retain|clear|disband|leave|rejoin|find a way|switch|rename|maximum|full power|northwest|northeast|southwest|southeast|north|south|east|west|command guide|replace|show|change|hold position)\b`,

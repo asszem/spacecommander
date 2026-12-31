@@ -1,0 +1,27 @@
+main canvas {
+  cursor: none;
+}
+.runaway-pointer,
+.mouse-notice {
+  position: fixed;
+  pointer-events: none;
+  z-index: 20;
+}
+.runaway-pointer {
+  inset: 0 auto auto 0;
+  width: 20px;
+  height: 26px;
+  transform-origin: top left;
+  background: #efffff;
+  clip-path: polygon(0 0, 100% 58%, 60% 60%, 84% 92%, 60% 100%, 37% 67%, 0 89%);
+}
+.mouse-notice {
+  transform: translateX(-50%);
+  padding: 8px 14px;
+  border: 1px solid #52e5ac;
+  border-radius: 6px;
+  background: #091322;
+  color: #52e5ac;
+  font: bold 14px monospace;
+  text-align: center;
+}

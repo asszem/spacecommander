@@ -1,3 +1,4 @@
+import { centeredGame } from './setup-browser'
 import assert from 'node:assert/strict'
 import type { Page } from 'playwright'
 import { cells, width, height } from '../src/board'
@@ -5,7 +6,7 @@ import { cells, width, height } from '../src/board'
 export async function playersBrowser(page: Page) {
   const input = page.locator('#command')
   const roster = page.locator('#roster > div')
-  const name = page.locator('#player-name')
+  const name = roster.nth(1).locator('input[type=text]')
   const state = async () =>
     JSON.parse(await page.evaluate(() => Reflect.get(window, 'render_game_to_text')()))
   const advance = (n: number) => page.evaluate((n) => Reflect.get(window, 'advanceTime')(n), n)
@@ -28,28 +29,27 @@ export async function playersBrowser(page: Page) {
   }
   async function close() {
     await page.keyboard.press('Escape')
-    await page.waitForFunction(() => document.activeElement?.id === 'players')
+    await page.waitForFunction(() => document.activeElement?.id === 'command')
   }
 
-  await page.click('#new')
+  await centeredGame(page)
   await input.press('Escape')
   assert.ok(await input.evaluate(node => node === document.activeElement))
   await page.click('#players')
   const frozen = (await state()).time
   await advance(1000)
   assert.equal((await state()).time, frozen)
-  await name.pressSequentially('Anna')
+  await roster.nth(1).getByRole('switch').click()
+  await name.fill('Anna')
   await name.press('Enter')
-  assert.equal(await roster.count(), 2)
-  await name.fill('anna')
-  await name.press('Enter')
-  assert.match(await page.innerText('#players-dialog [role=alert]'), /already/)
-  await roster.first().getByText('Edit').click()
-  await name.fill('András')
-  await name.press('Enter')
-  await page.locator('#players-dialog').screenshot({ path: '/tmp/007-dialog.png' })
+  const captain = roster.first().locator('input[type=text]')
+  await captain.fill('anna')
+  await captain.press('Enter')
+  assert.match(await page.innerText('#setup [role=alert]'), /already/)
+  await captain.fill('András')
+  await captain.press('Enter')
   await close()
-  assert.equal((await state()).phase, 'running')
+  assert.equal((await state()).phase, 'paused')
 
   const chatBackground = () => page.locator('#chat').evaluate(node => getComputedStyle(node).backgroundColor)
   const firstBackground = await chatBackground()
@@ -106,14 +106,15 @@ export async function playersBrowser(page: Page) {
   await send('E')
   await advance(500)
   await page.click('#players')
-  await roster.last().getByText('Edit').click()
-  await page.locator('#player-color').fill('#ad87ff')
+  await roster.nth(1).getByRole('radio').nth(6).click()
   await name.press('Enter')
-  assert.notEqual(await chatBackground(), secondBackground)
+  await name.focus()
   const mid = (await state()).time
   await advance(2000)
   assert.equal((await state()).time, mid)
   await close()
+  assert.notEqual(await chatBackground(), secondBackground)
+  await send('E')
   await send('Player Anna Maria rename')
   await send('Player andrá')
   assert.equal(await chatBackground(), firstBackground)
@@ -153,16 +154,17 @@ export async function playersBrowser(page: Page) {
   assert.equal(await page.locator('.alert:not(.done)').count(), 1)
   await page.click('#players')
   page.once('dialog', (dialog) => dialog.dismiss())
-  await roster.last().getByText('Remove').click()
-  assert.equal(await roster.count(), 2)
+  await roster.nth(1).getByRole('switch').click()
+  assert.ok(await roster.nth(1).getByRole('switch').isChecked())
   page.once('dialog', (dialog) => dialog.accept())
-  await roster.last().getByText('Remove').click()
+  await roster.nth(1).getByRole('switch').click()
   await close()
   assert.equal((await state()).phase, 'paused')
   await page.click('#restart')
   assert.equal((await state()).player, 'András')
   assert.equal((await state()).ships.length, 1)
   await page.click('#new')
+  await close()
   assert.equal((await state()).player, 'András')
   assert.equal(await page.locator('#reset').count(), 0)
 }

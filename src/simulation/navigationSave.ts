@@ -197,7 +197,7 @@ export function decodeRun(raw: string, layout: Layout) {
       data.rules === 6 ||
       data.rules === 7 ||
       data.rules === 8 ||
-      data.rules === 9 || data.rules === 10 ||
+      data.rules === 9 || data.rules === 10 || data.rules === 11 ||
       data.rules === match.version) &&
       JSON.stringify(data.layout) === JSON.stringify(layout),
   )

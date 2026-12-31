@@ -93,6 +93,7 @@ export type Layout = {
   rocks: number[]
   seed: string
   seconds?: number
+  lastRock?: number
   objectIds?: string[]
   ms: number
 }
@@ -194,7 +195,9 @@ export class Run extends Players {
   addShip(i: number, owner = this.active) {
     if (!this.paused || !this.crews.has(owner) || !cells[i] || this.layout.rocks.includes(i) ||
       this.ships.some(u => u.p.i === i) || this.layout.ships.some(s => s.i === i)) throw Error('Invalid placement.')
-    const n = this.layout.ships.filter(s => (s.owner ?? 1) === owner).length + 1
+    const player = this.players.find(p => p.id === owner)!
+    const n = (player.lastShip ?? this.layout.ships.filter(s => (s.owner ?? 1) === owner).length) + 1
+    if (player.lastShip !== undefined) player.lastShip = n
     const ship = { owner, id: 'S' + n, i, e: this.systems.battery }
     this.layout.ships.push(ship)
     for (const p of this.players) if (p.id !== owner) p.contacts.push(identity(ship))

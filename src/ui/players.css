@@ -1,7 +1,6 @@
 #save-dialog,
 #load-dialog,
-#history-dialog,
-#players-dialog {
+#history-dialog {
   color: inherit;
   background: #0d192a;
   border: 1px solid #5094b4;
@@ -11,68 +10,14 @@
 }
 #save-dialog::backdrop,
 #load-dialog::backdrop,
-#history-dialog::backdrop,
-#players-dialog::backdrop {
+#history-dialog::backdrop {
   background: #040916ba;
 }
 #save-dialog h2,
 #load-dialog h2,
-#history-dialog h2,
-#players-dialog h2 {
+#history-dialog h2 {
   padding: 0 0 14px;
   justify-content: space-between;
-}
-#roster {
-  max-height: 40vh;
-  overflow: auto;
-}
-#roster > div {
-  padding: 12px 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto auto;
-  align-items: center;
-  gap: 8px;
-  border-bottom: 1px solid var(--line);
-}
-#roster b {
-  overflow-wrap: anywhere;
-  justify-self: start;
-}
-#roster span {
-  color: var(--dim);
-  font-size: 13px;
-}
-#players-dialog form {
-  align-items: end;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-#players-dialog h3 {
-  flex-basis: 100%;
-  margin: 18px 0 0;
-  font-size: 15px;
-}
-#players-dialog label:first-of-type {
-  flex: 1;
-  min-width: 135px;
-}
-#players-dialog input {
-  padding: 5px;
-  height: 42px;
-  display: block;
-  color: white;
-}
-#player-color {
-  width: 60px;
-  cursor: pointer;
-}
-#players-dialog [type=submit] {
-  background: var(--cyan);
-  color: #091322;
-}
-#players-dialog [role=alert] {
-  color: #ffb79c;
-  flex-basis: 100%;
 }
 aside h2 {
   gap: 7px;

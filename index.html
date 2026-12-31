@@ -44,11 +44,11 @@
       <button id="execute"><span aria-hidden="true"></span><span id="playback-action">Pause</span></button>
       <button id="preserve-command" role="switch" aria-checked="true">Preserve last command</button>
       <button id="kavics" aria-pressed="false">Kavics</button>
-      <button id="players" aria-haspopup="dialog">Players</button>
+      <button id="players" aria-controls="setup" aria-expanded="false">Game Setup</button>
       <button id="save-game">Save game</button>
       <button id="load-game" aria-haspopup="dialog">Load game</button>
-      <button id="new">New sandbox</button>
-      <button id="restart">↻ Restart scenario</button>
+      <button id="new">New Game</button>
+      <button id="restart">↻ Restart game</button>
     </header>
     <main>
       <canvas aria-label="Navigation arena"></canvas>
@@ -75,6 +75,17 @@
           </span>
         </form>
       </section>
+      <div id="setup" hidden>
+        <h2>Game Setup <button id="close-setup">Close</button></h2>
+        <div id="setup-tools">
+          <div id="roster"></div>
+          <button id="asteroids" class="setup-card">Asteroids <span></span></button>
+        </div>
+        <div id="setup-help">
+          <div role="alert"></div>
+          <div>Left-click to place · Drag to move · Right-click to remove</div>
+        </div>
+      </div>
     </aside>
     <div id="menu" hidden>
       <select id="placement-owner" aria-label="Ship owner" hidden></select>
@@ -101,18 +112,6 @@
       <h2><span id="history-title"></span><button aria-label="Close history">×</button></h2>
       <p>No commands in this history.</p>
       <ol tabindex="0" aria-label="Commands, newest first"></ol>
-    </dialog>
-    <dialog id="players-dialog" aria-labelledby="players-title">
-      <h2 id="players-title">Players <button>Done</button></h2>
-      <div id="roster"></div>
-      <form>
-        <h3>Add player</h3>
-        <label>Name<input id="player-name" autocomplete="off" required /></label>
-        <label>Color<input type="color" id="player-color" /></label>
-        <button type="submit">Add player</button>
-        <button type="button" hidden>Cancel</button>
-        <div role="alert"></div>
-      </form>
     </dialog>
     <script type="module" src="/src/main.ts"></script>
   </body>

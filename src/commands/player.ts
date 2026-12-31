@@ -21,7 +21,7 @@ export const renameSuffix = /\s+r(?:e(?:n(?:a(?:me?)?)?)?)?\s*$/i
 export function playerCommand(run: Run, input: string): Preview | undefined {
   const match = playerPrefix.exec(input)
   if (!match) return
-  if (run.players.length < 2) return { text: 'Add another player in Players first.' }
+  if (run.players.length < 2) return { text: 'Enable another player in Game Setup first.' }
   const value = nameArgument(input, match[0], run.players)
   if (/[,!]/.test(value)) return { text: 'Send Player on its own, without commas or !.' }
   const rename = renameSuffix.exec(value)

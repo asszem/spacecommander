@@ -6,13 +6,50 @@ import { movementProgress } from './movement'
 import { drawOrderLabels, drawOrderRoutes, patrolArrow } from './orderMap'
 import type { MappedOrder } from '../commands/orderMap'
 import { cells, random, type Cell } from '../board'
-import { backdrop, base, color as shipColor, ctx as c, dot, line, playerColor, selectionGlow, silhouettes } from './arena'
+import { backdrop, base, ownerColor, color as shipColor, ctx as c, dot, line, playerColor, selectionGlow, silhouettes } from './arena'
 import { trace, type Pilot, type Run } from '../simulation/sandbox'
 import type { Preview } from '../commands/sandbox'
 const hull = new Path2D(silhouettes[0])
-export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrder[] = [], pig?: Portrait) {
+function asteroid(i: number, x: number, y: number) {
+  c.beginPath()
+  for (let j = 0; j < 10; j++) {
+    const a = (j * Math.PI) / 5,
+      r = 0.48 + random(i, j) * 0.25
+    c.lineTo(x + r * Math.cos(a), y + r * Math.sin(a))
+  }
+  c.closePath()
+  c.fillStyle = '#938579'
+  c.fill()
+  c.strokeStyle = '#edcfaa'
+  c.lineWidth = 0.046
+  c.stroke()
+  dot(x - 0.17, y - 0.16, 0.18, '#605855')
+  dot(x + 0.22, y + 0.2, 0.12, '#706560')
+}
+
+function shipIcon(ink: string, heading: number, pig?: Portrait) {
+  c.save()
+  if (pig) {
+    drawPortrait(c, pig, heading, ink)
+  } else {
+    c.rotate(Math.PI / 2 - heading)
+    c.scale(0.008, 0.008)
+    c.strokeStyle = backdrop(ink)
+    c.lineWidth = 5
+    c.stroke(hull)
+    c.fillStyle = ink
+    c.fill(hull)
+  }
+  c.restore()
+}
+
+type EditorPreview = { player?: number | null; from?: number; blocked: boolean }
+
+export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrder[] = [], pig?: Portrait, editing?: EditorPreview) {
   base([], [])
-  const progress = movementProgress(run)
+  // Setup hit tests use the occupied hex, even halfway through a committed step.
+  const progress = editing ? new Map<Pilot, number>() : movementProgress(run)
+  const displayedOrders = editing ? [] : run.fleet
   function position(u: Pilot) {
     const to = u.action?.to
     const f = progress.get(u)
@@ -24,7 +61,7 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
   }
   if (hover && (!preview.fireHexes || preview.fireHexes.has(hover.i))) dot(hover.x, hover.y, 0.78, '#78d8ff25')
   const inspected = new Set(mapped.map((order) => order.ship))
-  for (const u of run.fleet) {
+  for (const u of displayedOrders) {
     const member = preview.groupMembers?.includes(u.id)
     if (u.report && !mapped.some(order => order.ship === u.id && order.index === 0)) {
       const current = u.queue[0]
@@ -83,7 +120,7 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
   const crosshairs = new Map<number, Cell>()
   if (marker) crosshairs.set(marker.i, marker)
   const firing = new Set<Pilot>()
-  for (const u of run.fleet) {
+  for (const u of displayedOrders) {
     const shot = u.weapons[0]
     if (shot && run.crew.weaponAlerts.some(({ weapon }) => weapon?.id === shot.id && weapon.amounts[u.id])) {
       firing.add(u)
@@ -118,25 +155,13 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
   for (const i of run.rocks) {
     const { x, y } = cells[i]
     c.save()
+    if (editing?.from === i) c.globalAlpha = 0.4
     if (preview.overlay) {
       c.translate(x, y + 0.28)
       c.scale(0.65, 0.65)
       c.translate(-x, -y)
     }
-    c.beginPath()
-    for (let j = 0; j < 10; j++) {
-      const a = (j * Math.PI) / 5,
-        r = 0.48 + random(i, j) * 0.25
-      c.lineTo(x + r * Math.cos(a), y + r * Math.sin(a))
-    }
-    c.closePath()
-    c.fillStyle = '#938579'
-    c.fill()
-    c.strokeStyle = '#edcfaa'
-    c.lineWidth = 0.046
-    c.stroke()
-    dot(x - 0.17, y - 0.16, 0.18, '#605855')
-    dot(x + 0.22, y + 0.2, 0.12, '#706560')
+    asteroid(i, x, y)
     c.textAlign = 'center'
     c.font = 'bold .48px system-ui'
     c.fillStyle = preview.follow ? '#fff39c' : 'white'
@@ -149,6 +174,7 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
     const { x, y } = position(u)
     c.save()
     c.translate(x, y)
+    if (editing?.from === u.p.i) c.globalAlpha = 0.4
     const own = u.owner === run.active
     const id = run.label(u)
     const ink = shipColor(id)
@@ -166,20 +192,7 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
     c.lineWidth = 0.05
     c.stroke()
     if(own)drawCharge(u)
-    c.save()
-    const heading = Math.PI * u.facing / (3 * run.laser.rotation)
-    if (pig) {
-      drawPortrait(c, pig, heading, ink)
-    } else {
-      c.rotate(Math.PI / 2 - heading)
-      c.scale(0.008, 0.008)
-      c.strokeStyle = backdrop(ink)
-      c.lineWidth = 5
-      c.stroke(hull)
-      c.fillStyle = ink
-      c.fill(hull)
-    }
-    c.restore()
+    shipIcon(ink, Math.PI * u.facing / (3 * run.laser.rotation), pig)
     c.textAlign = 'center'
     c.textBaseline = 'middle'
     c.font = 'bold .46px system-ui'
@@ -270,7 +283,29 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
     }
     c.restore()
   }
-  drawBeams(run)
+  if (editing && hover) {
+    c.save()
+    c.translate(hover.x, hover.y)
+    if (!editing.blocked) {
+      c.globalAlpha = 0.75
+      if (editing.player) {
+        const ink = ownerColor(editing.player)
+        dot(0, 0, 0.81, '#08182d')
+        c.strokeStyle = ink
+        c.lineWidth = 0.07
+        c.stroke()
+        shipIcon(ink, 0, pig)
+      } else asteroid(editing.from ?? hover.i, 0, 0)
+    } else {
+      const invalid = editing.from !== undefined && editing.from !== hover.i
+      dot(0, 0, 0.86, invalid ? '#ff725533' : '#ffffff10')
+      c.strokeStyle = invalid ? '#ff8669' : '#b5ebff'
+      c.lineWidth = 0.06
+      c.stroke()
+    }
+    c.restore()
+  }
+  if (!editing) drawBeams(run)
   drawOrderLabels(mapped)
   for (const target of crosshairs.values()) drawCrosshair(target)
   for (const point of preview.waypoints ?? []) {

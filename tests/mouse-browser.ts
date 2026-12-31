@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict'
+import type { Page } from 'playwright'
+import { view } from '../src/config'
+
+export async function mouseBrowser(page: Page) {
+  const board = page.locator('canvas')
+  const input = page.locator('#command')
+  const pointer = page.locator('.runaway-pointer')
+  assert.equal(await page.locator('#restart').innerText(), '↻ Restart game')
+  await input.fill('S1')
+  await input.blur()
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await board.hover()
+  assert.equal(await pointer.count(), 0)
+  await page.mouse.move(0, 0)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await board.hover()
+  assert.equal(await board.evaluate((el) => getComputedStyle(el).cursor), 'none')
+  assert.ok(view.mouseMessages.includes(await page.locator('.mouse-notice').innerText()))
+  assert.equal(await pointer.evaluate(el => el.getAnimations()[0].effect?.getTiming().duration), view.mouseFlightMs)
+  await pointer.waitFor({ state: 'detached', timeout: view.mouseFlightMs + 2000 })
+  assert.ok(await input.evaluate((el) => el === document.activeElement))
+  assert.equal(await input.inputValue(), 'S1')
+  assert.equal(await board.evaluate((el) => getComputedStyle(el).cursor), 'none')
+  await page.mouse.move(0, 0)
+  await board.hover()
+  if (view.mouseCooldownMs > view.mouseFlightMs + 1000) assert.equal(await pointer.count(), 0)
+  await page.mouse.move(0, 0)
+  await page.reload()
+  await board.hover()
+  assert.equal(await pointer.count(), 1)
+  await page.mouse.move(0, 0)
+  assert.equal(await pointer.count(), 0)
+  await page.reload()
+}

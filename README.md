@@ -1,6 +1,6 @@
 # Vim Commander
 
-[010 Phase A](prompts/010-ship-components.md) adds ship systems to the continuous human-controlled sandbox. See [mechanics](docs/game-mechanics-plan.md#7-laser-combat-in-the-continuous-sandbox) and the [command guide](docs/commands.md). Use Node 26 and npm (tested with 26.15 and 12.2).
+[011 Game Setup](prompts/011-game-setup.md) adds a live map editor for local players. See [mechanics](docs/game-mechanics-plan.md#7-laser-combat-in-the-continuous-sandbox) and the [command guide](docs/commands.md). Use Node 26 and npm (tested with 26.15 and 12.2).
 
 ```sh
 npm ci
@@ -13,11 +13,13 @@ In [Pages settings](https://github.com/asszem/vimcommander/settings/pages), set 
 
 ## Players and contacts
 
-Open **Players** to pause and manage human players. Give each a distinct name and color. Closing the dialog restores the previous clock state. Right-click a free hex, select an owner and choose **Add ship**. Removing a player deletes their starting and live ships, groups and private channel, even after restart.
+**New Game** opens an empty map with fresh numbering, keeping player settings and speed. **Game Setup** pauses the current game for live editing. Select a player or **Asteroids**, then left-click empty hexes to place objects or right-click any ship or asteroid to remove it. The cursor previews placement in the selected color. Drag any ship or asteroid onto a free hex to move it. Setup hides hex numbers and restores your display preference on close. Edits apply immediately to both play and restart. Outside setup, right-click a free hex for quick placement.
+
+Enable up to four players with distinct names and colors. At least one must remain enabled. Disabling a player permanently clears their ships, orders, groups and private channel. Their name and color remain available. **Close** or **Escape** returns to chat and leaves the game paused. Press **Shift+Space** to resume.
 
 Each player sees their own S1 and other players’ ships as numbered contacts. Colors follow owners. Try `S1NFC1`, switch using the **Crew channel** selector or `Player Anna`, then move Anna’s S1. Both crews continue operating on one shared clock. With multiple players, `Player Anna Maria rename` changes the active player’s name to Anna Maria. See the [command reference](docs/commands.md) for matching, privacy and shortcuts.
 
-Reload restores the active player and private channels. Restart keeps the roster, starting ships and contact numbers. New sandbox keeps the players and gives the active player one centered S1 with fresh numbering. Reset local storage returns to a single Captain. Existing single-player saves belong to Captain.
+Reload restores the active player and private channels. Restart keeps the roster, starting ships and contact numbers. Fresh games start with Bram enabled. Saved names and custom colors are preserved.
 
 ## Save and load
 
@@ -25,11 +27,13 @@ Reload restores the active player and private channels. Restart keeps the roster
 
 **Load game** pauses play while you choose a file. Confirm to replace the current game and local autosave. The saved clock resumes only if it was running when saved. Cancel or choose another file if validation fails. Unsubmitted input and open menus are not saved.
 
+Rules 12 preserves disabled slots and retired ship and asteroid numbers. Version 11 saves remain readable, including extra player cards for older rosters above four.
+
 Rules 11 adds hull, shield, component health, fractional work and allocation state. Older autosaves are copied under `space-commander.run.v1.pre-components` before conversion. Battery, stored laser and refill levels are capped at the new capacities. Pre-9 runs start with a full laser and automatic charging. Compatible version 10 stored shots keep their amounts. Incompatible pending charges, oversized shots, lethal approvals and low-energy decisions require the old version. Use the original file there, clear incompatible work, stop any unaffordable step and export again. For a backed-up autosave, restore its raw value to `space-commander.run.v1` with the matching original layout in the old version. The current game falls back to the authored layout if autosave migration fails. File imports leave the current game untouched on failure.
 
 ## Fire!
 
-Place Anna’s S1 east of Captain’s S1. From Captain’s seat, `S1FFC1` follows Anna and fires once. Check `S1WQ` as the laser refills and try `S1WFC1FE` to target the engines. Press **Shift+Enter** to submit and clear. The left gauge shows hull and the right gauge shows shield. The numbers below the ship show free energy and stored laser charge. `S1S` reports the effects of damage. See [lasers and the weapon queue](docs/commands.md#lasers-and-the-weapon-queue).
+Place Anna’s S1 east of Bram’s S1. From Bram’s seat, `S1FFC1` follows Anna and fires once. Check `S1WQ` as the laser refills and try `S1WFC1FE` to target the engines. Press **Shift+Enter** to submit and clear. The left gauge shows hull and the right gauge shows shield. The numbers below the ship show free energy and stored laser charge. `S1S` reports the effects of damage. See [lasers and the weapon queue](docs/commands.md#lasers-and-the-weapon-queue).
 
 ## Command Panel
 
@@ -100,4 +104,4 @@ Edit JSON in `configuration/` and rebuild. Startup and tests use `src/config.ts`
 | combat.json | Pierce or Refund, subtick timing, crew bonuses and alert thresholds. See [rules](docs/rules.md). |
 | ai.json | Default fire policy and doctrine overrides, AI burst and volley limits, doctrine and tactic descriptions, preferred range, dwell, inactivity threshold, policy bonus, variation and adaptation |
 | controls.json | Single-key bindings by scope, short aliases, recall timeout in ms |
-| presentation.json | On reload, pause or restart, favoriteTaglineChance (0–1) sets the probability of drawing from the first favoriteTaglineCount entries in taglines. Leave at least one entry in each group. Lines must be distinct and nonblank. Immediate repeats are excluded. The hexNumbers object controls fontSize and matchFontSize (8–32 whole pixels at base scale), color, matchColor and glowColor (#RRGGBB). On ships and asteroids, occupiedColor and occupiedMatchColor override the regular and matching outlines. Watch and Command rates, display title, six fleet names and colors, particles and volume. groupColors lists blue shades as #RRGGBB values for navigation groups, starting at G1. Active groups use different hull shades, with additional blues generated when the palette runs out. Boolean developmentPlayback enables phase controls and fixtures. Boolean enemySchedule enables predicted incoming launches. historyTicks keeps 0–50 completed ticks (default 5). |
+| presentation.json | playerNames sets four distinct default slot names (Bram, Ozzel, Piett and Pickard). colors supplies eight distinct #RRGGBB swatches. During play the grid hides the cursor and keeps the circular hover marker. On entry a decorative pointer flies to the command field unless reduced motion is enabled. mouseFlightMs controls the duration (positive whole milliseconds). mouseCooldownMs sets the minimum interval (nonnegative whole milliseconds). mouseMessages supplies one or more nonblank quips. On reload, pause or restart, favoriteTaglineChance (0–1) sets the probability of drawing from the first favoriteTaglineCount entries in taglines. Leave at least one entry in each group. Lines must be distinct and nonblank. Immediate repeats are excluded. The hexNumbers object controls fontSize and matchFontSize (8–32 whole pixels at base scale), color, matchColor and glowColor (#RRGGBB). On ships and asteroids, occupiedColor and occupiedMatchColor override the regular and matching outlines. Watch and Command rates, display title, six original fleet names, particles and volume. groupColors lists blue shades as #RRGGBB values for navigation groups, starting at G1. Active groups use different hull shades, with additional blues generated when the palette runs out. Boolean developmentPlayback enables phase controls and fixtures. Boolean enemySchedule enables predicted incoming launches. historyTicks keeps 0–50 completed ticks (default 5). |

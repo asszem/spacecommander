@@ -15,10 +15,16 @@ export function validateLayout(v: Layout) {
     new Set(indices).size !== indices.length ||
     typeof v.seed !== 'string' ||
     !v.seed ||
+    (v.lastRock !== undefined && (!Number.isSafeInteger(v.lastRock) || v.lastRock < v.rocks.length)) ||
     (v.objectIds !== undefined &&
       (!Array.isArray(v.objectIds) ||
         v.objectIds.length !== v.rocks.length ||
-        v.objectIds.some((id, j) => id !== 'O' + (j + 1)))) ||
+        v.objectIds.some((id, j, ids) => {
+          if (v.lastRock === undefined) return id !== 'O' + (j + 1)
+          const n = Number(id.slice(1))
+          return !Number.isSafeInteger(n) || id !== 'O' + n || n > v.lastRock ||
+            n <= (j ? Number(ids[j - 1].slice(1)) : 0)
+        }))) ||
     !Number.isInteger(v.ms) ||
     v.ms <= 0 ||
     v.ms > 60000

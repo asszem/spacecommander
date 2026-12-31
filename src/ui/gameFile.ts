@@ -31,7 +31,7 @@ function check(condition: unknown): asserts condition {
 
 export function decodeGame(raw: string, models: number) {
   const { format, version, settings, histories, game } = JSON.parse(raw)
-  check(format === 'space-commander' && version === 1 && [10,match.version].includes(game.rules))
+  check(format === 'space-commander' && version === 1 && [10,11,match.version].includes(game.rules))
   check(typeof settings.preserve === 'boolean' && typeof settings.hexes === 'boolean')
   check(Number.isInteger(settings.model) && settings.model >= 0 && settings.model <= models)
   check(typeof settings.channel === 'string' && Number.isFinite(settings.fraction) &&

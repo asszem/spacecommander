@@ -1,3 +1,4 @@
+import { mouseRedirect } from './ui/mouseRedirect'
 import { revealMessages, stopChatScroll } from './ui/chatScroll'
 import { scheduledOrders } from './simulation/groupOperations'
 import { encodeGame, gameFiles } from './ui/gameFile'
@@ -8,7 +9,7 @@ import { commandResult } from './ui/commandDetails'
 import { portraits } from './rendering/kavics'
 import { contactPrefix, playerPrefix } from './commands/player'
 import { commandInk, tintIds } from './ui/tint'
-import { identity } from './simulation/players'
+import { emptyGame, editHex } from './simulation/setup'
 import { playerControls, placementOwner, showRoster } from './ui/players'
 import { groupAddress } from './commands/groupAddress'
 import { orderMap, type MappedOrder } from './commands/orderMap'
@@ -29,7 +30,7 @@ import './ui/sandbox.css'
 import { load, loadProgress, save, saveProgress, checkpointOnExit, hexNumbers, preserveCommand, shipModel } from './ui/layout'
 import { rotateTagline } from './ui/tagline'
 import { controls, match } from './config'
-import { Run, describe, fresh, type Layout, type Report } from './simulation/sandbox'
+import { Run, describe, type Layout, type Report } from './simulation/sandbox'
 import { parse, splitOrders, type Preview } from './commands/sandbox'
 import { at, canvas, updateShipColors } from './rendering/arena'
 import { draw } from './rendering/sandbox'
@@ -107,11 +108,7 @@ function resetInput(channel = '') {
   menu.hidden = true
   hover = placement = undefined
 }
-function rosterChanged(removed?: number) {
-  if (removed !== undefined) {
-    commandsFor(removed).clear()
-    histories.delete(removed)
-  }
+function rosterChanged() {
   resetInput()
   refresh()
   save(run.layout, add)
@@ -128,7 +125,34 @@ function changePlayer(id: number) {
   rosterChanged()
   input.focus()
 }
-playerControls(() => run, changePlayer, pause, rosterChanged)
+const setup = playerControls(() => run, changePlayer, () => pause(true, ''), (removed) => {
+  if (removed !== undefined) {
+    const switched = commandHistory === histories.get(removed)
+    commandsFor(removed).clear()
+    histories.delete(removed)
+    if (switched) resetInput()
+  }
+  updateShipColors(run)
+  paint()
+  save(run.layout, add)
+  saveProgress(run, add)
+}, () => {
+  if (direct) {
+    const draft = input.value && channelSender(run, direct) ? addressed(input.value, direct) : ''
+    resetInput()
+    input.value = draft
+  }
+  prepareCrews()
+  run.crew.history.push({
+    sender: firstOfficer,
+    ack: 'The game is paused. Select Resume or press Shift+Space to continue.',
+  })
+  previous = performance.now()
+  refresh()
+  chat.scrollTop = chat.scrollHeight
+  saveProgress(run, add)
+  input.focus()
+}, paint)
 function add(message: string | Report) {
   run.crew.history.push(message)
   renderChat(true)
@@ -210,12 +234,14 @@ kavics.onclick = () => {
 }
 function paint() {
   const portrait = portraits[portraitIndex - 1]
+  const editor = setup.active ? setup.preview : undefined
   draw(
     run,
-    hexesVisible() ? { ...preview, overlay: true } : preview,
-    hover,
-    mapped,
+    editor ? { text: '' } : hexesVisible() ? { ...preview, overlay: true } : preview,
+    editor ? editor.hover : hover,
+    editor ? [] : mapped,
     portrait?.image.naturalWidth ? portrait : undefined,
+    editor,
   )
 }
 function readCommand(value: string) {
@@ -377,7 +403,7 @@ preserve.onclick = () => {
 window.addEventListener(
   'keydown',
   (event) => {
-    if (document.querySelector('dialog[open]')) return
+    if (setup.active || document.querySelector('dialog[open]')) return
     if (event.ctrlKey || event.metaKey || event.isComposing) return
     if (event.shiftKey && !event.altKey && event.code === 'Space') {
       event.preventDefault()
@@ -739,20 +765,17 @@ input.form!.onsubmit = (e) => {
 execute.onclick = () => pause(!run.paused)
 el('restart').onclick = () => restart(run.layout)
 el('new').onclick = () => {
-  const layout = fresh()
-  layout.ms = run.layout.ms
-  layout.roster = structuredClone(run.roster)
-  layout.ships[0].owner = run.active
-  for (const p of layout.roster.players) p.contacts = p.id === run.active ? [] : [identity(layout.ships[0])]
-  restart(layout)
-  save(run.layout, add)
+  restart(emptyGame(run))
+  setup.open()
 }
 ms.onchange = () => {
   run.layout.ms = +ms.value
   saveProgress(run, add)
   save(run.layout, add)
 }
+mouseRedirect(canvas, input, menu)
 canvas.onmousemove = (e) => {
+  if (setup.active) return
   const p = at(e)
   if (p !== hover) {
     hover = p
@@ -770,9 +793,13 @@ canvas.oncontextmenu = (e) => {
   e.preventDefault()
   menu.hidden = true
   const p = at(e)
+  if (setup.active) {
+    if (p) setup.remove(p)
+    return
+  }
   if (!p || run.ships.some((u) => u.p === p) || run.layout.rocks.includes(p.i)) return
   if (run.layout.ships.some((s) => s.i === p.i)) {
-    add('Reserved starting cell. Restart scenario to restore the saved ships before editing.')
+    add('Reserved starting cell. Select Restart game to restore the saved ships before editing.')
     return
   }
   pause(true)
@@ -792,15 +819,9 @@ function place(rock: boolean) {
   if (!placement || !run.paused || menu.hidden) return
   const i = placement.i,
     layout = run.layout
-  if (rock) {
-    layout.rocks.push(i)
-    layout.objectIds!.push('O' + layout.rocks.length)
-  } else {
-    run.addShip(i, +placementOwner.value)
-  }
+  editHex(run, i, rock ? null : +placementOwner.value, false)
   menu.hidden = true
   save(layout, add)
-  if (rock) run.schedule(true)
   saveProgress(run, add)
   refresh()
   input.focus()
@@ -810,6 +831,7 @@ el('rock').onclick = () => place(true)
 canvas.onclick = (e) => {
   const p = at(e)
   if (!p) return
+  if (setup.active) return
   if (preview.fireHexes) {
     if (preview.fireHexes.has(p.i)) {
       setFireHex(input, p.i)
@@ -924,7 +946,7 @@ Object.assign(window, {
       phase: run.paused ? 'paused' : 'running',
       time: run.now,
       mapped: mapped.map(({ ship, label, targets }) => ({ ship, label, targets: targets.map((p) => p.i) })),
-      overlay: preview.fireHexes?.size ?? (hexesVisible() ? cells.length : 0),
+      overlay: setup.active ? 0 : preview.fireHexes?.size ?? (hexesVisible() ? cells.length : 0),
       player: run.player.name,
       players: run.players.map((p) => ({
         name: p.name,

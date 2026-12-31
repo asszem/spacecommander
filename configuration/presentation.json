@@ -4,6 +4,15 @@
   "commandHistoryLimit": 100,
   "shipReplyDelayMs": { "min": 350, "max": 850 },
   "chatScrollMs": 300,
+  "mouseFlightMs": 2200,
+  "mouseCooldownMs": 30000,
+  "mouseMessages": [
+    "Mouse detected. Threat neutralized.",
+    "Your mouse has been dishonorably discharged.",
+    "Unauthorized input device detected.",
+    "Nice try. Use the keyboard.",
+    "Mouse successfully converted to keyboard."
+  ],
   "historyTicks": 5,
   "title": "Vim Commander",
   "favoriteTaglineCount": 4,
@@ -35,7 +44,8 @@
     "occupiedMatchColor": "#fff0a8",
     "glowColor": "#1261ff"
   },
-  "colors": ["#55e8fd", "#ff8669", "#c098ff", "#fbd563", "#80f698", "#ff83cf"],
+  "playerNames": ["Bram", "Ozzel", "Piett", "Pickard"],
+  "colors": ["#55e8fd", "#ff8669", "#c098ff", "#fbd563", "#80f698", "#ff83cf", "#659dff", "#ecf4ff"],
   "groupColors": ["#4782ff", "#dcefff", "#00afff", "#aa9aff", "#659ab6", "#87caff", "#7e79ed"],
   "names": ["Pickard", "Ozell", "Donald", "Kavics", "Blö", "Beűű"],
   "watch": 1.25,
@@ -43,9 +53,14 @@
   "volume": 0.4,
   "particles": 14,
   "$comments": {
+    "playerNames": "Four distinct default names in slot order. Bram honors Vim creator Bram Moolenaar.",
+    "colors": "Eight distinct #RRGGBB player swatches. The first six also color the original fleets.",
     "hexNumbers": "Outline and glow colors use #RRGGBB. Font sizes are whole pixels at base map scale (8–32). Match settings apply to typed hex prefixes.",
     "shipReplyDelayMs": "Inclusive random typing delay per crew reply in milliseconds. Repeated replies queue in order. Use positive integers with min below max.",
     "chatScrollMs": "Chat scroll and message entrance duration in milliseconds. Use a nonnegative integer. Zero disables animation.",
+    "mouseFlightMs": "Decorative pointer flight duration in positive whole milliseconds.",
+    "mouseCooldownMs": "Minimum milliseconds between mouse redirects, a nonnegative integer.",
+    "mouseMessages": "One or more nonblank messages for the mouse redirect.",
     "volume": "Initial gain 0–1"
   }
 }

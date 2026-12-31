@@ -40,6 +40,7 @@ export async function gameFileBrowser(page: Page) {
   assert.equal(save.game.paused, true)
   assert.deepEqual(save.game.aliases, [['F', 'WFFT']])
   await page.click('#new')
+  await page.click('#close-setup')
   await page.click('#preserve-command')
   await page.click('#kavics')
   await page.selectOption('#ms', '250')

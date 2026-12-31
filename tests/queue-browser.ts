@@ -1,3 +1,4 @@
+import { centeredGame } from './setup-browser'
 import assert from 'node:assert/strict'
 import type { Page } from 'playwright'
 
@@ -11,7 +12,7 @@ export async function queueBrowser(page: Page) {
     await input.press(key)
   }
   const queue = () => page.evaluate(() => JSON.parse(Reflect.get(window, 'render_game_to_text')()).ships[0].queue)
-  await page.click('#new')
+  await centeredGame(page)
   await input.press('Shift+Space')
   for (const [i, command] of ['S1NTE2', 'S1NTW3', 'S1NTH42'].entries()) {
     await send(command, 'Shift+Enter')

@@ -1,3 +1,5 @@
+import { centeredGame, setupBrowser } from './setup-browser'
+import { mouseBrowser } from './mouse-browser'
 import { queueBrowser } from './queue-browser'
 import { gameFileBrowser } from './game-file-browser'
 import { controls, view } from '../src/config'
@@ -11,13 +13,13 @@ import assert from 'node:assert/strict'
 import type { AddressInfo } from 'node:net'
 const server = createServer(async (req, res) => {
   const file =
-    req.url?.split('?')[0] === '/arena/' ? 'index.html' : req.url?.match(/^\/arena\/(assets\/[\w.-]+)$/)?.[1]
+    req.url?.split('?')[0] === '/arena/' ? 'index.html' : req.url?.match(/^\/arena\/(favicon\.svg|assets\/[\w.-]+)$/)?.[1]
   try {
     if (!file) throw Error()
     const data = await readFile('dist/' + file)
     res.setHeader(
       'content-type',
-      file.endsWith('avif')
+      file.endsWith('svg') ? 'image/svg+xml' : file.endsWith('avif')
         ? 'image/avif'
         : file.endsWith('webp')
           ? 'image/webp'
@@ -66,6 +68,8 @@ try {
   const ship = async () => (await state()).ships[0]
   const click = (id: string) => page.locator('#' + id).click()
   await page.goto(url)
+  await setupBrowser(page)
+  await mouseBrowser(page)
   assert.equal(await page.title(), 'Vim Commander')
   assert.equal(await page.locator('header strong').innerText(), 'Vim Commander')
   await input.waitFor()
@@ -611,7 +615,7 @@ try {
   await input.press('ArrowRight')
   assert.equal((await state()).cursor, start)
   assert.equal(await input.inputValue(), 'Ship1 NT ')
-  await click('new')
+  await centeredGame(page)
   await place(3, 'rock')
   await input.fill('S1 NT')
   for (let i = 0; i < 3; i++) await input.press('ArrowRight')
@@ -753,7 +757,7 @@ try {
   await page.reload()
   assert.equal((await ship()).i, resumedPosition)
   assert.deepEqual((await state()).rocks, [start + 3])
-  await click('new')
+  await centeredGame(page)
   assert.deepEqual((await state()).rocks, [])
   assert.equal(await page.inputValue('#ms'), '1500')
   await place(2, 'ship')
@@ -772,7 +776,7 @@ try {
   await send('A1w')
   await input.fill('G1')
   assert.deepEqual(await activeAlert.allTextContents(), ['S2 Bridge needs your reply to alert A2.'])
-  await click('new')
+  await centeredGame(page)
   await place(2, 'ship')
   await input.fill('g2')
   assert.deepEqual(await options.allTextContents(), ['Management'])
@@ -925,7 +929,7 @@ try {
   assert.equal(await page.innerText('#channel'), 'Direct Comm Channel')
   assert.match(await page.innerText('#chat'), /G1 'Blue Fleet' commander/)
   for (const sender of await page.locator('#chat article > b').allTextContents())
-    assert.match(sender, /^(Captain$|G1 )/)
+    assert.ok(sender === view.playerNames[0] || sender.startsWith('G1 '))
   assert.ok((await options.allTextContents()).includes('Close'))
   await tab('N', 'Navigation Travel ')
   await send('S')
@@ -1166,14 +1170,14 @@ try {
   await input.press('Enter')
   assert.deepEqual((await state()).groups.G42.members, [])
   assert.deepEqual((await state()).groups.G23.members, [])
-  await click('new')
+  await centeredGame(page)
   await place(2, 'ship')
   for (const offset of [-3, -2, -1, 1, 3, 4]) await place(offset, 'ship')
   await send('G1MAS2, G2MAS3, G3MAS4, G4MAS5, G5MAS6, G6MAS7, G7MAS8')
   const [solo, ...shades] = await hullColors()
   assert.deepEqual(solo, [85, 232, 253])
   for (const shade of shades) assert.deepEqual(shade, solo)
-  await click('new')
+  await centeredGame(page)
   await place(2, 'ship')
   await send('S2 NTW,')
   assert.equal(await input.inputValue(), 'S2 NTW')
@@ -1257,7 +1261,7 @@ try {
   assert.equal((await ship()).i, start + 2)
   assert.equal((await ship()).hull, 100)
 
-  await click('new')
+  await centeredGame(page)
   await send('S1 Np H92')
   await page.selectOption('#ms', '900')
   await advance(2530)
@@ -1274,7 +1278,7 @@ try {
   await advance(4000)
   assert.equal((await ship()).i, start)
   assert.deepEqual((await state()).objects, ['O1'])
-  await click('new')
+  await centeredGame(page)
   await place(-1, 'ship')
   await place(32, 'ship')
   await send('S2S')

@@ -3,8 +3,9 @@ import type { Operation } from './groupOperations'
 import type { BridgeMessage } from './obstruction'
 import type { Layout, Pilot, Report } from './sandbox'
 
-export type Player = { id: number; name: string; color: string; contacts: string[] }
-export type Roster = { active: number; next: number; players: Player[] }
+export type Player = { id: number; name: string; color: string; contacts: string[]; lastShip?: number }
+export type DisabledSlot = { index: number; name: string; color: string }
+export type Roster = { disabled?: DisabledSlot[]; active: number; next: number; players: Player[] }
 export type Message =
   | string
   | Report
@@ -39,17 +40,14 @@ export function playerError(players: Player[], name: string, color: string, id?:
     return 'Another player already uses that color.'
 }
 
-export function suggestColor(players: Player[]) {
+export function suggestColor(players: Pick<Player, 'color'>[]) {
   const used = new Set(players.map((p) => p.color.toLowerCase()))
   for (const color of view.colors) if (!used.has(color.toLowerCase())) return color
-  for (let n = 1; ; n++) {
-    const color = '#' + ((n * 0x9e3779) % 0x1000000).toString(16).padStart(6, '0')
-    if (!used.has(color)) return color
-  }
+  throw Error('No unused setup color.')
 }
 
 export function initialRoster(): Roster {
-  return { active: 1, next: 2, players: [{ id: 1, name: 'Captain', color: view.colors[0], contacts: [] }] }
+  return { active: 1, next: 2, players: [{ id: 1, name: view.playerNames[0], color: view.colors[0], contacts: [] }] }
 }
 
 export function identityOwner(key: string) {
@@ -63,6 +61,13 @@ export function validateRoster(layout: Layout) {
     throw Error('Invalid player roster or ship registry.')
   }
   if (!Number.isSafeInteger(next) || !Array.isArray(players)) invalid()
+  if (roster.disabled !== undefined) {
+    const slots = roster.disabled
+    if (!Array.isArray(slots) || new Set(slots.map(s => s.index)).size !== slots.length) invalid()
+    for (const slot of slots)
+      if (!Number.isInteger(slot.index) || slot.index < 0 || slot.index >= 4 ||
+        playerError([], slot.name, slot.color)) invalid()
+  }
   const owners = new Set(players.map((p) => p.id))
   if (
     !owners.has(active) ||
@@ -85,15 +90,27 @@ export function validateRoster(layout: Layout) {
     const expected: string[] = []
     for (const ship of layout.ships) {
       if ((ship.owner ?? 1) !== p.id) expected.push(identity(ship))
-      else if (ship.id !== 'S' + ++number) invalid()
+      else {
+        const n = Number(ship.id.slice(1))
+        if (!Number.isSafeInteger(n) || ship.id !== 'S' + n || n <= number ||
+          (p.lastShip === undefined && n !== number + 1)) invalid()
+        number = n
+      }
     }
+    if (p.lastShip !== undefined && (!Number.isSafeInteger(p.lastShip) || p.lastShip < number)) invalid()
     // A removed fleet leaves reserved contact numbers. Never accept a key that
     // could refer to a future player or change the order of surviving contacts.
     let index = 0
     for (const uid of p.contacts) {
       const owner = identityOwner(uid)
       if (!/^S[1-9]\d*(?:@[1-9]\d*)?$/.test(uid) || owner >= next) invalid()
-      if (owners.has(owner) && expected[index++] !== uid) invalid()
+      if (!owners.has(owner)) continue
+      if (expected[index] === uid) index++
+      else {
+        const source = players.find(player => player.id === owner)!
+        if (owner === p.id || !source.lastShip || parseInt(uid.slice(1)) > source.lastShip ||
+          expected.includes(uid)) invalid()
+      }
     }
     if (index !== expected.length) invalid()
   }
