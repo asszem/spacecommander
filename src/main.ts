@@ -227,6 +227,8 @@ function enterAction() {
   if (picker || !input.value.trim() || (preview.contactName && preview.completion)) return
   const history = historyCommand(run, input.value, direct)
   if (history) return history.ready ? 'execute' : 'select'
+  if (preview.quick && !preview.commit && !preview.comm)
+    return preview.quick.canExpand ? 'expand' : 'escape'
   if (preview.needsTravelPolicy || preview.ambiguous) return 'escape'
   const toggleHexes = !direct && input.value.trim().toLowerCase() === 'h'
   if (preview.commit || preview.execute || preview.comm || toggleHexes) return 'execute'
@@ -240,10 +242,14 @@ function enterAction() {
   return 'back'
 }
 
+function quickParent(value: string) {
+  return direct ? value.slice(direct.length + 1) : value
+}
+
 function backOneLevel() {
   input.value = commandHistory.browsing
     ? commandHistory.finish()
-    : commandBack.back(input.value, run, direct)
+    : preview.quick ? quickParent(preview.quick.parent) : commandBack.back(input.value, run, direct)
   input.dispatchEvent(new Event('input'))
 }
 
@@ -325,6 +331,7 @@ function refresh() {
   prepareCrews()
   el('playback-action').textContent = run.paused ? 'Resume' : 'Pause'
   execute.dataset.paused = String(run.paused)
+  document.body.classList.toggle('paused', run.paused)
   execute.title = run.paused ? 'Resume (Shift+Space or E then Enter)' : 'Pause (Shift+Space)'
   interpret()
   renderChat(latest)
@@ -381,12 +388,6 @@ window.addEventListener(
   { capture: true },
 )
 
-document.addEventListener('keydown', (e) => {
-  if (picker || e.code !== 'Space' || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
-  if (e.target !== document.body && (e.target !== input || input.value)) return
-  e.preventDefault()
-  if (!e.repeat) pause(!run.paused)
-})
 function submit(value: string, clicked = false, queue = false) {
   if (picker && !clicked) {
     const id = picker.selection(run, value)
@@ -432,6 +433,15 @@ function submit(value: string, clicked = false, queue = false) {
   const afterGroup = queue && preview.needsTravelPolicy
   if (afterGroup) value = value.trimEnd() + ' After group orders'
   const cmd = clicked || afterGroup ? readCommand(value) : preview
+  if (cmd.quick?.manage && cmd.commit) {
+    const ack = cmd.commit()
+    run.crew.history.push({ sender: direct ? channelSender(run, direct)! : firstOfficer, ack })
+    input.value = ''
+    lastResult = ack
+    saveProgress(run, add)
+    refresh()
+    return
+  }
   if (cmd.comm) {
     const closing = cmd.comm === 'close'
     const recipient = closing ? direct : cmd.comm
@@ -458,11 +468,11 @@ function submit(value: string, clicked = false, queue = false) {
     return
   }
   if (cmd.execute || cmd.commit) {
-    const command = value.trim()
+    const command = cmd.quick?.command ?? value.trim()
     const orders = cmd.batch ?? [cmd]
     const first = recipientOf(cmd)
     const recipient = direct || (orders.every((order) => recipientOf(order) === first) ? first : undefined)
-    const full = direct ? addressed(command, direct) : command
+    const full = direct && !cmd.quick ? addressed(command, direct) : command
     run.crew.history.push({ command: full, recognized: captainOrders(run, cmd, full), recipient, switchId: cmd.switchId })
     commandHistory.record(full)
   }
@@ -490,7 +500,10 @@ function submit(value: string, clicked = false, queue = false) {
   }
   if (!cmd.commit) {
     if (clicked) add(cmd.text)
-    else if (!queue && enterAction() === 'back') backOneLevel()
+    else if (!queue && cmd.quick?.canExpand && cmd.quick.command) {
+      input.value = quickParent(cmd.quick.command)
+      input.dispatchEvent(new Event('input'))
+    } else if (!queue && enterAction() === 'back') backOneLevel()
     else interpret()
     return
   }
@@ -498,7 +511,7 @@ function submit(value: string, clicked = false, queue = false) {
   const retain = preserveEnabled &&
     !clicked && !queue && !cmd.execute && !cmd.report && (direct || cmd.path) &&
     splitOrders(value, run.groups).length === 1
-  const parent = retain ? commandBack.back(value, run, direct) : ''
+  const parent = retain ? cmd.quick ? quickParent(cmd.quick.parent) : commandBack.back(value, run, direct) : ''
   const results: string[] = []
   const waiting: object[] = []
   for (const order of cmd.batch ?? [cmd]) {
@@ -682,7 +695,7 @@ input.onkeydown = (e) => {
       }
       const expanded = expandCommand(preview.resolvedCommand ?? tail)
       const { options } = choices(run, expanded, preview)
-      if (!options.length && preview.completion && !preview.sender)
+      if (!preview.quick?.options && !options.length && preview.completion && !preview.sender)
         options.push({ label: commandCase(preview.completion), value: commandCase(preview.completion) })
       cycle = options.map((option) => {
         const compactStatus = /^s\d+s$/i.test(tail) && option.label === 'Status'
@@ -691,6 +704,8 @@ input.onkeydown = (e) => {
           : compactStatus
             ? tail.slice(0, -1).toUpperCase() + 'Status '
             : option.value
+        if (preview.quick?.options)
+          return { ...option, value: preview.quick.manage ? option.value : quickParent(option.value) }
         return { ...option, value: prefix + value }
       })
       index = e.shiftKey ? cycle.length - 1 : 0

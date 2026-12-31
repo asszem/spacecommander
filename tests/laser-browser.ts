@@ -32,7 +32,7 @@ export async function laserBrowser(page: Page) {
   async function step(n: number) {
     await send('E')
     await page.evaluate((n) => Reflect.get(window, 'advanceTime')(n * 60), n)
-    await input.press('Space')
+    await input.press('Shift+Space')
     assert.equal((await state()).phase, 'paused')
   }
   await input.fill('S1NT')
@@ -236,9 +236,9 @@ export async function componentEncounter(page: Page) {
   }
   const volley = async (command: string) => {
     await send(command)
-    await page.keyboard.press('Space')
+    await page.keyboard.press('Shift+Space')
     await page.evaluate(() => Reflect.get(window, 'advanceTime')(300000))
-    await page.keyboard.press('Space')
+    await page.keyboard.press('Shift+Space')
     assert.equal((await state()).phase, 'paused')
   }
   await send('G1MAA')

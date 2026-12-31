@@ -1,3 +1,4 @@
+import { quickOrder, type Quick } from './quick'
 import { hierarchy } from './hierarchy'
 import { weaponCommand } from './weapon'
 import { cancelWeapons } from '../simulation/weaponOrders'
@@ -37,6 +38,7 @@ export const short = ['e', 'ne', 'nw', 'w', 'sw', 'se', 'n', 's']
 const aliases = new Map([...short, ...headings.slice(0, 8)].map((s, i) => [s, i % 8]))
 aliases.set('right', 0).set('left', 3).set('up', 6).set('down', 7)
 export type Preview = {
+  quick?: Quick
   comm?: string
   path?: string
   policy?: string
@@ -92,6 +94,10 @@ export type Preview = {
   execute?: boolean
 }
 export function parse(run: Run, input: string): Preview {
+  return quickOrder(run, input, command => parseExpanded(run, command))
+}
+
+export function parseExpanded(run: Run, input: string): Preview {
   const issuer = run.active
   const draft = playerCommand(run, input) ?? contactCommand(run, input) ?? parseOrders(run, input)
   const order = (draft.issuedOrders ?? draft.memberPreviews?.[0]?.issuedOrders)?.[0]

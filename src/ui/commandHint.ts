@@ -7,7 +7,7 @@ import { shortcut } from '../commands/hierarchy'
 import { tint, tintIds } from './tint'
 import { color } from '../rendering/arena'
 import { topicKey } from '../commands/help'
-import { commandCase, choices, type Choice } from './completion'
+import { aliasLabel, commandCase, choices, type Choice } from './completion'
 import { namedAddition, namePrefix, shipNamePrefix, shipSelection, shortcuts } from '../commands/spacing'
 import { headings, type Run } from '../simulation/sandbox'
 import { short, type Preview } from '../commands/sandbox'
@@ -119,7 +119,7 @@ export function showHint(
   cycle: Choice[] = [],
   index = 0,
   result = '',
-  action?: 'select' | 'execute' | 'back' | 'escape',
+  action?: 'select' | 'execute' | 'back' | 'escape' | 'expand',
 ) {
   const panel = document.createElement('div')
   const command = document.createElement('div')
@@ -156,7 +156,8 @@ export function showHint(
   if (action && action !== 'execute') {
     const hint = document.createElement('span')
     hint.className = 'suggestion key-hint'
-    hint.textContent = action === 'select' ? 'Enter Select first · Esc Back' : action === 'escape' ? 'Esc Back' : 'Esc/Enter Back'
+    hint.textContent = action === 'expand' ? 'Enter Expand alias · Esc Back'
+      : action === 'select' ? 'Enter Select first · Esc Back' : action === 'escape' ? 'Esc Back' : 'Esc/Enter Back'
     const tab = suggestions.querySelector('.key-hint')
     if (tab) {
       const keys = document.createElement('span')
@@ -259,13 +260,18 @@ function renderHint(
   }
   const waitHint = 'Optional report interval (e.g. 5s or 2m)'
   const navigation = result ? undefined : navigationDetails(run, preview)
-  const steps = previewTrail(run, preview, input)
+  const steps = preview.quick?.options ? undefined : previewTrail(run, preview, input)
   const travel = (preview.commit || preview.needsTravelPolicy) && steps?.[2]?.label === 'Travel' && steps[3]?.label === 'Direction'
   // Tab can keep cycling the parent while the hint shows the selected item’s actions.
   const selectingOrder = !!cycle.length && (!!travel ||
     (preview.queueIndex !== undefined && /^(?:(?:s\d+nq)?\d+|next)$/i.test(cycle[index].label)))
   const path = preview.path ?? ''
   const highlighted = cycle[index]?.label
+  if (preview.quick?.creation) {
+    part('recognized', preview.quick.creation)
+    part('note', preview.commit ? 'Press Enter to save this alias.' : preview.text)
+    return
+  }
   const trail = highlighted && path.endsWith(' ' + highlighted)
     ? path.slice(0, -highlighted.length).trimEnd()
     : path.split(' ').filter((token) => /^[SG]\d+$/i.test(token)).join(' ')
@@ -277,7 +283,8 @@ function renderHint(
         }
       : choices(run, input, preview)
   // Keep the command visible while cycling names or IDs. Preserve the player's spelling.
-  if (steps) part('recognized', steps[0].label)
+  if (preview.quick?.options) part('recognized', aliasLabel)
+  else if (steps) part('recognized', steps[0].label)
   else if (preview.contactChoices) part('recognized', 'Contact')
   else if (next.accepted && (next.options.length || !preview.path)) part('recognized', recognizedLabel(next.accepted))
   if (next.options.length) {
@@ -304,7 +311,7 @@ function renderHint(
       part('suggestion', 'Tab Cycle, Space Accept')
       part('note', selectingOrder ? preview.text : explainChoice(cycle[index].label, preview))
     } else {
-      part('note', result || explainMenu(preview, next.accepted, next.options.map((o) => o.label)))
+      part('note', result || (preview.quick ? preview.text : undefined) || explainMenu(preview, next.accepted, next.options.map((o) => o.label)))
     }
     return
   }

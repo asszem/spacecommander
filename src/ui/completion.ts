@@ -5,6 +5,8 @@ import { headings, type Run } from '../simulation/sandbox'
 import type { Preview } from '../commands/sandbox'
 import { directions, parameters } from './parameters'
 
+export const aliasLabel = 'Command Aliases'
+
 export type Choice = {
   contactName?: boolean
   color?: string
@@ -104,6 +106,7 @@ export function commandCase(text: string) {
 }
 
 export function choices(run: Run, input: string, preview: Preview) {
+  if (preview.quick?.options) return { accepted: aliasLabel, options: preview.quick.options as Choice[] }
   if (preview.contactChoices)
     return {
       accepted: preview.contactName ? 'Contact ' + preview.contactName : 'Contact',

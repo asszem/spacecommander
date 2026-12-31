@@ -8,6 +8,7 @@ import { Run, type Layout, type Order, type Pilot } from './sandbox'
 
 function encodeCrew(crew: Crew) {
   return {
+    aliases: [...crew.aliases],
     weaponAlerts: crew.weaponAlerts.map(({ ship, ref, at, text, choices, order, weapon }) => ({
       shipId: ship.id,
       ref,
@@ -31,6 +32,18 @@ function encodeCrew(crew: Crew) {
 }
 
 function restoreMessages(crew: Crew, alerts: Run['reports'], data: ReturnType<typeof encodeCrew>) {
+  if (data.aliases !== undefined) {
+    check(Array.isArray(data.aliases))
+    crew.aliases.clear()
+    for (const entry of data.aliases) {
+      check(Array.isArray(entry) && entry.length === 2)
+      const [key, fragment] = entry
+      check(typeof key === 'string' && /^[A-Z]+$/.test(key) && !crew.aliases.has(key))
+      check(fragment === null ? key === 'H' || key === 'F'
+        : typeof fragment === 'string' && /^[a-z][a-z0-9 %.-]*$/i.test(fragment))
+      crew.aliases.set(key, fragment)
+    }
+  }
   for (const ref of data.unread ?? []) {
     const report = alerts.find((r) => r.ref === ref)
     check(report)

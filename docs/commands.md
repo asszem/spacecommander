@@ -14,6 +14,26 @@ Command Details lists a ship’s groups by ID and name only on initial selection
 
 The tables pair short inputs with their expanded meaning. Substitute live ship IDs (`S1`), contacts (`C1`), group IDs (`G1`), hex IDs (`H3`), asteroid IDs (`O1`) and active alert IDs (`A1`). Spaces and hyphens can separate command tokens. Keep names and multi-digit numbers intact.
 
+## Command Aliases
+
+Type a **space immediately before an alias**. For example, type `S1` and press **Space** to see available aliases. Aliases appear in uppercase, such as `H=NTH`. Tab cycles through them. Enter expands an alias that needs more input, such as `S1 H` to `S1NTH`. Enter submits a complete order immediately. `S1 F` uses alias F. `S1F` keeps its ordinary meaning. In a direct ship channel, omit the ship ID and start with Space.
+
+| Input | Effect |
+| --- | --- |
+| `S1 H42` | Default H travels to hex 42 (`S1NTH42`). |
+| `S1 F` | Default F opens Fire › Full › Target (`S1WFFT`). |
+| `S1 FC1` | Fire at visible contact C1 with full stored charge (`S1WFFTC1`). |
+| `s1ntt :alias f` | Preview `Create alias F=NTT`. Enter replaces F with NTT without issuing an order. |
+| `S2 F` | With that override, open Travel › Target (`S2NTT`). |
+| `:alias` | List this crew’s aliases and expansions. |
+| `:alias remove F` | Delete F. Removing an override leaves the alias unset. |
+
+H shows hex numbers. To fire at a hex, use `S1WFH42`. Group travel policies still apply. Use `S1H` or `S1 Help` for Help while the default H alias is active.
+
+Custom aliases work inside commands too. For example, `S1H :alias X` stores H. Then `S1NT X42` expands to `S1NTH42`. With F set to WFFT, `S1WF F` expands to `S1WFWFFT`, which is invalid and cannot execute. The parser checks the expanded command and still requires all arguments. History records the expanded order.
+
+Use case-insensitive letters for alias names. Type the exact name or use Tab to complete it. A number or target ID may immediately follow it. The longest matching alias wins. Expansion happens once. The management commands support prefixes such as `:a`, `:ali` and `:alias rem F`. Each crew’s aliases, including deletions, travel with the game save. New games and older saves without aliases start with H and F.
+
 ## Prefix matching
 
 Every command and nested subcommand accepts its shortcut, every unambiguous prefix and the full label. This rule also applies to new and updated commands. Use any capitalization and press **Enter** without first pressing Tab. The same matching rules apply in direct channels.
@@ -87,7 +107,7 @@ Use `G1S` for group members, total firepower (stored charge on working lasers), 
 
 Enter `G1C` or `Group 1 Comm` to speak to the G1 commander. The channel shows only exchanges with that group and its alerts. Use `S` for group status, `NTNE3` for group travel or `MAS2` to add S2. You can rename the group without leaving the channel. Disbanding it returns you to crew chat. The same Close shortcuts work in both channels.
 
-At the root, use `GL` to list groups, `XO` for fleet status, `XOH` for the guide or `XO Help Navigation` for a topic. Use `A1` for an alert. `H` toggles hex numbers and `HS1NT42` shows them temporarily. Alt+H and Alt+X toggle the same display. **Shift+Space** pauses or resumes even while typing. It leaves the draft unchanged. Plain Space also toggles playback when the input is empty. `E` resumes. Separate orders with commas and put Execute last, as in `S1NTE3,S1WCMax,E`. An invalid part blocks submission.
+At the root, use `GL` to list groups, `XO` for fleet status, `XOH` for the guide or `XO Help Navigation` for a topic. Use `A1` for an alert. `H` toggles hex numbers and `HS1NT42` shows them temporarily. Alt+H and Alt+X toggle the same display. **Shift+Space** pauses or resumes even while typing. It leaves the draft unchanged. Plain Space never toggles playback. A white border surrounds the screen while paused. `E` resumes. Separate orders with commas and put Execute last, as in `S1NTE3,S1WCMax,E`. An invalid part blocks submission.
 
 ### Navigation
 

@@ -11,6 +11,8 @@ export type Message =
   | { command: string; recognized?: string[]; recipient?: string; switchId?: number }
   | (BridgeMessage & { guide?: { heading: string; rows: string[] }[]; playerName?: string })
 export class Crew {
+  // A null entry selects built-in targeting. A missing entry stays deleted.
+  aliases = new Map<string, string | null>([['H', null], ['F', null]])
   groups = new Map<string, { name: string; members: string[] }>()
   operations = new Map<string, Operation>()
   released = new Map<string, number>()

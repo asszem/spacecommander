@@ -29,7 +29,7 @@ Place Anna’s S1 east of Captain’s S1. From Captain’s seat, `S1FFC1` follow
 
 ## Command Panel
 
-Type `S1` to inspect Status, Navigation, Weapons, Management and Help. Follow and Fire appears when a target is available. Use Tab or Shift+Tab to cycle and Space to accept. Enter submits a complete order. Space in an empty field pauses or resumes.
+Type `S1` to inspect Status, Navigation, Weapons, Management and Help. Follow and Fire appears when a target is available. Use Tab or Shift+Tab to cycle and Space to accept. Enter submits a complete order. Shift+Space pauses or resumes. A white border marks a paused simulation.
 
 Try `S1NTE3` or use the keypad after `S1N`. Charge while traveling with `S1WC10`, inspect `S1NQ` and `S1WQ`, then fire stored energy east with `S1WFE`. Use `G1MAA` to form a group and `G1NTW2` to travel west. See the [command reference](docs/commands.md) for plotting, alerts, queue controls and migration from 008.
 

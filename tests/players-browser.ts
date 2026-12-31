@@ -118,7 +118,7 @@ export async function playersBrowser(page: Page) {
   await send('Player andrá')
   assert.equal(await chatBackground(), firstBackground)
   await advance(5000)
-  await input.press('Space')
+  await input.press('Shift+Space')
   assert.deepEqual(
     (await state()).ships.map((u: { i: number }) => u.i),
     [91, 92],
@@ -140,7 +140,7 @@ export async function playersBrowser(page: Page) {
   await send('S1 NTe')
   await send('E')
   await advance(7000)
-  await input.press('Space')
+  await input.press('Shift+Space')
   await page.reload()
   assert.match(await page.innerText('#crew option:first-child'), /1 unread/)
   assert.equal(await page.locator('.alert:not(.done)').count(), 1)
