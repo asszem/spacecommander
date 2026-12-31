@@ -96,7 +96,19 @@ export function validateCommander(profile: typeof ai.commander) {
   check('ai', 'commander spelling', profile.compact + profile.mixed <= 1)
 }
 
+export type ScenarioSettings = typeof match.scenario
+export const clustering = ['scattered', 'mixed', 'clustered']
+export const scenarioLimits = { ships: 15, rocks: 60 }
+
+export function validScenario(s: ScenarioSettings) {
+  return s && [s.minShips, s.maxShips, s.minRocks, s.maxRocks].every(Number.isInteger) &&
+    s.minShips >= 1 && s.minShips <= s.maxShips && s.maxShips <= scenarioLimits.ships &&
+    s.minRocks >= 0 && s.minRocks <= s.maxRocks && s.maxRocks <= scenarioLimits.rocks &&
+    clustering.includes(s.clustering) && typeof s.equal === 'boolean'
+}
+
 export function validateConfig(m = match, a = ai, c = controls, v = view) {
+  check('match', 'scenario', validScenario(m.scenario))
   validateCommander(a.commander)
   for (const key of ['developmentPlayback', 'enemySchedule'] as const)
     check('presentation', key, typeof v[key] === 'boolean')

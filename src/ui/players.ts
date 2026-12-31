@@ -1,3 +1,4 @@
+import { scenarioControls } from './scenario'
 import { modeButton } from './commanders'
 import { playerNameLength } from '../config'
 import { playerPortrait } from '../rendering/kavics'
@@ -5,7 +6,7 @@ import { colorFan } from './colorFan'
 import { playerError } from '../simulation/players'
 import { editHex, moveObject } from '../simulation/setup'
 import { setupBoard } from './setupBoard'
-import type { Run } from '../simulation/sandbox'
+import type { Layout, Run } from '../simulation/sandbox'
 import { tint } from './tint'
 import './players.css'
 import './setup.css'
@@ -41,6 +42,7 @@ export function playerControls(
   closed: () => void,
   paint: () => void,
   toggle: (owner: number) => void,
+  replace: (layout: Layout) => void,
 ) {
   const button = document.querySelector<HTMLButtonElement>('#players')!
   const panel = document.getElementById('setup')!
@@ -53,6 +55,7 @@ export function playerControls(
 
   function update() {
     const run = current()
+    panel.classList.toggle('needs-ships', run.ships.length === 0)
     rock.setAttribute('aria-pressed', String(owner === null))
     rock.querySelector('span')!.textContent = String(run.rocks.length)
     for (const card of list.querySelectorAll<HTMLElement>('.setup-card')) {
@@ -82,8 +85,8 @@ export function playerControls(
       card.innerHTML = `
         <button type="button"><img src="${playerPortrait(run.roster, id).url}" alt="" /></button><span></span>
         <div class="player-details">
-          <div><input type="text" aria-label="${title} name" autocomplete="off" /></div>
           <div class="palette"></div>
+          <input type="text" aria-label="${title} name" autocomplete="off" />
         </div>`
       const tool = card.querySelector('button')!
       const name = card.querySelector('input')!
@@ -154,10 +157,16 @@ export function playerControls(
     error.textContent = problem ?? ''
     if (!problem) {
       edited()
+      scenario.modified()
       update()
     }
   }
 
+  const scenario = scenarioControls(current, layout => {
+    replace(layout)
+    render()
+    edited()
+  }, error)
   rock.onclick = () => select(null)
   function open() {
     pause()
@@ -169,6 +178,7 @@ export function playerControls(
     board.setActive(true)
     error.textContent = ''
     render()
+    scenario.open()
     edited()
     panel.querySelector<HTMLButtonElement>('[aria-pressed=true]')!.focus()
   }

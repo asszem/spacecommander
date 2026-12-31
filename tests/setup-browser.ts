@@ -10,6 +10,12 @@ export async function centeredGame(page: Page) {
 }
 
 export async function setupBrowser(page: Page) {
+  const checkGlow = async (empty: boolean) => {
+    for (const id of ['generate', 'close-setup']) {
+      const glowing = await page.locator('#' + id).evaluate(el => getComputedStyle(el).boxShadow !== 'none')
+      assert.equal(glowing, (id === 'generate') === empty)
+    }
+  }
   const state = () => page.evaluate(() => JSON.parse(Reflect.get(window, 'render_game_to_text')()))
   const input = page.locator('#command')
   const cards = page.locator('#roster > div')
@@ -49,8 +55,57 @@ export async function setupBrowser(page: Page) {
     await page.locator('#chat article').last().innerText(),
     /First Officer.*game is paused.*Resume.*Shift\+Space/s,
   )
+  await page.click('#players')
+  await page.click('#generate')
+  const code = page.locator('#scenario-code')
+  const originalCode = await code.inputValue()
+  assert.deepEqual(await code.evaluate((el: HTMLInputElement) => [el.selectionStart, el.selectionEnd]), [0, originalCode.length])
+  await code.click()
+  assert.equal(await code.inputValue(), '')
+  await code.fill(originalCode)
+  await page.click('#seed-clear')
+  assert.equal(await code.inputValue(), '')
+  assert.ok(await page.isDisabled('#scenario-copy'))
+  await code.fill(originalCode)
+  await checkGlow(false)
+  const generated = await state()
+  assert.equal(generated.phase, 'paused')
+  assert.equal(generated.time, 0)
+  assert.deepEqual(generated.players, frozen.players)
+  await page.click('#scenario-options')
+  await page.fill('#min-ships', '8')
+  await page.click('#generate')
+  assert.deepEqual((await state()).ships, generated.ships)
+  assert.match(await page.innerText('#setup-help'), /minimum/)
+  await page.fill('#min-ships', '2')
+  await page.fill('#max-ships', '2')
+  await page.check('#equal')
+  await page.click('#generate')
+  assert.equal((await state()).ships.length, 8)
+  assert.notEqual(await code.inputValue(), originalCode)
+  await code.fill('invalid')
+  await page.click('#scenario-load')
+  assert.equal((await state()).ships.length, 8)
+  await code.fill(originalCode)
+  await code.press('Enter')
+  assert.deepEqual((await state()).ships, generated.ships)
+  assert.deepEqual((await state()).rocks, generated.rocks)
+  await clickHex(generated.ships[0].i, 'right')
+  assert.match(await page.innerText('#scenario-status'), /Modified/)
+  await page.click('#scenario-load')
+  assert.deepEqual((await state()).ships, generated.ships)
+  assert.equal(await page.innerText('#scenario-status'), '')
+  await page.click('#scenario-clear')
+  await checkGlow(true)
+  assert.deepEqual((await state()).ships, [])
+  assert.deepEqual((await state()).rocks, [])
+  assert.equal(await code.inputValue(), '')
+  assert.deepEqual((await state()).players, generated.players)
+  await page.click('#scenario-options')
+  await page.click('#close-setup')
   await page.click('#new')
   assert.equal((await state()).ships.length, 0)
+  await checkGlow(true)
   assert.equal(await cards.count(), 4)
   const avatars = await cards.locator('img').evaluateAll(nodes => nodes.map(node => (node as HTMLImageElement).src))
   assert.equal(new Set(avatars).size, 4)
@@ -72,6 +127,14 @@ export async function setupBrowser(page: Page) {
   const box = (await second.boundingBox())!
   const label = (await name.boundingBox())!
   const chip = (await second.locator('.swatch').boundingBox())!
+  const mode = second.locator('.control-mode')
+  for (const item of [chip, label, (await mode.boundingBox())!])
+    assert.ok(Math.abs(item.y + item.height / 2 - box.y - box.height / 2) < 1)
+  await name.hover()
+  assert.deepEqual(await name.evaluate(el => {
+    const style = getComputedStyle(el)
+    return [style.cursor, style.backgroundColor, style.textDecorationLine]
+  }), ['pointer', 'rgba(0, 0, 0, 0)', 'underline'])
   assert.ok(label.width < box.width / 3)
   for (const [x, y] of [
     [box.x + 3, box.y + 5],
@@ -79,7 +142,7 @@ export async function setupBrowser(page: Page) {
     [box.x + 42, box.y + 32],
     [box.x + box.width - 35, box.y + box.height / 2],
     [label.x + label.width + 8, label.y + 10],
-    [chip.x + chip.width + 8, chip.y + 10],
+    [chip.x + chip.width + 4, chip.y + 10],
   ]) {
     await first.locator('button[aria-pressed]').click()
     await page.mouse.move(x, y)
@@ -90,11 +153,17 @@ export async function setupBrowser(page: Page) {
   await first.locator('button[aria-pressed]').click()
   await name.click()
   assert.ok((await name.boundingBox())!.width > label.width * 2)
+  const editWidth = (await name.boundingBox())!.width
+  await name.fill('WWWWWWWWWWWW')
+  assert.equal((await name.boundingBox())!.width, editWidth)
+  assert.ok(await name.evaluate(el => el.scrollWidth <= el.clientWidth))
+  await name.fill('Ozzel')
   assert.ok(await name.evaluate(el => document.activeElement === el))
   assert.equal(await selected.getAttribute('aria-pressed'), 'false')
   const palette = second.locator('.swatch')
   await palette.click()
-  assert.equal((await name.boundingBox())!.width, label.width)
+  assert.ok(await name.isHidden())
+  assert.ok(await mode.isHidden())
   assert.equal(await selected.getAttribute('aria-pressed'), 'false')
   assert.ok(await second.locator('span').isHidden())
   assert.equal(await second.locator('.swatches button[title]').count(), 9)
@@ -111,13 +180,17 @@ export async function setupBrowser(page: Page) {
   assert.equal(await palette.getAttribute('aria-expanded'), 'false')
   assert.equal(await palette.getAttribute('aria-label'), original)
   await second.locator('span').waitFor({ state: 'visible' })
+  assert.equal((await name.boundingBox())!.width, label.width)
+  assert.ok(await mode.isVisible())
   assert.equal(await cards.getByRole('switch').count(), 0)
   await drag(24, 27)
+  await checkGlow(false)
   assert.deepEqual((await state()).ships.map((s: { i: number }) => s.i), [24, 25, 26, 27])
   await page.mouse.down({ button: 'right' })
   await page.mouse.move(...(await point(24)))
   await page.mouse.up({ button: 'right' })
   assert.equal((await state()).ships.length, 0)
+  await checkGlow(true)
   const [x, y] = await point(10)
   const origin = () => page.screenshot({ clip: { x: x - 10, y: y - 10, width: 20, height: 20 } })
   const emptyHex = await origin()

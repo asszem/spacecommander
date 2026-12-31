@@ -115,3 +115,9 @@ M1 · 006 Phase A
 - Added the saved speaker switch, generated laser and Kavics banks, subtle chat cue and shared cabin, electrical and travel loops. See prompts/013-sound-system.md.
 - Verified 262 tests, lint, typecheck, production build and Chromium browser suite. The 12 mono buffers total 780,480 bytes. Tests cover signal levels, distinct samples, burst limits and real playback transitions.
 - Follow-up listening pass for squeak realism, loop seams and mix levels.
+
+- Added one-click Game Setup generation, adjustable fleet and asteroid ranges, clustering, equal fleets, VC1 share codes and manual edit detection. Moved Preserve last command below the cards.
+- Verified typecheck, lint, production build, 265 tests, Chromium navigation suite, clipboard round-trip and 60 maximum-density layouts. Keep VC1 placement stable for existing codes.
+- Moved generation above compact setup cards. Verified empty/occupied glow transitions and fixed 12-character editing width in Chromium. Build, lint and 265 tests passed.
+- Aligned player controls on one row, reserved the dark name field for focus and slowed the palette. Browser checks cover hover, alignment, editor width and hiding controls. All 265 tests and Chromium passed.
+- Added labeled Settings and Clear actions, seed selection and clearing, clipboard icon and section divider. Verified clipboard contents, 265 tests, Chromium, build and lint.

@@ -211,7 +211,7 @@ const setup = playerControls(() => run, () => pause(true, ''), () => {
   chat.scrollTop = chat.scrollHeight
   saveProgress(run, add)
   input.focus()
-}, paint, toggleControl)
+}, paint, toggleControl, restartPaused)
 function add(message: string | Report) {
   run.crew.history.push(message)
   renderChat(true)
@@ -489,7 +489,6 @@ preserve.onclick = () => {
   const enabled = preserve.getAttribute('aria-checked') !== 'true'
   preserve.setAttribute('aria-checked', String(enabled))
   preserveCommand(add, enabled)
-  input.focus()
 }
 window.addEventListener(
   'keydown',
@@ -841,8 +840,9 @@ input.form!.onsubmit = (e) => {
   submit(input.value)
 }
 execute.onclick = () => pause(!run.paused)
-el('restart').onclick = () => {
-  const reset = new Run(run.layout)
+el('restart').onclick = () => restartPaused(run.layout)
+function restartPaused(layout: Layout) {
+  const reset = new Run(layout)
   reset.paused = true
   reset.awaitingStart = true
   restart(reset.layout, reset)

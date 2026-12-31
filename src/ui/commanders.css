@@ -44,14 +44,6 @@ button.control-mode:focus-visible {
   outline: 2px solid white;
   outline-offset: -2px;
 }
-.player-details > div:first-child {
-  gap: 6px;
-  display: flex;
-  align-items: center;
-}
-.player-details input[type='text'] {
-  min-width: 0;
-}
 #inspector {
   margin-left: auto;
   font: 12px system-ui;

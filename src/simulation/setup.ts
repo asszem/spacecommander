@@ -4,16 +4,21 @@ import { clearLostTargets, removeLost } from './destruction'
 import { foldName, identity, suggestColor, type DisabledSlot, type Player, type Roster } from './players'
 import { fresh, type Run } from './sandbox'
 
-export function emptyGame(run: Run) {
+export function clearBoard(run: Run) {
   const roster = structuredClone(run.roster)
-  orderedSlots(roster).forEach((slot, index) => {
-    slot.name = view.playerNames[index] ?? 'Player ' + (index + 1)
-  })
   for (const player of roster.players) {
     player.contacts = []
     delete player.lastShip
   }
   return { ...fresh(), ms: run.layout.ms, ships: [], roster }
+}
+
+export function emptyGame(run: Run) {
+  const layout = clearBoard(run)
+  orderedSlots(layout.roster).forEach((slot, index) => {
+    slot.name = view.playerNames[index] ?? 'Player ' + (index + 1)
+  })
+  return layout
 }
 
 // Enabled players stay in slot order. Only disabled slots need separate storage.

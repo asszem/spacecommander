@@ -23,6 +23,10 @@ In [Pages settings](https://github.com/asszem/vimcommander/settings/pages), set 
 
 **New Game** opens an empty map with fresh numbering, keeping player settings and speed. **Game Setup** pauses the current game for live editing. Select a player or **Asteroids**, then left-click empty hexes to place objects or right-click any ship or asteroid to remove it. The cursor previews placement in the selected color. Drag any ship or asteroid onto a free hex to move it. Setup hides hex numbers and restores your display preference on close. Edits apply immediately to both play and restart. Outside setup, right-click a free hex for quick placement.
 
+**Generate Scenario** replaces the board and orders immediately, keeping players, controls and speed. Click again to reroll, or open the gear to change the ranges. Defaults in `configuration/match.json` under `scenario` are 3–7 ships per player (minShips/maxShips, 1–15), 8–24 asteroids total (minRocks/maxRocks, 0–60) and mixed clustering (scattered, mixed or clustered). Set `equal` to true to roll one fleet size for everyone.
+
+**Clear** empties the board while keeping player settings. **Copy** copies the selected scenario code to the clipboard. Click the generated seed or use **×** to empty just the field. Paste it into **Seed** and press **Enter** or **Load** to restore starting positions, counts and generator settings on the same board size. Names, colors and AI modes stay local. **Modified** means manual placements differ from the seed. Use **Save game** to share edits or progress. The green glow moves from **Generate Scenario** to **Ready** when you add a ship or generate a fleet. **Preserve last command** is below the cards.
+
 The four player slots start enabled with distinct colors. **Ready** or **Escape** returns to chat and leaves the game paused. Press **Shift+Space** to resume.
 
 Each player sees their own S1 and other players’ ships as numbered contacts. Each player has a distinct ship silhouette and a circle filled with their color. In guinea pig mode, a thick ring shows the same color around the portrait. Try `S1NFC1`, switch using the player buttons or `Player Anna`, then move Anna’s S1. Both crews continue operating on one shared clock. With multiple players, `Player Anna Maria rename` changes the active player’s name to Anna Maria. See the [command reference](docs/commands.md) for matching, privacy and shortcuts.
@@ -88,7 +92,7 @@ npm run browser -- --watch
 npm run preview
 ```
 
-Build emits a static `dist/` with relative asset paths. Serve over HTTP from any directory. The browser test serves the build at a temporary localhost subpath and writes screenshots under /tmp. Rebuild before testing changes. The speaker beside Preserve last command starts muted and remembers your choice locally. After reload, click or press a key to unlock audio. Pause fades the ambient score down to soft synth chords. Kavics swaps laser effects for synthesized guinea pig squeaks. Adjust the master gain with `volume` in `configuration/presentation.json`. If Chromium is missing, install the browser for the locked Playwright version with the command above.
+Build emits a static `dist/` with relative asset paths. Serve over HTTP from any directory. The browser test serves the build at a temporary localhost subpath and writes screenshots under /tmp. Rebuild before testing changes. The header speaker starts muted and remembers your choice locally. After reload, click or press a key to unlock audio. Pause fades the ambient score down to soft synth chords. Kavics swaps laser effects for synthesized guinea pig squeaks. Adjust the master gain with `volume` in `configuration/presentation.json`. If Chromium is missing, install the browser for the locked Playwright version with the command above.
 
 ```sh
 npm run simulate -- ORION-42

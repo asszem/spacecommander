@@ -4,6 +4,14 @@
   "rows": 11,
   "players": 4,
   "ships": 5,
+  "scenario": {
+    "minShips": 3,
+    "maxShips": 7,
+    "minRocks": 8,
+    "maxRocks": 24,
+    "clustering": "mixed",
+    "equal": false
+  },
   "energy": 400,
   "seed": "ORION-42",
   "limit": 600,

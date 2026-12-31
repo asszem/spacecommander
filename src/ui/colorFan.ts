@@ -32,7 +32,7 @@ export function colorFan(
       { opacity: 1, transform: 'none' },
     ], {
       direction: open ? 'normal' : 'reverse',
-      duration: open ? 180 : 130,
+      duration: open ? 260 : 190,
       easing: open ? 'ease-out' : 'ease-in',
     })
     motion.onfinish = () => { options.hidden = options.inert }
