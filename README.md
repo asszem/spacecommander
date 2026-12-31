@@ -1,11 +1,17 @@
 # Vim Commander
 
-[011 Game Setup](prompts/011-game-setup.md) adds a live map editor for local players. See [mechanics](docs/game-mechanics-plan.md#7-laser-combat-in-the-continuous-sandbox) and the [command guide](docs/commands.md). Use Node 26 and npm (tested with 26.15 and 12.2).
+Give fleets to human or AI commanders in the live sandbox. See [mechanics](docs/game-mechanics-plan.md#7-laser-combat-in-the-continuous-sandbox) and the [command guide](docs/commands.md). Use Node 26 and npm (tested with 26.15 and 12.2).
 
 ```sh
 npm ci
 npm run dev
 ```
+
+## Watch a battle
+
+Choose **New Game**, place one ship per player and switch each brain to a robot. Select **Ready**, then **Resume**. Click a name above chat to watch that commander type. Use **Alt+P** to reach the player buttons by keyboard. **Inspector** shows the current plan. Click the robot to take over, then click the brain to hand control back.
+
+For a reproducible four-player match, run `npm run ai:simulate -- --seed 42 --save /tmp/four_sc-save.json`. Open the resulting file with **Load game** and resume. See [AI matches](docs/ai-matches.md) for settings, timing, batch results and limitations.
 
 ## GitHub Pages
 
@@ -15,17 +21,17 @@ In [Pages settings](https://github.com/asszem/vimcommander/settings/pages), set 
 
 **New Game** opens an empty map with fresh numbering, keeping player settings and speed. **Game Setup** pauses the current game for live editing. Select a player or **Asteroids**, then left-click empty hexes to place objects or right-click any ship or asteroid to remove it. The cursor previews placement in the selected color. Drag any ship or asteroid onto a free hex to move it. Setup hides hex numbers and restores your display preference on close. Edits apply immediately to both play and restart. Outside setup, right-click a free hex for quick placement.
 
-Enable up to four players with distinct names and colors. At least one must remain enabled. Disabling a player permanently clears their ships, orders, groups and private channel. Their name and color remain available. **Close** or **Escape** returns to chat and leaves the game paused. Press **Shift+Space** to resume.
+The four player slots start enabled with distinct colors. **Ready** or **Escape** returns to chat and leaves the game paused. Press **Shift+Space** to resume.
 
-Each player sees their own S1 and other players’ ships as numbered contacts. Colors follow owners. Try `S1NFC1`, switch using the **Crew channel** selector or `Player Anna`, then move Anna’s S1. Both crews continue operating on one shared clock. With multiple players, `Player Anna Maria rename` changes the active player’s name to Anna Maria. See the [command reference](docs/commands.md) for matching, privacy and shortcuts.
+Each player sees their own S1 and other players’ ships as numbered contacts. Colors follow owners. Try `S1NFC1`, switch using the player buttons or `Player Anna`, then move Anna’s S1. Both crews continue operating on one shared clock. With multiple players, `Player Anna Maria rename` changes the active player’s name to Anna Maria. See the [command reference](docs/commands.md) for matching, privacy and shortcuts.
 
-Reload restores the active player and private channels. Restart keeps the roster, starting ships and contact numbers. Fresh games start with Bram enabled. Older rosters update Captain and numbered Player placeholders in their original slots once, unless a name conflicts. Custom names and colors stay intact.
+Reload restores the active player and private channels. Restart keeps the roster, starting ships and contact numbers. New slots default to Human. Older rosters update Captain and numbered Player placeholders in their original slots once, unless a name conflicts. Custom names and colors stay intact.
 
 ## Save and load
 
 **Save game** asks for a file name, appends `_sc-save.json` and downloads a JSON snapshot of the sandbox. The `metadata.savedAt` field records the save time in UTC. It includes the starting board, live ships and groups, pending orders, alerts, clock and speed, active player and channel, display preferences, and every player’s chat and command history. Keep the file private if the conversations are private.
 
-**Load game** pauses play while you choose a file. Confirm to replace the current game and local autosave. The saved clock resumes only if it was running when saved. Cancel or choose another file if validation fails. Unsubmitted input and open menus are not saved.
+**Load game** pauses play while you choose a file. Confirm to replace the current game and local autosave. The saved clock resumes only if it was running when saved. Cancel or choose another file if validation fails. Saves include AI typing progress and human drafts protected during handover. Finish other edits before saving.
 
 Rules 12 preserves disabled slots and retired ship and asteroid numbers. Version 11 saves remain readable, including extra player cards for older rosters above four.
 

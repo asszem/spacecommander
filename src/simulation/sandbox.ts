@@ -1,5 +1,5 @@
 import { reportPowerBlock, systems, speed, accrue, powerDeadline, distribute } from './components'
-import { ships } from '../config'
+import { ai, ships } from '../config'
 import { beamDuration, prepareWeapons, resolveWeapons, rotate, weaponDeadline, type Beam } from './lasers'
 import {removeLost} from './destruction'
 import type { Shot, WeaponAlert } from './weaponOrders'
@@ -172,6 +172,7 @@ export const hex = (p: Cell) => 'H' + (p.i + 1)
 export const persistent = (o: Order) => !!(o.follow || o.patrol)
 const rules = defaults.rules
 export class Run extends Players {
+  profile = structuredClone(ai.commander)
   now = 0
   paused = false
   completedOrders = 0
@@ -651,7 +652,7 @@ export class Run extends Players {
       u.queue.shift()
     }
   }
-  advance(delta: number) {
+  advance(delta: number, afterImpact?: () => boolean) {
     if (this.paused) return
     const end = this.now + Math.floor(delta)
     while (true) {
@@ -696,7 +697,13 @@ export class Run extends Players {
         }
       }
       for (const u of this.ships) distribute(this,u)
-      if(resolveWeapons(this))removeLost(this,true)
+      if (resolveWeapons(this)) {
+        removeLost(this, true)
+        if (afterImpact?.()) {
+          this.schedule()
+          return
+        }
+      }
       this.schedule()
     }
     accountWait(this.ships, end - this.now, this.layout.ms)

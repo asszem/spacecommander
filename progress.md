@@ -103,3 +103,9 @@ M1 · 006 Phase A
 - Added staggered ambient edge lighting, capitalized Object previews and Potato-class asteroid analysis. Verified 247 unit tests, production browser checks, build and lint.
 
 - Verified continuous double-helix route rendering from S1 to H95 after 5.4 seconds. Added a forward-motion regression test and corrected the zero-offset assertion. All 248 tests and production browser checks passed.
+
+## 012 · AI players
+
+- Added issuer-scoped live gameplay, timed AI drafts and corrections, handover, spectator tabs, a decision inspector, persistence and a headless match runner. No changes to ship statistics or combat balance.
+- Verified seed 42 through real browser playback and a mid-draft game file round trip. Bram wins at 50,929. See docs/ai-matches.md for the 100-match batch, replay commands and shield stalemates.
+- Additional work for complete 012 coverage includes bounded recovery from repeated obstruction, prolonged pursuit and no hull progress, plus exhaustive nested command and editing parity checks.

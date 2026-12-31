@@ -1,9 +1,11 @@
+import { advanceBattle } from './ai/commander'
+import { commitOrders } from './commands/submission'
+import { inspect, showCommanders } from './ui/commanders'
 import { advanceGridLights, resetGridLights, rippleGrid } from './rendering/grid'
 import { mouseRedirect } from './ui/mouseRedirect'
 import { revealMessages, stopChatScroll } from './ui/chatScroll'
 import { scheduledOrders } from './simulation/groupOperations'
 import { encodeGame, gameFiles } from './ui/gameFile'
-import { tacticalOfficer } from './simulation/lasers'
 import { type RecipientPicker, recipientPicker } from './ui/recipient'
 import { CommandBack } from './ui/commandBack'
 import { commandResult } from './ui/commandDetails'
@@ -15,7 +17,7 @@ import { playerControls, placementOwner, showRoster } from './ui/players'
 import { groupAddress } from './commands/groupAddress'
 import { orderMap, type MappedOrder } from './commands/orderMap'
 import { shipAddress, shipNames } from './commands/shipAddress'
-import { bridge, firstOfficer } from './commands/status'
+import { firstOfficer } from './commands/status'
 import { addressed, channelSender, directPreview, inChannel, recipientOf, withoutAddress } from './commands/comm'
 import { pendingReplies, queueReply, type Reply } from './ui/chatReplies'
 import { captainOrders } from './ui/chatText'
@@ -24,7 +26,7 @@ import { showTyping, chatCard } from './ui/chat'
 import { showHistory } from './ui/historyDialog'
 import { CommandHistory, historyCommand, historySelector } from './ui/commandHistory'
 import { expandCommand, hexPrefix, separateTokens } from './commands/spacing'
-import { commandCase, choices, type Choice } from './ui/completion'
+import { completions, type Choice } from './ui/completion'
 import { showSelection } from './ui/shipStatus'
 import { Target, setFireHex } from './ui/target'
 import { setHintShift, showHint } from './ui/commandHint'
@@ -131,8 +133,49 @@ function resetInput(channel = '') {
   hover = placement = undefined
   hoverId = undefined
 }
+function protectHuman() {
+  if (run.player.control === 'ai') return
+  run.crew.human = {
+    draft: picker?.draft ?? input.value, channel: direct,
+    alerts: [...bindings].map(([ref, report]) => [ref, report?.at ?? -1]),
+  }
+}
+function restoreInput(channel = '') {
+  const ai = run.player.control === 'ai'
+  input.readOnly = ai
+  const human = run.crew.human
+  const id = ai ? run.crew.commander?.channel : human?.channel ?? channel
+  const stale = id && !channelSender(run, id)
+  resetInput(stale ? '' : id)
+  if (ai) input.value = run.crew.commander?.draft ?? ''
+  else if (human && !stale) {
+    input.value = human.draft
+    for (const [ref, at] of human.alerts)
+      bindings.set(ref, run.reports.find(r => r.ref === ref && r.at === at) ?? null)
+  }
+  if (!ai) run.crew.human = undefined
+}
+function watch(id: number) {
+  if (id === run.active) return input.focus()
+  protectHuman()
+  run.switchTo(id)
+  rosterChanged()
+}
+function toggleControl(id: number) {
+  const player = run.players.find(p => p.id === id)!
+  if (id === run.active) protectHuman()
+  player.control = player.control === 'ai' ? 'human' : 'ai'
+  run.crews.get(id)!.commander = undefined
+  if (id === run.active) restoreInput()
+  if (!setup.active) {
+    refresh()
+    if (id === run.active && !input.readOnly) input.focus()
+  }
+  save(run.layout, add)
+  saveProgress(run, add)
+}
 function rosterChanged() {
-  resetInput()
+  restoreInput()
   refresh()
   save(run.layout, add)
   saveProgress(run, add)
@@ -154,11 +197,7 @@ const setup = playerControls(() => run, () => pause(true, ''), () => {
   save(run.layout, add)
   saveProgress(run, add)
 }, () => {
-  if (direct) {
-    const draft = input.value && channelSender(run, direct) ? addressed(input.value, direct) : ''
-    resetInput()
-    input.value = draft
-  }
+  if (direct && !channelSender(run, direct)) resetInput()
   prepareCrews()
   run.crew.history.push({
     sender: firstOfficer,
@@ -169,7 +208,7 @@ const setup = playerControls(() => run, () => pause(true, ''), () => {
   chat.scrollTop = chat.scrollHeight
   saveProgress(run, add)
   input.focus()
-}, paint)
+}, paint, toggleControl)
 function add(message: string | Report) {
   run.crew.history.push(message)
   renderChat(true)
@@ -209,7 +248,7 @@ function renderChat(latest = false) {
       portrait.url,
       time,
       (ref) => {
-        if (run.crew !== crew) return
+        if (run.crew !== crew || input.readOnly) return
         picker = undefined
         input.value = ref + ' '
         input.dispatchEvent(new Event('input'))
@@ -378,6 +417,7 @@ function refresh() {
   if (direct && !channelSender(run, direct)) resetInput()
   updateShipColors(run)
   showRoster(run)
+  showCommanders(run, watch, toggleControl)
   const latest = run.events.length > 0
   prepareCrews()
   el('playback-action').textContent = run.paused ? 'Resume' : 'Pause'
@@ -391,7 +431,7 @@ function restart(layout: Layout, restored?: Run, channel = '') {
   rotateTagline(el('tagline'))
   resetGridLights()
   run = restored ?? new Run(layout)
-  resetInput(channel)
+  restoreInput(channel)
   fraction = 0
   previous = performance.now()
   showSpeed()
@@ -400,7 +440,7 @@ function restart(layout: Layout, restored?: Run, channel = '') {
     save(layout, add)
     if (restored) saveProgress(run, add)
   }
-  if (!restored) saveProgress(null, add)
+  if (!restored) saveProgress(run.players.some(p => p.control === 'ai') ? run : null, add)
   refresh()
   input.focus()
 }
@@ -438,6 +478,14 @@ window.addEventListener(
       return
     }
     if (!event.altKey) return
+    if (event.code === 'KeyP') {
+      event.preventDefault()
+      const tabs = el('fleets')
+      const active = tabs.querySelector<HTMLButtonElement>('[aria-pressed=true]:enabled')
+      const available = tabs.querySelector<HTMLButtonElement>('[aria-pressed]:enabled')
+      ;(active ?? available ?? tabs.querySelector('button'))?.focus()
+      return
+    }
     if (!['KeyH', 'KeyX'].includes(event.code) && !['h', 'x'].includes(event.key.toLowerCase())) return
     event.preventDefault()
     if (!event.repeat) toggleHexes()
@@ -446,6 +494,7 @@ window.addEventListener(
 )
 
 function submit(value: string, clicked = false, queue = false) {
+  if (run.player.control === 'ai') return
   if (picker && !clicked) {
     const id = picker.selection(run, value)
     if (!id) return
@@ -490,6 +539,12 @@ function submit(value: string, clicked = false, queue = false) {
   const afterGroup = queue && preview.needsTravelPolicy
   if (afterGroup) value = value.trimEnd() + ' After group orders'
   const cmd = clicked || afterGroup ? readCommand(value) : preview
+  if (run.paused && cmd.commit && (cmd.batch || value.includes('!') ||
+      (!cmd.playerChoices && !cmd.comm && !cmd.quick?.manage && !cmd.guide && !cmd.statusIds))) {
+    lastResult = 'Resume before issuing orders. Your draft is still here.'
+    interpret()
+    return
+  }
   if (cmd.quick?.manage && cmd.commit) {
     const ack = cmd.commit()
     run.crew.history.push({ sender: direct ? channelSender(run, direct)! : firstOfficer, ack })
@@ -574,27 +629,9 @@ function submit(value: string, clicked = false, queue = false) {
     !clicked && !queue && !cmd.execute && !cmd.report && (direct || cmd.path) &&
     splitOrders(value, run.groups).length === 1
   const parent = retain ? cmd.quick ? quickParent(cmd.quick.parent) : commandBack.back(value, run, direct) : ''
-  const results: string[] = []
   const waiting: object[] = []
-  for (const order of cmd.batch ?? [cmd]) {
-    const shotId = run.nextShot
-    const ack = order.commit!(queue ? 'queue' : undefined)
-    // An active personal shot gets its tactical reply after impact. Held and
-    // queued orders still need their queue position and start instructions.
-    if (order.aim && order.fireSummary && !order.sender && order.u?.weapons[0]?.id === shotId && !order.u.weaponHeld) {
-      results.push('Fire order issued.')
-      continue
-    }
-    results.push(commandResult(order, ack))
-    const sender = order.sender ?? order.report?.order.groupSender ??
-      (order.fireSummary && order.u ? tacticalOfficer(order.u) : undefined)
-    if (sender) recordReply({ sender, ack, guide: order.guide }, waiting)
-    else
-      recordReply(
-        order.u ? { sender: bridge(order.u), ack: ack.replace(/^S\d+ (?:· )?/, '') } : ack,
-        waiting,
-      )
-  }
+  const results = commitOrders(run, cmd, queue, reply => recordReply(reply, waiting))
+    .map(({ order, ack, firing }) => firing ? 'Fire order issued.' : commandResult(order, ack))
   if (cmd.execute) results.push('The simulation resumed.')
   lastResult = confirmation(results.length > 2 ? results[0] + ' See chat for the other orders.' : results.join(' '))
   if (!clicked) {
@@ -613,6 +650,10 @@ function submit(value: string, clicked = false, queue = false) {
 }
 input.onblur = () => { lastEscape = undefined }
 input.oninput = (event) => {
+  if (input.readOnly) {
+    input.value = run.crew.commander?.draft ?? ''
+    return
+  }
   lastEscape = undefined
   if (picker) return interpret()
   if (resultDraft) {
@@ -641,6 +682,7 @@ input.oninput = (event) => {
   interpret()
 }
 input.onkeydown = (e) => {
+  if (input.readOnly) return
   if (e.key !== 'Escape') lastEscape = undefined
   if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return
   const previousSpace = spaceDraft
@@ -750,33 +792,13 @@ input.onkeydown = (e) => {
     if (e.repeat) return
     if (!cycle.length) {
       cycleStart = input.value
-      const tail = direct
-        ? withoutAddress(splitOrders(addressed(input.value, direct)).at(-1)!.trimStart())
-        : splitOrders(input.value, run.groups).at(-1)!.trimStart()
-      const prefix = input.value
-        .slice(0, input.value.length - tail.length)
-        .replace(hexPrefix, (match) => match.toUpperCase())
-      // Finish the address before cycling actions for a matched name.
-      if (!direct && preview.resolvedCommand && /^[GS]\d+\s*$/.test(preview.resolvedCommand)) {
-        input.value = prefix + preview.resolvedCommand.trim() + ' '
+      const completion = completions(run, input.value, direct, preview)
+      if (completion.address) {
+        input.value = completion.address
         input.dispatchEvent(new Event('input'))
         return
       }
-      const expanded = expandCommand(preview.resolvedCommand ?? tail)
-      const { options } = choices(run, expanded, preview)
-      if (!preview.quick?.options && !options.length && preview.completion && !preview.sender)
-        options.push({ label: commandCase(preview.completion), value: commandCase(preview.completion) })
-      cycle = options.map((option) => {
-        const compactStatus = /^s\d+s$/i.test(tail) && option.label === 'Status'
-        const value = direct
-          ? withoutAddress(option.value)
-          : compactStatus
-            ? tail.slice(0, -1).toUpperCase() + 'Status '
-            : option.value
-        if (preview.quick?.options)
-          return { ...option, value: preview.quick.manage ? option.value : quickParent(option.value) }
-        return { ...option, value: prefix + value }
-      })
+      cycle = completion.options
       index = e.shiftKey ? cycle.length - 1 : 0
     } else index = (index + (e.shiftKey ? -1 : 1) + cycle.length) % cycle.length
     if (!cycle.length) return
@@ -801,7 +823,7 @@ el('new').onclick = () => {
 }
 mouseRedirect(canvas, input, menu)
 function selectEntity(id: string) {
-  if (direct || picker || !menu.hidden) return false
+  if (input.readOnly || direct || picker || !menu.hidden) return false
   const draft = input.value.trim()
   if (draft && !/^(?:s(?:hip)?|c|o(?:bject)?)[ -]*\d+$/i.test(draft) && !preview.asteroidId) return false
   if (input.value !== id) {
@@ -871,6 +893,7 @@ canvas.onclick = (e) => {
   const p = at(e)
   if (!p) return
   if (setup.active) return
+  if (input.readOnly) return
   if (preview.fireHexes) {
     if (preview.fireHexes.has(p.i)) {
       setFireHex(input, p.i)
@@ -942,17 +965,29 @@ function advance(delta: number) {
   const completed = run.completedOrders
   const effects = run.beams.length > 0 || run.ships.some((u) => u.rotation || u.weapons.length)
   const power = run.ships.map(u => [u.e, u.shield, u.charge])
-  run.advance(n)
+  let submitted = false
+  advanceBattle(run, n, {
+    record(view, command, cmd, queue) {
+      submitted = true
+      commandsFor(view.active).record(command)
+      return captainOrders(view, cmd, command, queue)
+    },
+    reply: (view, reply) => recordReply(reply, undefined, view.crew),
+  })
+  const draft = run.crew.commander?.draft ?? ''
+  const edited = input.readOnly && input.value !== draft
+  if (edited) input.value = draft
+  inspect(run)
   const lights = advanceGridLights(run, delta)
   const waiting = due && run.ships.some((u) => u.action?.kind === 'retry')
   const alertsChanged = revision !== run.alertRevision
   const pending = [...run.crews.values()].some((crew) => crew.events.length)
-  if (alertsChanged || pending) refresh()
-  else if (due || (effects && input.value) || run.ships.some((u,i) => u.e !== power[i][0] || u.shield !== power[i][1] || u.charge !== power[i][2]))
+  if (alertsChanged || pending || submitted || run.paused) refresh()
+  else if (edited || due || (effects && input.value) || run.ships.some((u,i) => u.e !== power[i][0] || u.shield !== power[i][1] || u.charge !== power[i][2]))
     interpret()
   else if (lights || effects || run.ships.some((u) => u.action?.move)) paint()
   // Refresh drains crew events into the private histories before checkpointing.
-  if (alertsChanged || waiting || run.completedOrders !== completed || pending) saveProgress(run, add)
+  if (submitted || run.paused || alertsChanged || waiting || run.completedOrders !== completed || pending) saveProgress(run, add)
 }
 window.addEventListener('pagehide', () => checkpointOnExit(run, add))
 document.onvisibilitychange = () => {
@@ -988,8 +1023,10 @@ Object.assign(window, {
       mapped: mapped.map(({ ship, label, targets }) => ({ ship, label, targets: targets.map((p) => p.i) })),
       overlay: setup.active ? 0 : preview.fireHexes?.size ?? (hexesVisible() ? cells.length : 0),
       player: run.player.name,
+      draft: input.value,
       players: run.players.map((p) => ({
         name: p.name,
+        control: p.control ?? 'human',
         color: p.color,
         unread: run.crews.get(p.id)!.unread.size,
       })),

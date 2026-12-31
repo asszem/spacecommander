@@ -1,9 +1,10 @@
+import type { Commander } from '../ai/commander'
 import { playerNameLength, view } from '../config'
 import type { Operation } from './groupOperations'
 import type { BridgeMessage } from './obstruction'
 import type { Layout, Pilot, Report } from './sandbox'
 
-export type Player = { id: number; name: string; color: string; contacts: string[]; lastShip?: number }
+export type Player = { control?: 'human' | 'ai'; id: number; name: string; color: string; contacts: string[]; lastShip?: number }
 export type DisabledSlot = { index: number; name: string; color: string }
 export type Roster = { namedSlots?: boolean; disabled?: DisabledSlot[]; active: number; next: number; players: Player[] }
 export type Message =
@@ -12,6 +13,8 @@ export type Message =
   | { command: string; recognized?: string[]; recipient?: string; switchId?: number }
   | (BridgeMessage & { guide?: { heading: string; rows: string[] }[]; playerName?: string })
 export class Crew {
+  commander?: Commander
+  human?: { draft: string; channel: string; alerts: [string, number][] }
   // A null entry selects built-in targeting. A missing entry stays deleted.
   aliases = new Map<string, string | null>([['H', null], ['F', null]])
   groups = new Map<string, { name: string; members: string[] }>()
@@ -86,6 +89,7 @@ export function validateRoster(layout: Layout) {
     invalid()
   for (const p of players) {
     if (
+      (p.control !== undefined && p.control !== 'human' && p.control !== 'ai') ||
       !Number.isSafeInteger(p.id) ||
       p.id < 1 ||
       p.id >= next ||

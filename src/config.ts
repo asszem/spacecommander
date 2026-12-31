@@ -83,7 +83,20 @@ export function validate(s: Setup) {
   return s
 }
 export const excludedKeys = '][{}<>;*'
+export function validateCommander(profile: typeof ai.commander) {
+  check('ai', 'commander', profile && typeof profile === 'object')
+  for (const key of ['think', 'key', 'pause'] as const) {
+    const range = profile[key]
+    check('ai', 'commander.' + key, Array.isArray(range) && range.length === 2 &&
+      range.every(n => Number.isSafeInteger(n) && n > 0 && n <= 60000) && range[0] <= range[1])
+  }
+  for (const key of ['pauseChance', 'typoChance', 'compact', 'mixed'] as const)
+    check('ai', 'commander.' + key, Number.isFinite(profile[key]) && profile[key] >= 0 && profile[key] <= 1)
+  check('ai', 'commander spelling', profile.compact + profile.mixed <= 1)
+}
+
 export function validateConfig(m = match, a = ai, c = controls, v = view) {
+  validateCommander(a.commander)
   for (const key of ['developmentPlayback', 'enemySchedule'] as const)
     check('presentation', key, typeof v[key] === 'boolean')
   check(

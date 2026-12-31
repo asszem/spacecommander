@@ -78,7 +78,7 @@ export async function setupBrowser(page: Page) {
     [box.x + box.width - 5, box.y + box.height - 5],
     [box.x + 42, box.y + 32],
     [box.x + box.width - 35, box.y + box.height / 2],
-    [label.x + label.width + 8, label.y + 10],
+    [label.x + label.width + 40, label.y + 10],
     [chip.x + chip.width + 8, chip.y + 10],
   ]) {
     await first.locator('button[aria-pressed]').click()

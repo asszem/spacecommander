@@ -1,3 +1,4 @@
+import { submitLive } from './submit-browser'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import type { Page } from 'playwright'
@@ -15,7 +16,7 @@ export async function gameFileBrowser(page: Page) {
   await input.fill(':alias remove H')
   await input.press('Enter')
   await input.fill('G1MAS1')
-  await input.press('Shift+Enter')
+  await submitLive(input, 'Shift+Enter')
   const download = page.waitForEvent('download')
   await page.click('#save-game')
   const name = page.locator('#save-name')

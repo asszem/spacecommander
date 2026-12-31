@@ -1,4 +1,13 @@
 {
+  "commander": {
+    "think": [300, 900],
+    "key": [60, 140],
+    "pause": [50, 250],
+    "pauseChance": 0.2,
+    "typoChance": 0.05,
+    "compact": 0.6,
+    "mixed": 0.3
+  },
   "fire": "safe",
   "doctrineFire": {},
   "doctrines": {

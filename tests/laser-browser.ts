@@ -1,3 +1,4 @@
+import { submitLive } from './submit-browser'
 import assert from 'node:assert/strict'
 import type { Page } from 'playwright'
 import { view } from '../src/config'
@@ -27,7 +28,7 @@ export async function laserBrowser(page: Page) {
     JSON.parse(await page.evaluate(() => Reflect.get(window, 'render_game_to_text')()))
   const send = async (raw: string) => {
     await input.fill(raw)
-    await input.press('Enter')
+    await submitLive(input)
     if (await input.inputValue()) await input.press('Shift+Escape')
     assert.equal(await input.inputValue(), '', raw)
   }
@@ -151,7 +152,7 @@ export async function laserBrowser(page: Page) {
   assert.ok(await page.locator('#command-ready').isVisible())
   await input.fill('S1WF10C1')
   assert.match(await page.innerText('#hint'), /The shot will hit S2 first/)
-  await input.press('Enter')
+  await submitLive(input)
   const tactical = page.locator('#chat article').filter({ hasText: /Ship1 Tactical Officer/i })
   assert.equal(await tactical.count(), 0)
   await step(310)
@@ -179,7 +180,7 @@ export async function laserBrowser(page: Page) {
   assert.match(await page.innerText('#hint'), /Engines/)
   await input.press('Tab')
   assert.match(await input.inputValue(), /Engines/i)
-  await input.press('Enter')
+  await submitLive(input)
   assert.equal((await state()).ships[0].weapons[0].focus, 'Engines')
   await step(200)
   await page.screenshot({ path: '/tmp/space010-hit.png' })
@@ -234,7 +235,7 @@ export async function laserBrowser(page: Page) {
     assert.match((await state()).preview, /no firing angle/i)
     assert.ok(await page.locator('#command-ready').isVisible())
   }
-  await input.press('Enter')
+  await submitLive(input)
   assert.equal((await state()).ships[0].weapons[0].target, 'C1')
 
   // Two shots resolve in quick succession. Both reports need typing time.
@@ -315,7 +316,7 @@ export async function componentEncounter(page: Page) {
       assert.ok(await page.locator('.assistant-briefing > .note').first()
         .evaluate(node => node.scrollHeight <= node.clientHeight))
     }
-    await page.keyboard.press('Enter')
+    await submitLive(page.locator('#command'))
     if (await page.locator('#command').inputValue()) await page.keyboard.press('Shift+Escape')
     assert.equal(await page.locator('#command').inputValue(), '', command)
   }

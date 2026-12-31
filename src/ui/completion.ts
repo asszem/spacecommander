@@ -1,3 +1,6 @@
+import { addressed, withoutAddress } from '../commands/comm'
+import { splitOrders } from '../commands/sandbox'
+import { hexPrefix } from '../commands/spacing'
 import { unusedGroup } from '../commands/membership'
 import { expandCommand, actionOrder } from '../commands/spacing'
 import { replyLabel, replyTitle } from '../commands/replies'
@@ -141,4 +144,32 @@ export function choices(run: Run, input: string, preview: Preview) {
         : commandCase(canonical(option.value)),
     })),
   }
+}
+
+export function completions(run: Run, value: string, direct: string, preview: Preview) {
+  const tail = direct
+    ? withoutAddress(splitOrders(addressed(value, direct)).at(-1)!.trimStart())
+    : splitOrders(value, run.groups).at(-1)!.trimStart()
+  const prefix = value
+    .slice(0, value.length - tail.length)
+    .replace(hexPrefix, (match) => match.toUpperCase())
+  // Finish the address before cycling actions for a matched name.
+  if (!direct && preview.resolvedCommand && /^[GS]\d+\s*$/.test(preview.resolvedCommand)) {
+    return {address: prefix + preview.resolvedCommand.trim() + ' ', options: []}
+  }
+  const expanded = expandCommand(preview.resolvedCommand ?? tail)
+  const { options } = choices(run, expanded, preview)
+  if (!preview.quick?.options && !options.length && preview.completion && !preview.sender)
+    options.push({ label: commandCase(preview.completion), value: commandCase(preview.completion) })
+  return { options: options.map((option) => {
+    const compactStatus = /^s\d+s$/i.test(tail) && option.label === 'Status'
+    const value = direct
+      ? withoutAddress(option.value)
+      : compactStatus
+        ? tail.slice(0, -1).toUpperCase() + 'Status '
+        : option.value
+    if (preview.quick?.options)
+      return { ...option, value: preview.quick.manage ? option.value : direct ? option.value.slice(direct.length + 1) : option.value }
+    return { ...option, value: prefix + value }
+  }) }
 }

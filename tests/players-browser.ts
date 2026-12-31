@@ -1,3 +1,4 @@
+import { submitLive } from './submit-browser'
 import { centeredGame } from './setup-browser'
 import assert from 'node:assert/strict'
 import type { Page } from 'playwright'
@@ -12,7 +13,7 @@ export async function playersBrowser(page: Page) {
   const advance = (n: number) => page.evaluate((n) => Reflect.get(window, 'advanceTime')(n), n)
   const send = async (command: string) => {
     await input.fill(command)
-    await input.press('Enter')
+    await submitLive(input)
     if (await input.inputValue()) await input.press('Shift+Escape')
     assert.equal(await input.inputValue(), '', command)
   }
@@ -63,7 +64,7 @@ export async function playersBrowser(page: Page) {
   assert.equal(await page.locator('#hint .recognized').textContent(), 'Contact')
   assert.deepEqual(await page.locator('#hint .missing').allTextContents(), ['Anna', 'Piett', 'Pickard'])
   await input.fill('cAn')
-  await input.press('Enter')
+  await submitLive(input)
   assert.equal(await input.inputValue(), 'Contact Anna ')
   assert.equal(await page.locator('#hint .recognized').textContent(), 'Contact Anna')
   assert.equal(await page.locator('#hint .missing').textContent(), 'C1')
@@ -80,25 +81,25 @@ export async function playersBrowser(page: Page) {
     ['rgb(85, 232, 253)', 'rgb(255, 134, 105)'],
   )
   await page.locator('aside').screenshot({ path: '/tmp/007-input.png' })
-  await input.press('Enter')
+  await submitLive(input)
   assert.deepEqual((await state()).ships[0].queue, ['Follow C1'])
   assert.match(await page.locator('#chat .outgoing').last().innerText(), /Ship1, follow Contact1/)
   assert.equal(await input.inputValue(), 'S1 Navigation Follow')
   await input.press('Shift+Escape')
   assert.equal(await page.locator('#hint .missing').filter({ hasText: 'Player' }).locator('kbd').textContent(), 'P')
   await input.fill('Player An')
-  await input.press('Enter')
+  await submitLive(input)
   assert.equal(await input.inputValue(), 'Player')
   await input.press('Shift+Tab')
   assert.equal(await input.inputValue(), 'Player Pickard ')
   await input.press('Shift+Tab')
   await input.press('Shift+Tab')
   assert.equal(await input.inputValue(), 'Player Anna ')
-  await input.press('Enter')
+  await submitLive(input)
   assert.equal((await state()).player, 'Anna')
   await input.fill('cand')
   assert.equal(await page.locator('#hint .recognized').textContent(), 'Contact András')
-  await input.press('Enter')
+  await submitLive(input)
   assert.equal(await input.inputValue(), 'Contact András ')
   assert.equal(await page.locator('#hint .missing').textContent(), 'C1')
   await input.fill('')

@@ -11,6 +11,7 @@
     "lint": "oxlint src tests scripts",
     "test": "node --import tsx --test --test-isolation=none tests/*.test.ts",
     "browser": "node --import tsx tests/navigation-browser.ts",
+    "ai:simulate": "node --import tsx scripts/ai-simulate.ts",
     "simulate": "node --import tsx scripts/run.ts",
     "compare": "node --import tsx scripts/run.ts compare"
   },

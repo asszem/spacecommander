@@ -1,3 +1,4 @@
+import { modeButton } from './commanders'
 import { playerNameLength } from '../config'
 import { playerPortrait } from '../rendering/kavics'
 import { colorFan } from './colorFan'
@@ -39,6 +40,7 @@ export function playerControls(
   edited: () => void,
   closed: () => void,
   paint: () => void,
+  toggle: (owner: number) => void,
 ) {
   const button = document.querySelector<HTMLButtonElement>('#players')!
   const panel = document.getElementById('setup')!
@@ -80,11 +82,21 @@ export function playerControls(
       card.innerHTML = `
         <button type="button"><img src="${playerPortrait(run.roster, id).url}" alt="" /></button><span></span>
         <div class="player-details">
-          <input type="text" aria-label="${title} name" autocomplete="off" />
+          <div><input type="text" aria-label="${title} name" autocomplete="off" /></div>
           <div class="palette"></div>
         </div>`
       const tool = card.querySelector('button')!
       const name = card.querySelector('input')!
+      function mode() {
+        const button = modeButton(slot, owner => {
+          toggle(owner)
+          const next = mode()
+          button.replaceWith(next)
+          next.focus()
+        })
+        return button
+      }
+      name.after(mode())
       name.minLength = playerNameLength.min
       name.maxLength = playerNameLength.max
       name.style.setProperty('--name-width', name.maxLength + 'ch')
@@ -116,6 +128,7 @@ export function playerControls(
         name.value = name.value.trim()
         if (name.value !== slot.name) {
           slot.name = name.value
+          name.nextElementSibling!.replaceWith(mode())
           tool.setAttribute('aria-label', slot.name)
           edited()
         }

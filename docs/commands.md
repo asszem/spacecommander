@@ -47,6 +47,14 @@ Every command and nested subcommand accepts its shortcut, every unambiguous pref
 - Explicit shortcuts and complete words take priority. For example, `G1MA` means Management Add. Use `G1 Man` for the Management menu. `G1NRe` can mean Resume or Recalculate route. Use `R` or `Rc` to choose.
 - When a prefix has several meanings, the preview offers matching choices. Type more letters or use Tab. Separate tokens with spaces if they overlap. For example, `DirectionW` means Direction West. Use `Dir NW` for northwest. Keep a space before a name after an abbreviated Name command, as in `S1 M Na Anna`. The shortcut `S1MNAnna` preserves the full name.
 
+## Watching and taking command
+
+The player row above chat stays available in direct channels. Select a name to watch its private channel and current draft. A dot marks unread alerts. Players without ships have dimmed, disabled name buttons until a ship returns. Their histories and mode buttons remain available. **Alt+P** focuses the active name, the first available name or a mode button if the field is empty. Use **Tab** to move between names and mode buttons and **Space** or **Enter** to activate one.
+
+The brain means Human and the robot means AI. The mode button works independently of the placement tool and the watched crew. AI input is read-only. Switch to Human to cancel unfinished AI typing and restore your protected draft and channel if still valid. Committed orders continue. **Inspector** opens a read-only summary of this crew’s activity and intended order. AI players use their own gameplay commands and cannot change players, rename players or operate playback.
+
+While paused, drafts remain editable for humans. Resume before sending or queuing orders, including replies and batches ending in Execute. **Shift+Space** preserves the draft. Resume does not submit it. AI resumes from its remaining delay. See [AI matches](ai-matches.md) for replay instructions.
+
 ## Game Setup
 
 **Game Setup** pauses live play. **New Game** opens setup with an empty map and restores all default player names. All four players are enabled. Setup shows every ship’s own S-number in its owner’s color. After **Ready**, other crews’ ships return to C-numbers. Select a player card or **Asteroids**. Left-click a free hex to place, or right-click any ship or asteroid to remove it regardless of the selected card. Hold the left or right button while moving to keep placing or removing objects. Starting a left drag on an object moves only that object. Click a player’s color to reveal available swatches. Click a swatch to confirm the color, or browse with the arrow keys and press Enter. Escape or clicking away keeps the current color. The cursor shows the selected ship or asteroid. Drag any object to a free hex, regardless of the selected card. This also moves its restart position. Ship placement does not switch the active crew.
@@ -64,7 +72,7 @@ With multiple players, type `Player` followed by a name. The root shortcut is **
 
 A trailing prefix of `rename` (such as `ren`) renames the active player if the entire input after Player does not match an existing player name or name prefix. Player names must be 3–12 characters long and can include spaces and accents. Choose a unique name and color. Omit commas, exclamation marks and the final word `rename` in names. Send Player commands separately from orders and Execute.
 
-Each crew has its own S, G and A numbers, named ships and groups, history and alert replies. `XO`, `G list` and `G1MAA` only see your fleet. Switching clears the draft and route overlays. Other crews keep flying. The Crew channel header shows the current player’s name and portrait. **Kavics** toggles between ship icons and each owner’s portrait. Reading a channel leaves unanswered alerts open.
+Each crew has its own S, G and A numbers, named ships and groups, history and alert replies. `XO`, `G list` and `G1MAA` only see your fleet. Selecting another tab parks your draft and restores that crew’s input. The Player command itself clears after submission. Other crews keep flying. The Crew channel header shows the current player’s name and portrait. **Kavics** toggles between ship icons and each owner’s portrait. Reading a channel leaves unanswered alerts open.
 
 Type **Contact** or **C** to list other players by name. A unique prefix such as `cand` immediately shows András’s contact IDs. Enter expands it to `Contact András`. If several names match, choose one with Tab and Space. For example, `Contact András` might suggest `C1` and `C3`. This lookup issues no orders.
 

@@ -1,3 +1,4 @@
+import { submitLive } from './submit-browser'
 import { centeredGame } from './setup-browser'
 import assert from 'node:assert/strict'
 import type { Page } from 'playwright'
@@ -9,7 +10,7 @@ export async function queueBrowser(page: Page) {
   const latest = page.locator('aside:has(#typing[hidden]) #chat article:last-child:not(.outgoing)')
   const send = async (command: string, key = 'Enter') => {
     await input.fill(command)
-    await input.press(key)
+    await submitLive(input, key)
   }
   const queue = () => page.evaluate(() => JSON.parse(Reflect.get(window, 'render_game_to_text')()).ships[0].queue)
   await centeredGame(page)
@@ -25,7 +26,7 @@ export async function queueBrowser(page: Page) {
   await input.fill('S1NQ')
   assert.match(await details.innerText(), /NQ1.*east.*NQ2.*west.*NQ3.*H42/s)
   await page.locator('aside').screenshot({ path: '/tmp/space-queue.png' })
-  await input.press('Enter')
+  await submitLive(input)
   assert.match(await latest.innerText(), /These orders are on hold.*NQ1.*east.*NQ3.*H42/s)
   await input.fill('S1NQ1')
   assert.match(await details.innerText(), /NQ1.*2 hexes east/)
@@ -36,7 +37,7 @@ export async function queueBrowser(page: Page) {
   assert.deepEqual(await page.locator('.command-preview .trail-item').allTextContents(),
     ['S1', 'Navigation', 'Queue', '2', 'Swap', '1'])
   await page.locator('aside').screenshot({ path: '/tmp/space-swap.png' })
-  await input.press('Enter')
+  await submitLive(input)
   assert.deepEqual(await queue(), ['3 hexes west', '2 hexes east', 'Travel to H42'])
   await send('S1 Navigation Queue 1 Bot')
   assert.deepEqual(await queue(), ['2 hexes east', 'Travel to H42', '3 hexes west'])

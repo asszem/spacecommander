@@ -1,5 +1,6 @@
 import { systems, components } from './components'
-import { validateShips } from '../config'
+import { validCommander } from '../ai/commander'
+import { validateCommander, validateShips } from '../config'
 import { identity, initialRoster, type Crew, type Message } from './players'
 import { attachReport } from './groupAlerts'
 import { cells, type Cell } from '../board'
@@ -8,6 +9,8 @@ import { Run, type Layout, type Order, type Pilot } from './sandbox'
 
 function encodeCrew(crew: Crew) {
   return {
+    commander: crew.commander,
+    human: crew.human,
     aliases: [...crew.aliases],
     weaponAlerts: crew.weaponAlerts.map(({ ship, ref, at, text, choices, order, weapon }) => ({
       shipId: ship.id,
@@ -102,6 +105,7 @@ export function encodeRun(run: Run) {
   }))
   const data = {
     rules: match.version,
+    profile: run.profile,
     systems: run.systems,
     laser: run.laser,
     asteroids: run.asteroids,
@@ -205,6 +209,10 @@ export function decodeRun(raw: string, layout: Layout) {
   if (data.rules >= 11) {
     validateShips(data.systems)
     run.systems = data.systems
+  }
+  if (data.profile !== undefined) {
+    validateCommander(data.profile)
+    run.profile = data.profile
   }
   run.now = data.now
   run.paused = data.paused
@@ -395,6 +403,16 @@ export function decodeRun(raw: string, layout: Layout) {
       const report = { ...card, ship }
       crew.weaponAlerts.push(report)
       reports.get(owner)!.push(report)
+    }
+    if (state.commander !== undefined) {
+      check(validCommander(state.commander, run.now) && run.players.find(p => p.id === owner)?.control === 'ai')
+      crew.commander = state.commander
+    }
+    if (state.human !== undefined) {
+      const {draft, channel, alerts} = state.human
+      check(typeof draft === 'string' && typeof channel === 'string' && Array.isArray(alerts) &&
+        alerts.every((entry: unknown[]) => Array.isArray(entry) && typeof entry[0] === 'string' && Number.isSafeInteger(entry[1])))
+      crew.human = state.human
     }
     restoreMessages(crew, reports.get(owner)!, state)
     restoreGroups(run, owner, crew, state, legacy)
