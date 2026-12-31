@@ -7,18 +7,17 @@ import type { Layout, Run } from './sandbox'
 export function scenarioCode(seed: number, players: number, settings: ScenarioSettings) {
   const flags = ((players - 1) << 23) | (clustering.indexOf(settings.clustering) << 21) |
     (settings.minRocks << 6) | settings.maxRocks
-  const version = settings.types.some(t => Array.isArray(t.count)) ? 'VC5' : 'VC4'
-  return `${version}-${seed.toString(36).padStart(7, '0')}-${flags.toString(36).padStart(5, '0')}-${encodePower(settings)}`.toUpperCase()
+  return `VC6-${seed.toString(36).padStart(7, '0')}-${flags.toString(36).padStart(5, '0')}-${encodePower(settings)}`.toUpperCase()
 }
 
 export function decodeScenario(input: string, players: number) {
   const code = input.trim().toUpperCase()
-  const parts = /^VC([12345])-([A-Z0-9]{7})-([A-Z0-9]{5})(?:-([MI.,0-9-]+))?$/.exec(code)
+  const parts = /^VC([123456])-([A-Z0-9]{7})-([A-Z0-9]{5})(?:-([MI.,0-9-]+))?$/.exec(code)
   if (!parts || (parts[1] === '1') !== !parts[4] || parseInt(parts[2], 36) > 0xffffffff) return
   const flags = parseInt(parts[3], 36)
   if ((flags >> 23) + 1 !== players) return
   const fixed = Number(parts[1]) >= 3
-  const types = fixed ? decodePower(parts[4], parts[1] === '5' ? players : 1) : match.scenario.types
+  const types = fixed ? decodePower(parts[4], Number(parts[1]) >= 5 ? players : 1, parts[1] === '6') : match.scenario.types
   if (!types || (fixed && (flags & 0x1ff000))) return
   const settings = {
     types, minRocks: (flags >> 6) & 63, maxRocks: flags & 63,

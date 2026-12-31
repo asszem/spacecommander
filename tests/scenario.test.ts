@@ -145,3 +145,23 @@ test('mixed fleets replay exact class counts in player order with shared power',
   const emptyFleet = settings.types.map(t => ({ ...t, count: 0 }))
   assert.equal(decodeScenario(scenarioCode(42, 4, { ...settings, types: emptyFleet }), 4), undefined)
 })
+
+test('custom defenses survive seed replay and saves and cap shield recovery', () => {
+  const settings = structuredClone(match.scenario)
+  Object.assign(settings.types[0], { hull: 175, shield: 80 })
+  Object.assign(settings.types[1], { hull: 55, shield: 0 })
+  const code = scenarioCode(417, 4, settings)
+  const layout = generateScenario(run, code)
+  validateLayout(layout)
+  const game = new Run(layout)
+  assert.deepEqual(game.fleet.slice(0, 2).map(u => [u.hull, u.shield]), [[175, 80], [55, 0]])
+  game.fleet[0].shield = 78
+  const restored = decodeRun(encodeRun(game), structuredClone(layout))
+  restored.paused = false
+  restored.advance(5000)
+  assert.deepEqual(restored.fleet.slice(0, 2).map(u => [u.maxHull, u.shield]), [[175, 80], [55, 0]])
+  assert.equal(decodeScenario(code.replace('175.80', '0.80'), 4), undefined)
+  assert.equal(decodeScenario(code.replace('175.80', '175.10001'), 4), undefined)
+  const old = code.replace('VC6', 'VC4').replace(/\.\d+\.\d+(?=-|$)/g, '')
+  assert.equal(generateScenario(run, old).ships[0].maxShield, 40)
+})

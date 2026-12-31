@@ -161,7 +161,8 @@ export function playerControls(
       error.textContent = 'Select a player or Asteroids before placing an object.'
       return
     }
-    const problem = from === undefined ? editHex(current(), i, owner ?? null, remove) : moveObject(current(), from, i)
+    if (!remove && from === undefined && owner != null && !scenario.validPlacement()) return
+    const problem = from === undefined ? editHex(current(), i, owner ?? null, remove, scenario.selected) : moveObject(current(), from, i)
     error.textContent = problem ?? ''
     if (!problem) {
       edited()
@@ -217,7 +218,7 @@ export function playerControls(
   })
   return {
     open,
-    get preview() { return board.preview(owner) },
+    get preview() { return { ...board.preview(owner), type: scenario.selected.name } },
     get active() {
       return !panel.hidden
     },

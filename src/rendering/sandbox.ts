@@ -62,7 +62,7 @@ export function boardEntity(run: Run, event: MouseEvent, cell: Cell) {
 
 const classHulls = new Map(Object.entries(shipPaths).map(([name, path]) => [name, new Path2D(path)]))
 
-type EditorPreview = { player?: number | null; from?: number; blocked: boolean }
+type EditorPreview = { type?: string; player?: number | null; from?: number; blocked: boolean }
 
 export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrder[] = [], useProfiles = false, editing?: EditorPreview, spectator = false) {
   function icon(owner: number, heading: number, type?: string, highlight?: string, loss = 0) {
@@ -236,7 +236,7 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
     const highlight = sender ? '#ffe378' : own && (u.report || firing.has(u)) ? '#ff9672'
       : preview.u === u || preview.follow ? '#ffe09b' : undefined
     const heading = Math.PI * displayedFacing(u, run.laser.rotation) / 3
-    const pig = icon(u.owner, heading, u.type, highlight, 1 - u.hull / run.systems.hull)
+    const pig = icon(u.owner, heading, u.type, highlight, 1 - u.hull / u.maxHull)
     if (own) drawCharge(u)
     const groups = own ? [...run.groups].filter(([, g]) => g.members.includes(id)).map(([key]) => key) : []
     drawId(id, pig ? '#ffffff' : backdrop(ink), groups.length > 0, pig ? '#071326' : ink)
@@ -248,8 +248,8 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
     }
     // Paired left/right gauges leave the nose and group labels clear.
     for (const [x, fraction, color] of [
-      [-0.62,u.hull/run.systems.hull,u.hull<=run.systems.hull/4?'#ff785f':'#88f2b0'],
-      [0.62,u.shield/(run.systems.shield || 1),'#71bcff'],
+      [-0.62,u.hull/u.maxHull,u.hull<=u.maxHull/4?'#ff785f':'#88f2b0'],
+      [0.62,u.shield/(u.maxShield || 1),'#71bcff'],
     ] as const) {
       c.fillStyle = '#081424'
       c.fillRect(x - 0.09, -0.36, 0.18, 0.72)
@@ -329,7 +329,7 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
     if (!editing.blocked && editing.player !== undefined) {
       c.globalAlpha = 0.75
       if (editing.player) {
-        icon(editing.player, Math.PI / 2, run.ships.find(u => u.p.i === editing.from)?.type)
+        icon(editing.player, Math.PI / 2, editing.from === undefined ? editing.type : run.ships.find(u => u.p.i === editing.from)?.type)
       } else {
         const serial = editing.from === undefined
           ? (run.layout.lastRock ?? run.layout.rocks.length) + 1

@@ -3,10 +3,12 @@ import type { Pilot, Run } from './sandbox'
 
 export const components = ['Engines', 'Weapons', 'Shield generator', 'Reactor'] as const
 export type Component = (typeof components)[number]
-export function systems(rules = ships) {
+export function systems(rules = ships, initial: { maxHull?: number; maxShield?: number } = {}) {
   return {
-    hull: rules.hull,
-    shield: rules.shield,
+    hull: initial.maxHull ?? rules.hull,
+    shield: initial.maxShield ?? rules.shield,
+    maxHull: initial.maxHull ?? rules.hull,
+    maxShield: initial.maxShield ?? rules.shield,
     integrity: { Engines: 100, Weapons: 100, 'Shield generator': 100, Reactor: 100 },
     progress: { production: 0, charging: 0, recovery: 0 },
     shieldNext: false,
@@ -30,7 +32,7 @@ export function rates(u: Pilot, rules: typeof ships) {
   return {
     production: u.e < u.battery ? rules.production * u.integrity.Reactor : 0,
     charging: u.charge < (u.chargeTarget ?? 0) && !u.weaponHeld ? rules.charging * u.integrity.Weapons : 0,
-    recovery: u.shield < rules.shield ? rules.recovery * u.integrity['Shield generator'] : 0,
+    recovery: u.shield < u.maxShield ? rules.recovery * u.integrity['Shield generator'] : 0,
   }
 }
 
@@ -81,7 +83,7 @@ export function distribute(run: Run, u: Pilot) {
       : 0
   const rate = rates(u, r)
   while (u.e > reserve) {
-    const shield = rate.recovery && p.recovery >= unit && u.shield < r.shield
+    const shield = rate.recovery && p.recovery >= unit && u.shield < u.maxShield
     const laser = rate.charging && p.charging >= unit && u.charge < (u.chargeTarget ?? 0)
     if (!shield && !laser) break
     if (shield && (!laser || u.shieldNext)) {
@@ -96,7 +98,7 @@ export function distribute(run: Run, u: Pilot) {
     u.e--
   }
   if (!rate.charging || u.charge >= (u.chargeTarget ?? 0)) p.charging = 0
-  if (!rate.recovery || u.shield === r.shield) p.recovery = 0
+  if (!rate.recovery || u.shield === u.maxShield) p.recovery = 0
 }
 
 export type Impact = { power: number; focus?: Component; source: string }
@@ -119,7 +121,7 @@ export function damageShip(u: Pilot, hits: Impact[], rules: typeof ships) {
     if (!through) continue
     // General hits cycle through systems as the hull deteriorates.
     const system =
-      h.focus ?? components[Math.floor((rules.hull - u.hull + hull) / rules.laser) % components.length]
+      h.focus ?? components[Math.floor((u.maxHull - u.hull + hull) / rules.laser) % components.length]
     const loss = h.focus
       ? through * rules.focusedDamage
       : Math.ceil((through * rules.incidentalPercent) / 100)

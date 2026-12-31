@@ -108,7 +108,7 @@ export function scenarioControls(current: () => Run, apply: (layout: Layout) => 
     const settings = { ...match.scenario, ...power.read(), clustering: mode.value }
     for (const key of keys) settings[key] = fields[key].valueAsNumber
     if (!validShipTypes(settings.types)) {
-      error.textContent = 'Check the fleet total, starting energy and laser capacity for each type.'
+      error.textContent = 'Check the fleet total, energy, laser, hull and shield values.'
       if (panel.hidden) options.click()
       return
     }
@@ -128,6 +128,14 @@ export function scenarioControls(current: () => Run, apply: (layout: Layout) => 
   }
   return {
     modified,
+    get selected() { return power.read().types[power.selected] },
+    validPlacement() {
+      const type = power.read().types[power.selected]
+      if (validShipTypes([{ ...type, count: 1 }])) return true
+      if (panel.hidden) options.click()
+      error.textContent = 'Check energy, laser, hull and shield for ' + type.name + '.'
+      return false
+    },
     refreshPlayers: () => power.refreshPlayers(current().players),
     open() {
       const run = current()

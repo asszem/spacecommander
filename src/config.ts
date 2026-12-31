@@ -42,7 +42,7 @@ export function validate(s: Setup) {
   ] as const)
     check('match', key, Number.isInteger(n) && n >= min && n <= max)
   check('match', 'seed', typeof s.seed === 'string' && /^[\w-]{1,32}$/.test(s.seed))
-  check('match', 'version', s.version === 14)
+  check('match', 'version', s.version === 15)
   check('ai', 'fire', policies.includes(s.fire))
   for (const [key, value] of Object.entries(s.doctrineFire))
     check('ai', 'doctrineFire', doctrines.includes(key as Doctrine) && policies.includes(value))
@@ -100,7 +100,7 @@ type ScenarioDefaults = typeof match.scenario
 export type ShipType = Omit<ScenarioDefaults['types'][number], 'count'> & { count: number | number[] }
 export type ScenarioSettings = Omit<ScenarioDefaults, 'types'> & { types: ShipType[] }
 export const clustering = ['scattered', 'mixed', 'clustered']
-export const scenarioLimits = { ships: 15, rocks: 60, energy: 160, charge: 40 }
+export const scenarioLimits = { ships: 15, rocks: 60, energy: 160, charge: 40, hp: 10000 }
 
 export function shipCount(type: ShipType, slot: number) {
   return Array.isArray(type.count) ? type.count[slot] : type.count
@@ -111,6 +111,8 @@ export function validShipTypes(types: ShipType[]) {
     t && typeof t.name === 'string' && t.name.trim() &&
     (!Array.isArray(t.count) || t.count.length === view.playerNames.length) &&
     Number.isInteger(t.energy) && t.energy >= 0 && t.energy <= scenarioLimits.energy &&
+    Number.isInteger(t.hull) && t.hull >= 1 && t.hull <= scenarioLimits.hp &&
+    Number.isInteger(t.shield) && t.shield >= 0 && t.shield <= scenarioLimits.hp &&
     Number.isInteger(t.maxCharge) && t.maxCharge >= 1 && t.maxCharge <= scenarioLimits.charge
   )) return false
   if (new Set(types.map(t => t.name)).size !== types.length) return false

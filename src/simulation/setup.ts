@@ -1,4 +1,4 @@
-import { playerNameLength, scenarioLimits, view } from '../config'
+import { playerNameLength, scenarioLimits, view, type ShipType } from '../config'
 import { cells } from '../board'
 import { clearLostTargets, removeLost } from './destruction'
 import { foldName, identity, suggestColor, type DisabledSlot, type Player, type Roster } from './players'
@@ -102,7 +102,7 @@ export function toggleSlot(run: Run, index: number) {
 }
 
 // A null owner selects neutral asteroids.
-export function editHex(run: Run, i: number, owner: number | null, remove: boolean) {
+export function editHex(run: Run, i: number, owner: number | null, remove: boolean, type?: ShipType) {
   if (!run.paused || !cells[i] || (!remove && owner !== null && !run.crews.has(owner)))
     return 'Invalid placement.'
   const layout = run.layout
@@ -126,7 +126,7 @@ export function editHex(run: Run, i: number, owner: number | null, remove: boole
   } else {
     const problem = destinationError(run, i, undefined, owner)
     if (problem) return problem
-    if (owner !== null) return run.addShip(i, owner)
+    if (owner !== null) return run.addShip(i, owner, type)
     layout.lastRock = (layout.lastRock ?? layout.rocks.length) + 1
     layout.rocks.push(i)
     layout.objectIds!.push('O' + layout.lastRock)

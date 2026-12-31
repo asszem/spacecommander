@@ -121,6 +121,7 @@
                 <div id="fleet-types"></div>
                 <div id="fleet-totals" class="fleet-row" role="status"><span>Total ships</span></div>
                 <div id="included-types"></div>
+                <div id="defenses"><span></span></div>
               </fieldset>
               <div class="asteroid-settings">
                 <div>Asteroids <input id="min-rocks" aria-label="Minimum asteroids" type="number" /> to <input id="max-rocks" aria-label="Maximum asteroids" type="number" /></div>
@@ -139,6 +140,8 @@
             </div>
             <div id="scenario-status" role="status"></div>
           </div>
+          <div id="ship-picker" role="radiogroup" aria-label="Ship type"></div>
+          <div id="ship-stats" aria-live="polite"></div>
           <div id="roster"></div>
           <button id="asteroids" class="setup-card"><img src="./assets/asteroid.svg" alt="" />Asteroids <span></span></button>
           <div class="game-options" role="group" aria-labelledby="options-title">

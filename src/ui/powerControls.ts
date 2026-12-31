@@ -13,7 +13,15 @@ export function powerControls() {
     document.getElementById('fleet-totals')!.append(total)
     return total
   })
-  const rows = match.scenario.types.map(({ name }) => {
+  const picker = document.getElementById('ship-picker')!
+  const stats = document.getElementById('ship-stats')!
+  const defenses = document.getElementById('defenses')!
+  const hulls = document.createElement('div')
+  const shields = document.createElement('div')
+  hulls.textContent = 'Hull'
+  shields.textContent = 'Shield'
+  let selected = Math.max(0, match.scenario.types.findIndex(t => t.name === 'Frigate'))
+  const rows = match.scenario.types.map(({ name }, index) => {
     const row = document.createElement('div')
     row.className = 'fleet-row'
     const label = document.createElement('span')
@@ -29,6 +37,20 @@ export function powerControls() {
     }
     label.append(name)
     row.append(label)
+    const choice = document.createElement('label')
+    const radio = document.createElement('input')
+    radio.type = 'radio'
+    radio.name = 'placement-type'
+    radio.checked = index === selected
+    radio.onchange = () => {
+      selected = index
+      showStats()
+    }
+    choice.append(radio, label.cloneNode(true))
+    picker.append(choice)
+    const heading = document.createElement('span')
+    heading.textContent = name
+    defenses.append(heading)
     function field(title: string, min: number, max: number) {
       const input = document.createElement('input')
       input.type = 'number'
@@ -63,9 +85,27 @@ export function powerControls() {
     all.onblur = syncAll
     const energy = field('starting energy', 0, scenarioLimits.energy)
     const maxCharge = field('laser capacity', 1, scenarioLimits.charge)
+    const hull = field('hull', 1, scenarioLimits.hp)
+    const shield = field('shield', 0, scenarioLimits.hp)
+    hulls.append(hull)
+    shields.append(shield)
     list.append(row)
-    return { name, counts, syncAll, energy, maxCharge }
+    return { name, counts, syncAll, energy, maxCharge, hull, shield }
   })
+  defenses.append(hulls, shields)
+  function showStats() {
+    const row = rows[selected]
+    stats.replaceChildren()
+    for (const [label, input] of [['Energy', row.energy], ['Laser', row.maxCharge],
+      ['Hull', row.hull], ['Shield', row.shield]] as const) {
+      const field = document.createElement('span')
+      const value = document.createElement('b')
+      value.textContent = input.validity.valid ? input.value : '—'
+      field.append(label, value)
+      stats.append(field)
+    }
+  }
+  document.getElementById('starting-power')!.addEventListener('input', showStats)
 
   function update() {
     totals.forEach((element, slot) => {
@@ -82,6 +122,7 @@ export function powerControls() {
   }
 
   return {
+    get selected() { return selected },
     refreshPlayers(players: Player[]) {
       headers.forEach((header, i) => {
         const player = players[i]
@@ -99,13 +140,17 @@ export function powerControls() {
         row.syncAll()
         row.energy.valueAsNumber = types[i].energy
         row.maxCharge.valueAsNumber = types[i].maxCharge
+        row.hull.valueAsNumber = types[i].hull
+        row.shield.valueAsNumber = types[i].shield
       })
       update()
+      showStats()
     },
     read: () => ({ types: rows.map(row => {
       const counts = row.counts.map(input => input.valueAsNumber)
       return {
         name: row.name, count: counts.every(n => n === counts[0]) ? counts[0] : counts,
+        hull: row.hull.valueAsNumber, shield: row.shield.valueAsNumber,
         energy: row.energy.valueAsNumber, maxCharge: row.maxCharge.valueAsNumber,
       }
     }) }),

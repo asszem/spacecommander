@@ -12,6 +12,8 @@ export function validateLayout(v: Layout) {
     !Array.isArray(v.rocks) ||
     (!v.roster && !v.ships.length) ||
     !v.ships.every(s => Number.isSafeInteger(s.e) && s.e >= 0 && (!s.type || s.e <= scenarioLimits.energy) &&
+      (s.maxHull === undefined || (Number.isInteger(s.maxHull) && s.maxHull > 0 && s.maxHull <= scenarioLimits.hp)) &&
+      (s.maxShield === undefined || (Number.isInteger(s.maxShield) && s.maxShield >= 0 && s.maxShield <= scenarioLimits.hp)) &&
       (s.maxCharge === undefined || (Number.isInteger(s.maxCharge) && s.maxCharge > 0 && s.maxCharge <= scenarioLimits.charge)) &&
       (s.charge === undefined || (Number.isInteger(s.charge) && s.charge >= 0 && s.charge <= (s.maxCharge ?? ships.laser))) &&
       (s.type === undefined || typeof s.type === 'string')) ||

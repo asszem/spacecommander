@@ -1,5 +1,6 @@
 import { reportPowerBlock, systems, speed, accrue, powerDeadline, distribute } from './components'
-import { ai, ships } from '../config'
+import { shipStats } from './startingPower'
+import { ai, ships, type ShipType } from '../config'
 import { beamDuration, prepareWeapons, resolveWeapons, rotate, weaponDeadline, type Beam } from './lasers'
 import {removeLost} from './destruction'
 import type { Shot, WeaponAlert } from './weaponOrders'
@@ -93,7 +94,7 @@ export type Report = {
 }
 export type Layout = {
   roster?: Roster
-  ships: { owner?: number; id: string; i: number; e: number; charge?: number; maxCharge?: number; type?: string }[]
+  ships: { owner?: number; id: string; i: number; e: number; charge?: number; maxCharge?: number; maxHull?: number; maxShield?: number; type?: string }[]
   rocks: number[]
   seed: string
   seconds?: number
@@ -118,13 +119,13 @@ export function batteryCapacity(ship: Layout['ships'][number] | undefined, base:
   return ship?.type ? Math.max(ship.e, base) : base
 }
 
-export function pilot(ship: Layout['ships'][number]): Pilot {
-  const { id, i, e, type, maxCharge = ships.laser, charge = maxCharge, owner = 1 } = ship
-  const battery = batteryCapacity(ship, ships.battery)
+export function pilot(ship: Layout['ships'][number], rules = ships): Pilot {
+  const { id, i, e, type, maxCharge = rules.laser, charge = maxCharge, owner = 1 } = ship
+  const battery = batteryCapacity(ship, rules.battery)
   return {
     id, owner, type, battery,
     p: cells[i],
-    e: Math.min(e, battery), ...systems(),
+    e: Math.min(e, battery), ...systems(rules, ship),
     maxCharge, chargeTarget: maxCharge, charge, weapons: [], awaitingHeading: true, facing: 0, rotation: 0,
     xp: 0,
     weights: { aggression: 0, cohesion: 0 },
@@ -204,20 +205,20 @@ export class Run extends Players {
   constructor(layout: Layout) {
     super(layout)
     layout.objectIds = layout.rocks.map((_, i) => layout.objectIds?.[i] ?? 'O' + (i + 1))
-    this.ships = layout.ships.map(pilot)
+    this.ships = layout.ships.map(ship => pilot(ship))
     this.schedule()
   }
   alertRevision = 0
-  addShip(i: number, owner = this.active) {
+  addShip(i: number, owner = this.active, type?: ShipType) {
     if (!this.paused || !this.crews.has(owner) || !cells[i] || this.layout.rocks.includes(i) ||
       this.ships.some(u => u.p.i === i) || this.layout.ships.some(s => s.i === i)) throw Error('Invalid placement.')
     const player = this.players.find(p => p.id === owner)!
     const n = (player.lastShip ?? this.layout.ships.filter(s => (s.owner ?? 1) === owner).length) + 1
     if (player.lastShip !== undefined) player.lastShip = n
-    const ship = { owner, id: 'S' + n, i, e: this.systems.battery }
+    const ship = { owner, id: 'S' + n, i, e: this.systems.battery, ...(type && shipStats(type)) }
     this.layout.ships.push(ship)
     for (const p of this.players) if (p.id !== owner) p.contacts.push(identity(ship))
-    this.ships.push({...pilot(ship),...systems(this.systems),e:ship.e,charge:this.systems.laser,chargeTarget:this.systems.laser})
+    this.ships.push(pilot(ship, this.systems))
     this.schedule(true)
   }
   removePlayer(id: number) {

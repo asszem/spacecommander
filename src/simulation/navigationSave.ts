@@ -204,7 +204,7 @@ export function decodeRun(raw: string, layout: Layout) {
       data.rules === 6 ||
       data.rules === 7 ||
       data.rules === 8 ||
-      data.rules === 9 || data.rules === 10 || data.rules === 11 || data.rules === 12 || data.rules === 13 ||
+      data.rules === 9 || data.rules === 10 || data.rules === 11 || data.rules === 12 || data.rules === 13 || data.rules === 14 ||
       data.rules === match.version) &&
       JSON.stringify(data.layout) === JSON.stringify(layout),
   )
@@ -303,7 +303,9 @@ export function decodeRun(raw: string, layout: Layout) {
     if (data.rules < 13) ship.maxCharge = r.laser
     check(ship.maxCharge === (initial?.maxCharge ?? r.laser))
     check(time(ship.e) && ship.e <= ship.battery && ship.charge <= ship.maxCharge)
-    check(time(ship.hull) && ship.hull > 0 && ship.hull <= r.hull && time(ship.shield) && ship.shield <= r.shield)
+    ship.maxHull = initial?.maxHull ?? r.hull
+    ship.maxShield = initial?.maxShield ?? r.shield
+    check(time(ship.hull) && ship.hull > 0 && ship.hull <= ship.maxHull && time(ship.shield) && ship.shield <= ship.maxShield)
     check(typeof ship.shieldNext === 'boolean')
     for (const component of components) check(time(ship.integrity[component]) && ship.integrity[component] <= 100)
     for (const job of ['production','charging','recovery'] as const)

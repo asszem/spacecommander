@@ -23,8 +23,8 @@ function summary(u: Pilot, run: Run) {
   const r = run.systems
   const lines = [
     `We are at ${hex(u.p)} with ${u.e} energy.`,
-    `Hull: ${u.hull}/${r.hull}`,
-    `Shield: ${u.shield}/${r.shield}`,
+    `Hull: ${u.hull}/${u.maxHull}`,
+    `Shield: ${u.shield}/${u.maxShield}`,
     `Speed: ${speed(u, r)}%`,
   ]
   const damage = components.filter((k) => u.integrity[k] < 100)

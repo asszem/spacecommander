@@ -4,22 +4,26 @@ import { match, ships, shipCount, type ScenarioSettings } from '../config'
 export function encodePower({ types }: ScenarioSettings) {
   return types.map(t => {
     const count = Array.isArray(t.count) ? t.count.join(',') : t.count
-    return [count, t.energy, t.maxCharge].join('.')
+    return [count, t.energy, t.maxCharge, t.hull, t.shield].join('.')
   }).join('-')
 }
 
-export function decodePower(encoded: string, players: number) {
+export function decodePower(encoded: string, players: number, defenses: boolean) {
   const rows = encoded.split('-')
   if (rows.length !== match.scenario.types.length) return
   const types: ScenarioSettings['types'] = []
   for (const [i, row] of rows.entries()) {
-    if (!/^\d{1,2}(?:,\d{1,2})*\.\d{1,3}\.\d{1,2}$/.test(row)) return
-    const [counts, energy, charge] = row.split('.')
+    const fields = row.split('.')
+    if (fields.length !== (defenses ? 5 : 3)) return
+    const [counts, energy, charge, hull, shield] = fields
+    if (!/^\d{1,2}(?:,\d{1,2})*$/.test(counts) || !/^\d{1,3}$/.test(energy) || !/^\d{1,2}$/.test(charge)) return
+    if (defenses && (!/^\d{1,5}$/.test(hull) || !/^\d{1,5}$/.test(shield))) return
     const values = counts.split(',').map(Number)
     if (values.length !== 1 && values.length !== players) return
     types.push({
       name: match.scenario.types[i].name, count: values.length === 1 ? values[0] : values,
       energy: Number(energy), maxCharge: Number(charge),
+      hull: Number(hull ?? ships.hull), shield: Number(shield ?? ships.shield),
     })
   }
   return types
@@ -39,10 +43,14 @@ export function legacyPower(encoded?: string) {
   return { types, distribution: mode === 'M' ? 'matched' : 'independent' }
 }
 
+export function shipStats(t: ScenarioSettings['types'][number]) {
+  return { type: t.name, e: t.energy, charge: t.maxCharge, maxCharge: t.maxCharge, maxHull: t.hull, maxShield: t.shield }
+}
+
 export function fleetPower(seed: string, settings: ScenarioSettings, playerIndex: number, legacy?: NonNullable<ReturnType<typeof legacyPower>>) {
   if (!legacy) {
     const fleet = settings.types.flatMap(t => Array.from({ length: shipCount(t, playerIndex) }, () =>
-      ({ type: t.name, e: t.energy, charge: t.maxCharge, maxCharge: t.maxCharge })))
+      shipStats(t)))
     return (number: number) => fleet[number - 1]
   }
   const slot = legacy.distribution === 'matched' ? 0 : playerIndex
