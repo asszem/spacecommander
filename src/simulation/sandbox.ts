@@ -48,6 +48,9 @@ export type Order = {
   past?: boolean[]
 }
 export type Pilot = Ship & ReturnType<typeof systems> & {
+  type?: string
+  battery: number
+  maxCharge: number
   chargeTarget?: number
   weapons: Shot[]
   weaponHeld?: boolean
@@ -90,7 +93,7 @@ export type Report = {
 }
 export type Layout = {
   roster?: Roster
-  ships: { owner?: number; id: string; i: number; e: number; charge?: number; type?: string }[]
+  ships: { owner?: number; id: string; i: number; e: number; charge?: number; maxCharge?: number; type?: string }[]
   rocks: number[]
   seed: string
   seconds?: number
@@ -111,12 +114,18 @@ export function fresh(): Layout {
     ms: match.tickMs,
   }
 }
-export function pilot({ id, i, e, charge = ships.laser, owner = 1 }: Layout['ships'][number]): Pilot {
+export function batteryCapacity(ship: Layout['ships'][number] | undefined, base: number) {
+  return ship?.type ? Math.max(ship.e, base) : base
+}
+
+export function pilot(ship: Layout['ships'][number]): Pilot {
+  const { id, i, e, type, maxCharge = ships.laser, charge = maxCharge, owner = 1 } = ship
+  const battery = batteryCapacity(ship, ships.battery)
   return {
-    id, owner,
+    id, owner, type, battery,
     p: cells[i],
-    e: Math.min(e,ships.battery), ...systems(),
-    chargeTarget: ships.laser, charge, weapons: [], awaitingHeading: true, facing: 0, rotation: 0,
+    e: Math.min(e, battery), ...systems(),
+    maxCharge, chargeTarget: maxCharge, charge, weapons: [], awaitingHeading: true, facing: 0, rotation: 0,
     xp: 0,
     weights: { aggression: 0, cohesion: 0 },
     policy: {},

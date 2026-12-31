@@ -129,10 +129,10 @@ export function setupBoard(
         cancel()
       }
     },
-    preview(owner: number | null) {
+    preview(owner: number | null | undefined) {
       const from = source?.i
       const ship = source && current().ships.find((s) => s.p === source)
-      const player = source ? ship?.owner : owner
+      const player = source ? ship?.owner ?? null : owner
       return { hover, from, player, blocked: !!hover && !!destinationError(current(), hover.i, from) }
     },
   }

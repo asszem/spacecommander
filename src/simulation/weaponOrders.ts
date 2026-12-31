@@ -184,7 +184,7 @@ export function cancelWeapons(run: Run, ships: Pilot[], group?: string, keepTarg
     if (run.fleet.includes(u)) {
       if (!group && !keepTarget) {
         u.chargeTarget = undefined
-        const lost = discharge(run, u, u.charge)
+        const lost = discharge(u, u.charge)
         if (lost)
           run.crew.events.push({
             sender: u.id + ' Captain',

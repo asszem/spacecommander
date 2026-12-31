@@ -13,8 +13,8 @@ export function systems(rules = ships) {
   }
 }
 
-export function discharge(run: Run, u: Pilot, amount: number) {
-  const returned = Math.min(amount, run.systems.battery - u.e)
+export function discharge(u: Pilot, amount: number) {
+  const returned = Math.min(amount, u.battery - u.e)
   u.charge -= amount
   u.progress.charging = 0
   u.e += returned
@@ -28,7 +28,7 @@ export function speed(u: Pilot, rules: typeof ships) {
 
 export function rates(u: Pilot, rules: typeof ships) {
   return {
-    production: u.e < rules.battery ? rules.production * u.integrity.Reactor : 0,
+    production: u.e < u.battery ? rules.production * u.integrity.Reactor : 0,
     charging: u.charge < (u.chargeTarget ?? 0) && !u.weaponHeld ? rules.charging * u.integrity.Weapons : 0,
     recovery: u.shield < rules.shield ? rules.recovery * u.integrity['Shield generator'] : 0,
   }
@@ -63,11 +63,11 @@ export function distribute(run: Run, u: Pilot) {
   const unit = run.laser.tick * 100
   const p = u.progress
   const r = run.systems
-  while (p.production >= unit && u.e < r.battery) {
+  while (p.production >= unit && u.e < u.battery) {
     p.production -= unit
     u.e++
   }
-  if (u.e === r.battery) p.production = 0
+  if (u.e === u.battery) p.production = 0
   const reserve =
     u.action?.move ||
     (u.queue.length &&

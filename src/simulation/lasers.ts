@@ -130,10 +130,10 @@ function prepare(run: Run, u: Pilot) {
     const { d, angle } = aim(run, u, shot)
     orient(run, u, angle)
     if (!shot.target) {
-      const amount = (shot.amount ??= powerFor(run.systems.laser, shot.power))
+      const amount = (shot.amount ??= powerFor(u.maxCharge, shot.power))
       u.chargeTarget = amount
       if (u.charge > amount) {
-        const lost = discharge(run, u, u.charge - amount)
+        const lost = discharge(u, u.charge - amount)
         if (lost) tell(run, u, 'Our battery was full. We vented ' + lost + ' energy.')
       }
       if (u.charge < amount) return

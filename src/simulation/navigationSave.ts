@@ -5,7 +5,7 @@ import { identity, initialRoster, type Crew, type Message } from './players'
 import { attachReport } from './groupAlerts'
 import { cells, type Cell } from '../board'
 import { match, defaults, validate } from '../config'
-import { Run, type Layout, type Order, type Pilot } from './sandbox'
+import { batteryCapacity, Run, type Layout, type Order, type Pilot } from './sandbox'
 
 function encodeCrew(crew: Crew) {
   return {
@@ -203,7 +203,7 @@ export function decodeRun(raw: string, layout: Layout) {
       data.rules === 6 ||
       data.rules === 7 ||
       data.rules === 8 ||
-      data.rules === 9 || data.rules === 10 || data.rules === 11 ||
+      data.rules === 9 || data.rules === 10 || data.rules === 11 || data.rules === 12 || data.rules === 13 ||
       data.rules === match.version) &&
       JSON.stringify(data.layout) === JSON.stringify(layout),
   )
@@ -289,13 +289,18 @@ export function decodeRun(raw: string, layout: Layout) {
       Reflect.deleteProperty(ship,'recover')
       Reflect.deleteProperty(ship,'alwaysRecharge')
     }
-    check(time(ship.e) && ship.e <= r.battery && ship.charge <= r.laser)
+    const initial = layout.ships.find(s => (s.owner ?? 1) === ship.owner && s.id === ship.id)
+    ship.type = initial?.type
+    ship.battery = batteryCapacity(initial, r.battery)
+    if (data.rules < 13) ship.maxCharge = r.laser
+    check(ship.maxCharge === (initial?.maxCharge ?? r.laser))
+    check(time(ship.e) && ship.e <= ship.battery && ship.charge <= ship.maxCharge)
     check(time(ship.hull) && ship.hull > 0 && ship.hull <= r.hull && time(ship.shield) && ship.shield <= r.shield)
     check(typeof ship.shieldNext === 'boolean')
     for (const component of components) check(time(ship.integrity[component]) && ship.integrity[component] <= 100)
     for (const job of ['production','charging','recovery'] as const)
       check(time(ship.progress[job]) && ship.progress[job] < run.laser.tick*100 + r[job]*100)
-    if (ship.chargeTarget !== undefined) check(time(ship.chargeTarget) && ship.chargeTarget > 0 && ship.chargeTarget <= r.laser)
+    if (ship.chargeTarget !== undefined) check(time(ship.chargeTarget) && ship.chargeTarget > 0 && ship.chargeTarget <= ship.maxCharge)
     check(new Set(ship.weapons.map((s) => s.id)).size === ship.weapons.length)
     for (const [i, s] of ship.weapons.entries()) {
       check(
@@ -314,8 +319,8 @@ export function decodeRun(raw: string, layout: Layout) {
       check(!('approved' in s) && !('chargeAt' in s) && !('legacyTotal' in s))
       check(s.target ? s.storedOnly === true : s.storedOnly === undefined)
       if (s.focus !== undefined) check(components.includes(s.focus) && !!s.key && /^[SC]\d+$/.test(s.target))
-      if (s.amount !== undefined) check(s.amount <= r.laser)
-      if (/^\d+$/.test(s.power)) check(Number(s.power) <= r.laser)
+      if (s.amount !== undefined) check(s.amount <= ship.maxCharge)
+      if (/^\d+$/.test(s.power)) check(Number(s.power) <= ship.maxCharge)
       if (s.power.endsWith('%')) check(parseInt(s.power) <= 100)
       if (s.amount !== undefined) check(!i && time(s.amount) && s.amount > 0)
       for (const flag of [s.tracking, s.ready])

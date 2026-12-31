@@ -42,7 +42,7 @@ export function validate(s: Setup) {
   ] as const)
     check('match', key, Number.isInteger(n) && n >= min && n <= max)
   check('match', 'seed', typeof s.seed === 'string' && /^[\w-]{1,32}$/.test(s.seed))
-  check('match', 'version', s.version === 12)
+  check('match', 'version', s.version === 14)
   check('ai', 'fire', policies.includes(s.fire))
   for (const [key, value] of Object.entries(s.doctrineFire))
     check('ai', 'doctrineFire', doctrines.includes(key as Doctrine) && policies.includes(value))
@@ -96,27 +96,35 @@ export function validateCommander(profile: typeof ai.commander) {
   check('ai', 'commander spelling', profile.compact + profile.mixed <= 1)
 }
 
-export type ScenarioSettings = typeof match.scenario
+type ScenarioDefaults = typeof match.scenario
+export type ShipType = Omit<ScenarioDefaults['types'][number], 'count'> & { count: number | number[] }
+export type ScenarioSettings = Omit<ScenarioDefaults, 'types'> & { types: ShipType[] }
 export const clustering = ['scattered', 'mixed', 'clustered']
-export const scenarioLimits = { ships: 15, rocks: 60 }
+export const scenarioLimits = { ships: 15, rocks: 60, energy: 160, charge: 40 }
 
-export type ShipType = ScenarioSettings['types'][number]
+export function shipCount(type: ShipType, slot: number) {
+  return Array.isArray(type.count) ? type.count[slot] : type.count
+}
 
 export function validShipTypes(types: ShipType[]) {
-  return Array.isArray(types) && types.length > 0 && types.every(t =>
-    t && typeof t.name === 'string' && t.name.trim() && typeof t.enabled === 'boolean' &&
-    [t.minEnergy, t.maxEnergy, t.minCharge, t.maxCharge].every(Number.isInteger) &&
-    t.minEnergy >= 0 && t.minEnergy <= t.maxEnergy && t.maxEnergy <= shipRules.battery &&
-    t.minCharge >= 0 && t.minCharge <= t.maxCharge && t.maxCharge <= shipRules.laser
-  ) && types.some(t => t.enabled) && new Set(types.map(t => t.name)).size === types.length
+  if (!Array.isArray(types) || !types.every(t =>
+    t && typeof t.name === 'string' && t.name.trim() &&
+    (!Array.isArray(t.count) || t.count.length === view.playerNames.length) &&
+    Number.isInteger(t.energy) && t.energy >= 0 && t.energy <= scenarioLimits.energy &&
+    Number.isInteger(t.maxCharge) && t.maxCharge >= 1 && t.maxCharge <= scenarioLimits.charge
+  )) return false
+  if (new Set(types.map(t => t.name)).size !== types.length) return false
+  return view.playerNames.every((_, slot) => {
+    const counts = types.map(t => shipCount(t, slot))
+    const total = counts.reduce((sum, n) => sum + n, 0)
+    return counts.every(n => Number.isInteger(n) && n >= 0) && total >= 1 && total <= scenarioLimits.ships
+  })
 }
 
 export function validScenario(s: ScenarioSettings) {
-  return s && [s.minShips, s.maxShips, s.minRocks, s.maxRocks].every(Number.isInteger) &&
-    s.minShips >= 1 && s.minShips <= s.maxShips && s.maxShips <= scenarioLimits.ships &&
+  return s && [s.minRocks, s.maxRocks].every(Number.isInteger) &&
     s.minRocks >= 0 && s.minRocks <= s.maxRocks && s.maxRocks <= scenarioLimits.rocks &&
-    validShipTypes(s.types) && ['matched', 'independent'].includes(s.distribution) &&
-    clustering.includes(s.clustering) && typeof s.equal === 'boolean'
+    validShipTypes(s.types) && clustering.includes(s.clustering)
 }
 
 export function validateConfig(m = match, a = ai, c = controls, v = view) {

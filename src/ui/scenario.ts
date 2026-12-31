@@ -12,27 +12,23 @@ export function scenarioControls(current: () => Run, apply: (layout: Layout) => 
   const panel = document.querySelector<HTMLElement>('#scenario-settings')!
   const button = (id: string) => document.querySelector<HTMLButtonElement>('#' + id)!
   const input = (id: string) => document.querySelector<HTMLInputElement>('#' + id)!
-  const seed = input('scenario-code')
+  const seed = document.querySelector<HTMLTextAreaElement>('#scenario-code')!
   const copy = button('scenario-copy')
-  const copyLabel = copy.querySelector('span')!
   const clearSeed = button('seed-clear')
   const options = button('scenario-options')
   const status = document.querySelector<HTMLElement>('#scenario-status')!
   const mode = document.querySelector<HTMLSelectElement>('#clustering')!
-  const equal = input('equal')
   const power = powerControls()
-  const fields = { minShips: input('min-ships'), maxShips: input('max-ships'), minRocks: input('min-rocks'), maxRocks: input('max-rocks') }
+  const fields = { minRocks: input('min-rocks'), maxRocks: input('max-rocks') }
   const keys = Object.keys(fields) as (keyof typeof fields)[]
   for (const key of keys) {
-    const ships = key.endsWith('Ships')
-    fields[key].min = ships ? '1' : '0'
-    fields[key].max = String(ships ? scenarioLimits.ships : scenarioLimits.rocks)
+    fields[key].min = '0'
+    fields[key].max = String(scenarioLimits.rocks)
   }
   function fill(settings: ScenarioSettings) {
     for (const key of keys) fields[key].valueAsNumber = settings[key]
     power.fill(settings)
     mode.value = settings.clustering
-    equal.checked = settings.equal
   }
   fill(match.scenario)
   options.onclick = () => {
@@ -50,7 +46,7 @@ export function scenarioControls(current: () => Run, apply: (layout: Layout) => 
     status.textContent = original && positions(current().layout) !== original ? 'Modified · Seed restores the original board.' : ''
     copy.disabled = !seed.value.trim()
     clearSeed.hidden = !seed.value
-    copyLabel.textContent = 'Copy'
+    copy.textContent = 'Copy seed'
   }
   function resetSeed() {
     seed.value = ''
@@ -73,7 +69,7 @@ export function scenarioControls(current: () => Run, apply: (layout: Layout) => 
     const code = seed.value.trim()
     try {
       await navigator.clipboard.writeText(code)
-      if (code === seed.value.trim()) copyLabel.textContent = 'Copied'
+      if (code === seed.value.trim()) copy.textContent = 'Copied'
     } catch {
       seed.select()
       error.textContent = 'Clipboard unavailable. Copy the selected code manually.'
@@ -103,20 +99,20 @@ export function scenarioControls(current: () => Run, apply: (layout: Layout) => 
     apply(layout)
     original = positions(layout)
     seed.value = decoded.code
-    fill(decoded.settings)
+    fill(decoded.code.startsWith('VC3-') ? { ...decoded.settings, types: match.scenario.types } : decoded.settings)
     modified()
     seed.select()
   }
   button('generate').onclick = () => {
-    const settings = { ...match.scenario, ...power.read(), equal: equal.checked, clustering: mode.value }
+    const settings = { ...match.scenario, ...power.read(), clustering: mode.value }
     for (const key of keys) settings[key] = fields[key].valueAsNumber
     if (!validShipTypes(settings.types)) {
-      error.textContent = 'Include at least one ship type and check the starting power ranges.'
+      error.textContent = 'Check the fleet total, starting energy and laser capacity for each type.'
       if (panel.hidden) options.click()
       return
     }
     if (!validScenario(settings)) {
-      error.textContent = `Use whole numbers, minimum first. Ships 1–${scenarioLimits.ships}, asteroids 0–${scenarioLimits.rocks}.`
+      error.textContent = `Use whole numbers, minimum first. Asteroids 0–${scenarioLimits.rocks}.`
       if (panel.hidden) options.click()
       return
     }
@@ -124,17 +120,22 @@ export function scenarioControls(current: () => Run, apply: (layout: Layout) => 
   }
   button('scenario-load').onclick = () => replace(seed.value)
   seed.onkeydown = event => {
-    if (event.key === 'Enter' && !event.isComposing) replace(seed.value)
+    if (event.key === 'Enter' && !event.isComposing) {
+      event.preventDefault()
+      replace(seed.value)
+    }
   }
   return {
     modified,
+    refreshPlayers: () => power.refreshPlayers(current().players),
     open() {
       const run = current()
+      power.refreshPlayers(run.players)
       const decoded = decodeScenario(run.layout.seed, run.players.length)
       seed.value = decoded?.code ?? ''
       original = ''
       if (decoded) {
-        fill(decoded.settings)
+        fill(decoded.code.startsWith('VC3-') ? { ...decoded.settings, types: match.scenario.types } : decoded.settings)
         original = positions(generateScenario(run, decoded.code))
       }
       modified()

@@ -53,7 +53,7 @@ export function playerControls(
   const rock = panel.querySelector<HTMLButtonElement>('#asteroids')!
   const board = setupBoard(current, paint, place)
   const header = document.querySelector('header')!
-  let owner: number | null
+  let owner: number | null | undefined
 
   function update() {
     const run = current()
@@ -114,6 +114,7 @@ export function playerControls(
         color => run.players.some(p => p.id !== id && p.color.toLowerCase() === color.toLowerCase()),
         color => {
           slot.color = color
+          scenario.refreshPlayers()
           card.style.setProperty('--player-color', color)
           error.textContent = ''
           edited()
@@ -133,6 +134,7 @@ export function playerControls(
         name.value = name.value.trim()
         if (name.value !== slot.name) {
           slot.name = name.value
+          scenario.refreshPlayers()
           name.previousElementSibling!.replaceWith(mode())
           tool.setAttribute('aria-label', slot.name)
           edited()
@@ -155,7 +157,11 @@ export function playerControls(
   }
 
   function place(i: number, remove: boolean, from?: number) {
-    const problem = from === undefined ? editHex(current(), i, owner, remove) : moveObject(current(), from, i)
+    if (owner === undefined && !remove && from === undefined) {
+      error.textContent = 'Select a player or Asteroids before placing an object.'
+      return
+    }
+    const problem = from === undefined ? editHex(current(), i, owner ?? null, remove) : moveObject(current(), from, i)
     error.textContent = problem ?? ''
     if (!problem) {
       edited()
@@ -176,13 +182,14 @@ export function playerControls(
     document.body.classList.add('editing-map')
     header.inert = true
     button.setAttribute('aria-expanded', 'true')
-    owner = current().active
+    owner = undefined
     board.setActive(true)
     error.textContent = ''
     render()
     scenario.open()
     edited()
-    panel.querySelector<HTMLButtonElement>('[aria-pressed=true]')!.focus()
+    panel.querySelector('h2')!.focus({ preventScroll: true })
+    panel.querySelector('#setup-tools')!.scrollTop = 0
   }
   function close() {
     if (panel.hidden) return

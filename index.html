@@ -102,47 +102,38 @@
         </form>
       </section>
       <div id="setup" hidden>
-        <h2>Game Setup <button id="close-setup">Ready</button></h2>
+        <h2 tabindex="-1">Game Setup <button id="close-setup">Ready</button></h2>
         <div id="setup-tools">
           <div id="scenario">
             <div class="scenario-row">
               <button id="generate">Generate Scenario</button>
-              <button id="scenario-clear" title="Clear board">Clear</button>
+              <button id="scenario-options" aria-label="Scenario Parameters" aria-controls="scenario-settings" aria-expanded="false"><span aria-hidden="true">⚙</span> Parameters</button>
             </div>
-            <button id="scenario-options" aria-controls="scenario-settings" aria-expanded="false"><span aria-hidden="true">⚙</span> Scenario Parameters</button>
             <div id="scenario-settings" hidden>
-              <div>Ships per player <input id="min-ships" aria-label="Minimum ships" type="number" /> to <input id="max-ships" aria-label="Maximum ships" type="number" /></div>
               <div>Asteroids <input id="min-rocks" aria-label="Minimum asteroids" type="number" /> to <input id="max-rocks" aria-label="Maximum asteroids" type="number" /></div>
               <label>Asteroid clustering <select id="clustering"><option value="scattered">Scattered</option><option value="mixed">Mixed</option><option value="clustered">Clustered</option></select></label>
               <fieldset id="starting-power">
-                <legend>Starting power</legend>
-                <label>Distribution <select id="distribution">
-                  <option value="matched">Matched fleets</option>
-                  <option value="independent">Independent fleets</option>
-                </select></label>
-                <div id="power-help"></div>
-                <div class="type-picker">
-                  <label>Ship type <select id="ship-type"></select></label>
-                  <label><input id="include-type" type="checkbox" /> Include</label>
+                <legend>Fleet composition</legend>
+                <div class="type-head fleet-row">
+                  <span>Ship type</span><span>All<br />players</span>
+                  <span class="player-slot">P1</span><span class="player-slot">P2</span>
+                  <span class="player-slot">P3</span><span class="player-slot">P4</span>
+                  <span>Start<br />energy</span><span>Laser<br />cap.</span>
                 </div>
-                <div id="energy-range"></div>
-                <div id="charge-range"></div>
-                <div id="included-types" role="status"></div>
+                <div id="fleet-types"></div>
+                <div id="fleet-totals" class="fleet-row" role="status"><span>Total ships</span></div>
+                <div id="included-types"></div>
               </fieldset>
-              <div><label><input id="equal" type="checkbox" /> Equal fleet sizes</label><button id="scenario-reset">Reset defaults</button></div>
+              <div><button id="scenario-reset">Reset defaults</button></div>
+            </div>
+            <div class="seed-field">
+              <textarea id="scenario-code" rows="2" aria-label="Seed" placeholder="Generate a scenario or paste a seed" autocomplete="off" spellcheck="false"></textarea>
+              <button id="seed-clear" aria-label="Clear seed" title="Clear seed" hidden>×</button>
             </div>
             <div class="scenario-row">
-              <div class="seed-field">
-                <input id="scenario-code" aria-label="Seed" placeholder="Paste seed code" autocomplete="off" spellcheck="false" />
-                <button id="seed-clear" aria-label="Clear seed" title="Clear seed" hidden>×</button>
-              </div>
-              <button id="scenario-copy" title="Copy seed to clipboard" disabled>
-                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <rect x="8" y="2" width="8" height="5" rx="1.5"/>
-                  <path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2"/>
-                </svg><span>Copy</span>
-              </button>
-              <button id="scenario-load">Load</button>
+              <button id="scenario-copy" title="Copy seed to clipboard" disabled>Copy seed</button>
+              <button id="scenario-load">Load seed</button>
+              <button id="scenario-clear">Clear board</button>
             </div>
             <div id="scenario-status" role="status"></div>
           </div>

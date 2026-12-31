@@ -1,3 +1,5 @@
+import { parse } from '../src/commands/sandbox'
+import { encodeRun, decodeRun } from '../src/simulation/navigationSave'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { cells, distance, neighbors } from '../src/board'
@@ -11,7 +13,7 @@ const run = new Run(fresh())
 enablePlayers(run)
 
 test('scenario codes validate settings and restore the board independently of the current layout', () => {
-  for (const change of [{ minShips: 0 }, { maxShips: 16 }, { minRocks: 25 }, { maxRocks: 61 }, { clustering: 'other' }])
+  for (const change of [{ minRocks: 25 }, { maxRocks: 61 }, { clustering: 'other' }])
     assert.throws(() => validateConfig({ ...match, scenario: { ...match.scenario, ...change } }), /scenario/)
   const code = scenarioCode(0xffffffff, 4, match.scenario)
   assert.deepEqual(decodeScenario(code.toLowerCase(), 4)?.settings, match.scenario)
@@ -29,7 +31,7 @@ test('scenario codes validate settings and restore the board independently of th
 test('generated fleets have connected exits and valid registries even at maximum density', () => {
   for (const clustering of ['mixed', 'scattered', 'clustered']) {
     for (const n of [0, 24, 60]) {
-      const settings = { ...match.scenario, minShips: 15, maxShips: 15, minRocks: n, maxRocks: n, clustering, equal: true }
+      const settings = { ...match.scenario, types: match.scenario.types.map(t => ({ ...t, count: t.name === 'Scout' ? 15 : 0 })), minRocks: n, maxRocks: n, clustering }
       const layout = generateScenario(run, scenarioCode(42, 4, settings))
       validateLayout(layout)
       assert.equal(layout.ships.length, 60)
@@ -49,56 +51,93 @@ test('VC1 keeps shared equal-fleet scenarios stable on the 16 × 11 board', () =
   assert.deepEqual(layout.rocks, [19, 18, 36])
 })
 
-test('matched fleets repeat a balanced shuffle and identical power without changing the map', () => {
-  const settings = { ...structuredClone(match.scenario), minShips: 9, maxShips: 9 }
-  for (const t of settings.types) t.enabled = true
-  const code = scenarioCode(417, 4, settings)
-  const layout = generateScenario(run, code)
-  assert.deepEqual(decodeScenario(code.toLowerCase(), 4)?.settings, settings)
-  const power = layout.ships.map(({ type, e, charge }) => ({ type, e, charge }))
-  const first = power.slice(0, 9)
-  assert.equal(new Set(first.slice(0, 4).map(s => s.type)).size, 4)
-  for (const [i, ship] of first.entries()) {
-    const t = settings.types.find(t => t.name === ship.type)!
-    assert.equal(ship.type, first[i % 4].type)
-    assert.ok(ship.e >= t.minEnergy && ship.e <= t.maxEnergy)
-    assert.ok(ship.charge! >= t.minCharge && ship.charge! <= t.maxCharge)
-  }
-  for (const offset of [9, 18, 27]) assert.deepEqual(power.slice(offset, offset + 9), first)
-  settings.distribution = 'independent'
-  const other = generateScenario(run, scenarioCode(417, 4, settings))
-  assert.deepEqual(other.ships.map(s => s.i), layout.ships.map(s => s.i))
-  assert.deepEqual(other.rocks, layout.rocks)
-  assert.notDeepEqual(other.ships, layout.ships)
-  assert.deepEqual(generateScenario(run, other.seed), other)
-})
-
-test('fixed empty stores survive restart and manual ships still start full', () => {
+test('fixed fleets preserve custom capacity through commands, recharge and saves', () => {
   const settings = structuredClone(match.scenario)
-  Object.assign(settings.types[0], { minEnergy: 0, maxEnergy: 0, minCharge: 0, maxCharge: 0 })
-  const layout = generateScenario(run, scenarioCode(1, 4, settings))
+  settings.types[0].count = 2
+  settings.types[0].maxCharge = 7
+  settings.types[1].count = 0
+  const layout = generateScenario(run, scenarioCode(417, 4, settings))
   validateLayout(layout)
   const game = new Run(layout)
-  assert.ok(game.ships.every(s => s.e === 0 && s.charge === 0 && s.chargeTarget === game.systems.laser))
-  game.paused = true
-  const free = cells.find(p => !game.rocks.includes(p.i) && game.ships.every(s => s.p !== p))!
-  game.addShip(free.i)
-  const manual = game.ships.at(-1)!
-  assert.equal(manual.e, game.systems.battery)
-  assert.equal(manual.charge, game.systems.laser)
-  const legacy = new Run(generateScenario(run, 'VC1-0000016-I5FPF'))
-  assert.ok(legacy.ships.every(s => s.e === game.systems.battery && s.charge === game.systems.laser))
+  for (const player of game.players) {
+    assert.deepEqual(game.ships.filter(s => s.owner === player.id).map(s => [s.e, s.charge, s.chargeTarget]),
+      [[60,7,7],[60,7,7],[100,25,25],[160,40,40]])
+  }
+  assert.match(parse(game, 'S1WC8').text, /capacity is 7/)
+  game.ships[0].charge = 0
+  const saved = decodeRun(encodeRun(game), structuredClone(layout))
+  saved.paused = false
+  saved.advance(10000)
+  assert.equal(saved.ships[0].charge, 7)
+  assert.equal(saved.ships[0].maxCharge, 7)
+  parse(saved, 'S1WC50%').commit!()
+  saved.advance(1000)
+  assert.equal(saved.ships[0].chargeTarget, 3)
+  parse(saved, 'S1WCMax').commit!()
+  saved.advance(10000)
+  assert.equal(saved.ships[0].charge, 7)
 })
 
-test('starting power rejects invalid bounds, empty selections and malformed codes', () => {
-  for (const change of [{ minEnergy: -1 }, { maxEnergy: 101 }, { minCharge: 2.5 }, { maxCharge: 21 },
-    { minCharge: 5, maxCharge: 4 }, { maxEnergy: 20 }, { enabled: false }]) {
+test('fixed fleets reject invalid totals, energy and capacity', () => {
+  for (const change of [{ energy: -1 }, { energy: 161 }, { maxCharge: 2.5 }, { maxCharge: 41 },
+    { maxCharge: 0 }, { count: 15 }, { count: -1 }]) {
     const config = structuredClone(match)
     Object.assign(config.scenario.types[0], change)
     assert.throws(() => validateConfig(config), /scenario/)
     assert.equal(decodeScenario(scenarioCode(42, 4, config.scenario), 4), undefined)
   }
-  const code = scenarioCode(42, 4, match.scenario)
-  for (const invalid of [code.slice(0, 17), code.replace('VC2', 'VC1'), code + '-1', code.replace('-M-', '-Q-')])
-    assert.equal(decodeScenario(invalid, 4), undefined)
+  const config = structuredClone(match)
+  for (const type of config.scenario.types) type.count = 0
+  assert.throws(() => validateConfig(config), /scenario/)
+})
+
+test('VC2 preserves a partial starting charge with the old full refill limit', () => {
+  const code = 'VC2-0000016-I5FPF-M-0.100.100.20.20-1.80.80.3.3-0.40.65.15.20-0.60.80.8.14'
+  const game = new Run(generateScenario(run, code))
+  assert.equal(game.ships.length, 8)
+  assert.ok(game.ships.every(s => s.e === 80 && s.charge === 3 && s.maxCharge === 20))
+})
+
+test('all crews share the four classes and a Destroyer can refill and reload at 160/40', () => {
+  const layout = generateScenario(run, scenarioCode(128, 4, match.scenario))
+  validateLayout(layout)
+  const game = new Run(layout)
+  for (const player of game.players) {
+    assert.deepEqual(game.ships.filter(s => s.owner === player.id).map(s => [s.type, s.e, s.charge]), [
+      ['Scout', 60, 10], ['Fighter', 80, 15], ['Frigate', 100, 25], ['Destroyer', 160, 40],
+    ])
+  }
+  const destroyer = game.fleet[3]
+  destroyer.e = 155
+  destroyer.charge = 35
+  game.advance(10000)
+  assert.deepEqual([destroyer.e, destroyer.charge], [160, 40])
+  const restored = decodeRun(encodeRun(game), structuredClone(layout)).fleet[3]
+  assert.deepEqual([restored.type, restored.e, restored.maxCharge, restored.charge], ['Destroyer', 160, 40, 40])
+})
+
+test('VC3 preserves the old class order', () => {
+  const layout = generateScenario(run, 'VC3-0000016-G8CNS-1.100.5-1.80.10-1.60.20-1.90.15')
+  assert.deepEqual(layout.ships.slice(0, 4).map(s => s.type), ['Scout', 'Frigate', 'Destroyer', 'Cruiser'])
+})
+
+test('mixed fleets replay exact class counts in player order with shared power', () => {
+  const settings = { ...match.scenario, types: match.scenario.types.map((t, i) => ({
+    ...t, count: i === 0 ? 2 : i === 1 ? [1, 2, 0, 3] : 1,
+  })) }
+  const code = scenarioCode(42, 4, settings)
+  assert.deepEqual(decodeScenario(code.toLowerCase(), 4)?.settings, settings)
+  const layout = generateScenario(run, code)
+  validateLayout(layout)
+  assert.deepEqual(generateScenario(run, code), layout)
+  for (const [slot, player] of run.players.entries()) {
+    const ships = layout.ships.filter(s => s.owner === player.id)
+    assert.equal(ships.length, [5, 6, 4, 7][slot])
+    assert.equal(ships.filter(s => s.type === 'Fighter').length, [1, 2, 0, 3][slot])
+    assert.ok(ships.filter(s => s.type === 'Fighter').every(s => s.e === 80 && s.charge === 15))
+  }
+  for (const bad of ['1,2,3', '1,2,3,4,5', '1,2,12,3', '1,2,,3'])
+    assert.equal(decodeScenario(code.replace('1,2,0,3', bad), 4), undefined)
+  const emptyFleet = settings.types.map(t => ({ ...t, count: [1, 1, 0, 1] }))
+  assert.equal(decodeScenario(scenarioCode(42, 4, { ...settings, types: emptyFleet }), 4), undefined)
 })

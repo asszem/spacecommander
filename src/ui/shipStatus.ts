@@ -16,13 +16,41 @@ function activity(ship: Pilot) {
   return 'Idle'
 }
 
+export function showSetupStats(bar: HTMLElement, run: Run, index?: number) {
+  const ship = run.ships.find(u => u.p.i === index)
+  if (!ship) {
+    bar.textContent = 'Hover over a ship or use the arrow keys on the board to inspect it.'
+    return
+  }
+  const owner = run.players.find(p => p.id === ship.owner)!
+  const badge = document.createElement('b')
+  badge.textContent = owner.name + ' · ' + ship.id
+  tint(badge, owner.color)
+  const identity = document.createElement('span')
+  identity.append(badge, ship.type ?? '')
+  bar.replaceChildren(identity)
+  field(bar, 'Hex', hex(ship.p))
+  field(bar, 'Hull', ship.hull)
+  field(bar, 'Shield', ship.shield)
+  field(bar, 'Energy', ship.e)
+  field(bar, 'Laser', ship.charge)
+}
+
+function field(bar: HTMLElement, label: string, value: string | number) {
+  const item = document.createElement('span')
+  const highlight = document.createElement('b')
+  highlight.textContent = String(value)
+  item.append(label + ' ', highlight)
+  bar.append(item)
+}
+
 export function showSelection(bar: HTMLElement, run: Run, recipients: readonly string[], asteroidId?: string) {
   const rock = asteroidId && run.entity(asteroidId)
   if (rock && asteroidId) {
     bar.replaceChildren()
-    field('Asteroid', asteroidId)
-    field('Hex', hex(rock))
-    field('Hull', run.rockEnergy(rock.i))
+    field(bar, 'Asteroid', asteroidId)
+    field(bar, 'Hex', hex(rock))
+    field(bar, 'Hull', run.rockEnergy(rock.i))
     return
   }
   const fleet = run.fleet
@@ -50,18 +78,10 @@ export function showSelection(bar: HTMLElement, run: Run, recipients: readonly s
     identity.append(label)
   }
 
-  function field(label: string, value: string | number) {
-    const item = document.createElement('span')
-    const highlight = document.createElement('b')
-    highlight.textContent = String(value)
-    item.append(label + ' ', highlight)
-    bar.append(item)
-  }
-
-  if (single) field('Hex', hex(ships[0].p))
-  else field('Ships', ships.length)
+  if (single) field(bar, 'Hex', hex(ships[0].p))
+  else field(bar, 'Ships', ships.length)
   for (const [label, key] of [['Hull', 'hull'], ['Shield', 'shield'], ['Energy', 'e'], ['Laser', 'charge']] as const)
-    field(label, ships.reduce((total, u) => total + u[key], 0))
+    field(bar, label, ships.reduce((total, u) => total + u[key], 0))
   const states = new Set(ships.map(activity))
-  field('Status', states.size > 1 ? 'Mixed' : states.values().next().value ?? 'Empty')
+  field(bar, 'Status', states.size > 1 ? 'Mixed' : states.values().next().value ?? 'Empty')
 }

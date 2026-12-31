@@ -435,7 +435,7 @@ function interpret(run: Run, input: string): Preview {
     const id = 'S' + cancel[1]
     const u = run.fleet.find((ship) => ship.id === id)
     if (!u) return { text: id + ' is unavailable.' }
-    const overflow = Math.max(0, u.e + u.charge - run.systems.battery)
+    const overflow = Math.max(0, u.e + u.charge - u.battery)
     const text = id + ' · Cancel all orders and discharge the laser' + (overflow ? ' · Vent ' + overflow + ' excess energy' : '')
     return {
       u,

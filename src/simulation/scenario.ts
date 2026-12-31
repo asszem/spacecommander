@@ -1,39 +1,49 @@
 import { cells, distance, neighbors, random, type Cell } from '../board'
-import { encodePower, decodePower, fleetPower } from './startingPower'
-import { clustering, validScenario, type ScenarioSettings } from '../config'
+import { encodePower, decodePower, fleetPower, legacyPower } from './startingPower'
+import { match, clustering, shipCount, validScenario, type ScenarioSettings } from '../config'
 import { identity } from './players'
 import type { Layout, Run } from './sandbox'
 
-// VC1 uses seven base-36 digits for the random seed and five for 25 bits
-// of settings. Player slots are always enabled in roster order.
 export function scenarioCode(seed: number, players: number, settings: ScenarioSettings) {
-  const { minShips, maxShips, minRocks, maxRocks, equal } = settings
   const flags = ((players - 1) << 23) | (clustering.indexOf(settings.clustering) << 21) |
-    (Number(equal) << 20) | (minShips << 16) | (maxShips << 12) | (minRocks << 6) | maxRocks
-  return `VC2-${seed.toString(36).padStart(7, '0')}-${flags.toString(36).padStart(5, '0')}-${encodePower(settings)}`.toUpperCase()
+    (settings.minRocks << 6) | settings.maxRocks
+  const version = settings.types.some(t => Array.isArray(t.count)) ? 'VC5' : 'VC4'
+  return `${version}-${seed.toString(36).padStart(7, '0')}-${flags.toString(36).padStart(5, '0')}-${encodePower(settings)}`.toUpperCase()
 }
 
 export function decodeScenario(input: string, players: number) {
   const code = input.trim().toUpperCase()
-  const parts = /^VC([12])-([A-Z0-9]{7})-([A-Z0-9]{5})(?:-([MI][.0-9-]+))?$/.exec(code)
-  if (!parts || (parts[1] === '2') !== !!parts[4] || parseInt(parts[2], 36) > 0xffffffff) return
-  const power = decodePower(parts[4])
-  if (!power) return
+  const parts = /^VC([12345])-([A-Z0-9]{7})-([A-Z0-9]{5})(?:-([MI.,0-9-]+))?$/.exec(code)
+  if (!parts || (parts[1] === '1') !== !parts[4] || parseInt(parts[2], 36) > 0xffffffff) return
   const flags = parseInt(parts[3], 36)
   if ((flags >> 23) + 1 !== players) return
+  const fixed = Number(parts[1]) >= 3
+  const types = fixed ? decodePower(parts[4], parts[1] === '5' ? players : 1) : match.scenario.types
+  if (!types || (fixed && (flags & 0x1ff000))) return
   const settings = {
-    ...power,
-    minShips: (flags >> 16) & 15, maxShips: (flags >> 12) & 15,
-    minRocks: (flags >> 6) & 63, maxRocks: flags & 63,
-    clustering: clustering[(flags >> 21) & 3], equal: Boolean(flags & (1 << 20)),
+    types, minRocks: (flags >> 6) & 63, maxRocks: flags & 63,
+    clustering: clustering[(flags >> 21) & 3],
   }
-  if (validScenario(settings)) return { code, settings }
+  if (!validScenario(settings)) return
+  if (fixed) {
+    // VC3 stored values by row, before Fighter replaced the old lineup.
+    if (parts[1] === '3') {
+      const names = ['Scout', 'Frigate', 'Destroyer', 'Cruiser']
+      if (types.length !== names.length || types.some(t => t.energy > 100 || t.maxCharge > 20)) return
+      types.forEach((t, i) => { t.name = names[i] })
+    }
+    return { code, settings }
+  }
+  const power = legacyPower(parts[4])
+  const min = (flags >> 16) & 15, max = (flags >> 12) & 15
+  if (power && min && min <= max)
+    return { code, settings, legacy: { power, min, max, equal: Boolean(flags & (1 << 20)) } }
 }
 
 export function generateScenario(run: Run, input: string): Layout {
   const decoded = decodeScenario(input, run.players.length)
   if (!decoded) throw Error('Enter a valid scenario code for this player count.')
-  const { code, settings: s } = decoded
+  const { code, settings: s, legacy } = decoded
   const roster = structuredClone(run.roster)
   const fleet: Layout['ships'] = []
   const rocks: number[] = []
@@ -43,10 +53,12 @@ export function generateScenario(run: Run, input: string): Layout {
   const boardSeed = 'VC1' + code.slice(3, 17)
   const roll = () => random(boardSeed, draw++)
   const count = (min: number, max: number) => min + Math.floor(roll() * (max - min + 1))
-  const sizes = roster.players.map(() => count(s.minShips, s.maxShips))
+  const sizes = roster.players.map((_, slot) => legacy
+    ? count(legacy.min, legacy.max)
+    : s.types.reduce((sum, t) => sum + shipCount(t, slot), 0))
   const totalRocks = count(s.minRocks, s.maxRocks)
 
-  const totalShips = sizes.reduce((sum, size) => sum + (s.equal ? sizes[0] : size), 0)
+  const totalShips = sizes.reduce((sum, size) => sum + (legacy?.equal ? sizes[0] : size), 0)
   const openCount = cells.length - totalShips - totalRocks
   const dense = openCount < cells.length / 2
   // On crowded boards reserve connected corridors first. Grow toward the
@@ -94,8 +106,8 @@ export function generateScenario(run: Run, input: string): Layout {
     delete player.lastShip
     const opponents = fleet.map(u => cells[u.i])
     const separation = (p: Cell) => Math.min(...opponents.map(q => distance(p, q)))
-    const power = fleetPower(boardSeed, s, index)
-    const size = sizes[s.equal ? 0 : index]
+    const power = fleetPower(boardSeed, s, index, legacy?.power)
+    const size = sizes[legacy?.equal ? 0 : index]
     let anchor: Cell | undefined
     for (let n = 1; n <= size; n++) {
       const p = take(cell => {

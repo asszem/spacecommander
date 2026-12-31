@@ -1,34 +1,52 @@
 import { random } from '../board'
-import { match, ships, type ScenarioSettings } from '../config'
+import { match, ships, shipCount, type ScenarioSettings } from '../config'
 
-// Preset slots are in configuration order. Include disabled ranges so editing
-// another preset after loading a code also restores its numeric endpoints.
-export function encodePower({ types, distribution }: ScenarioSettings) {
-  const ranges = types.map(t =>
-    [Number(t.enabled), t.minEnergy, t.maxEnergy, t.minCharge, t.maxCharge].join('.'))
-  return [distribution === 'matched' ? 'M' : 'I', ...ranges].join('-')
+export function encodePower({ types }: ScenarioSettings) {
+  return types.map(t => {
+    const count = Array.isArray(t.count) ? t.count.join(',') : t.count
+    return [count, t.energy, t.maxCharge].join('.')
+  }).join('-')
 }
 
-export function decodePower(encoded?: string) {
-  if (!encoded) {
-    // VC1 always starts full, regardless of the current scenario defaults.
-    const types = match.scenario.types.map((t, i) => ({ ...t, enabled: i === 0 }))
-    Object.assign(types[0], { minEnergy: ships.battery, maxEnergy: ships.battery, minCharge: ships.laser, maxCharge: ships.laser })
-    return { types, distribution: 'matched' }
+export function decodePower(encoded: string, players: number) {
+  const rows = encoded.split('-')
+  if (rows.length !== match.scenario.types.length) return
+  const types: ScenarioSettings['types'] = []
+  for (const [i, row] of rows.entries()) {
+    if (!/^\d{1,2}(?:,\d{1,2})*\.\d{1,3}\.\d{1,2}$/.test(row)) return
+    const [counts, energy, charge] = row.split('.')
+    const values = counts.split(',').map(Number)
+    if (values.length !== 1 && values.length !== players) return
+    types.push({
+      name: match.scenario.types[i].name, count: values.length === 1 ? values[0] : values,
+      energy: Number(energy), maxCharge: Number(charge),
+    })
   }
-  const [mode, ...ranges] = encoded.split('-')
-  if (ranges.length !== match.scenario.types.length || !['M', 'I'].includes(mode)) return
+  return types
+}
+
+// VC1 and VC2 replay their original rolls with the universal laser capacity.
+export function legacyPower(encoded?: string) {
+  const [mode, ...ranges] = (encoded ?? `M-1.${ships.battery}.${ships.battery}.${ships.laser}.${ships.laser}`).split('-')
+  if ((encoded && ranges.length !== 4) || !['M', 'I'].includes(mode)) return
   if (ranges.some(range => !/^[01](?:\.\d{1,5}){4}$/.test(range))) return
   const types = ranges.map((range, index) => {
     const [enabled, minEnergy, maxEnergy, minCharge, maxCharge] = range.split('.').map(Number)
-    return { name: match.scenario.types[index].name, enabled: !!enabled, minEnergy, maxEnergy, minCharge, maxCharge }
+    return { name: ['Standard', 'Scout', 'Striker', 'Patrol'][index], enabled, minEnergy, maxEnergy, minCharge, maxCharge }
   })
+  if (!types.some(t => t.enabled) || types.some(t => t.minEnergy > t.maxEnergy || t.maxEnergy > ships.battery ||
+    t.minCharge > t.maxCharge || t.maxCharge > ships.laser)) return
   return { types, distribution: mode === 'M' ? 'matched' : 'independent' }
 }
 
-export function fleetPower(seed: string, settings: ScenarioSettings, playerIndex: number) {
-  const slot = settings.distribution === 'matched' ? 0 : playerIndex
-  const types = settings.types.filter(t => t.enabled)
+export function fleetPower(seed: string, settings: ScenarioSettings, playerIndex: number, legacy?: NonNullable<ReturnType<typeof legacyPower>>) {
+  if (!legacy) {
+    const fleet = settings.types.flatMap(t => Array.from({ length: shipCount(t, playerIndex) }, () =>
+      ({ type: t.name, e: t.energy, charge: t.maxCharge, maxCharge: t.maxCharge })))
+    return (number: number) => fleet[number - 1]
+  }
+  const slot = legacy.distribution === 'matched' ? 0 : playerIndex
+  const types = legacy.types.filter(t => t.enabled)
   for (let i = types.length - 1; i > 0; i--) {
     const j = Math.floor(random(seed, 'type', slot, i) * (i + 1))
     ;[types[i], types[j]] = [types[j], types[i]]

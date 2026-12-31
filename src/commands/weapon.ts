@@ -175,7 +175,7 @@ export function weaponCommand(
       ...base,
       ...weaponQueue(run, ships, address, group, body.replace(/^Q(?:UEUE)?W(?:EAPON)?/, ''), urgent),
     }
-  const overflow = (u: Pilot, n: number) => Math.max(0, u.e + n - run.systems.battery)
+  const overflow = (u: Pilot, n: number) => Math.max(0, u.e + n - u.battery)
   const refund = (u: Pilot, n: number) => {
     const lost = overflow(u, n)
     return (
@@ -218,7 +218,7 @@ export function weaponCommand(
           const returned = amount(u.charge)
           if (u.weapons.length && !u.weaponHeld) removeShot(run, u, u.weapons[0])
           u.chargeTarget = undefined
-          const lost = discharge(run, u, returned)
+          const lost = discharge(u, returned)
           u.weaponHeld = !!u.weapons.length
           return (
             `${u.id} returned ${returned - lost} energy${lost ? ' and vented ' + lost : ''}, and ${u.charge} remains stored. Automatic charging is off.` +
@@ -301,12 +301,12 @@ export function weaponCommand(
         ? Math.max(0, stored - (shot.amount ?? fireAmount(stored, shot.power)))
         : shot.target
           ? 0
-          : (shot.amount ?? powerFor(run.systems.laser, shot.power))
+          : (shot.amount ?? powerFor(u.maxCharge, shot.power))
     }
     return stored
   }
   const cost = (u: Pilot) => {
-    if (charging) return powerFor(run.systems.laser, value)
+    if (charging) return powerFor(u.maxCharge, value)
     return fireAmount(estimate(u), value)
   }
   if (
@@ -323,8 +323,9 @@ export function weaponCommand(
     }
   if (charging && ships.some((u) => cost(u) <= 0))
     return { ...base, text: 'There is no energy to store at that level.' }
-  if (ships.some((u) => cost(u) > run.systems.laser))
-    return { ...base, text: 'Laser capacity is ' + run.systems.laser + ' energy.' }
+  const limited = ships.find(u => cost(u) > u.maxCharge)
+  if (limited)
+    return { ...base, text: 'Laser capacity is ' + limited.maxCharge + ' energy.' }
   if (ships.some((u) => !u.integrity.Weapons && (!charging || cost(u) > estimate(u))))
     return {
       ...base,

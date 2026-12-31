@@ -306,8 +306,8 @@ export function hierarchy(
       }
       if (/^\d/.test(power) && (!/^[1-9]\d*%?$/.test(power) || !Number.isSafeInteger(parseInt(power)) ||
           (power.endsWith('%') && parseInt(power) > 100))) return invalid('Choose a positive amount or 1–100%.')
-      if (/^\d+$/.test(power) && Number(power) > run.systems.laser)
-        return invalid('Laser capacity is ' + run.systems.laser + ' energy.')
+      if (/^\d+$/.test(power) && Number(power) > Math.min(...ships.map(u => u.maxCharge)))
+        return invalid('Laser capacity is ' + Math.min(...ships.map(u => u.maxCharge)) + ' energy.')
       fire += (power === 'Full' ? ' ' : ' Power ') + power
       args = selection!.rest
       if (!args) return {

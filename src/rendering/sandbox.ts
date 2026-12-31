@@ -1,3 +1,4 @@
+import { shipPaths } from './shipPaths'
 import { hexOutline } from './hexOutline'
 import type { VisibleRoute } from './routeWave'
 import { drawRouteWaves, gridLights } from './grid'
@@ -61,14 +62,16 @@ export function boardEntity(run: Run, event: MouseEvent, cell: Cell) {
   if (rock >= 0 && run.rockEnergy(cell.i)) return { id: run.layout.objectIds![rock] }
 }
 
+const classHulls = new Map(Object.entries(shipPaths).map(([name, path]) => [name, new Path2D(path)]))
+
 type EditorPreview = { player?: number | null; from?: number; blocked: boolean }
 
 export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrder[] = [], useProfiles = false, editing?: EditorPreview, spectator = false) {
-  function icon(owner: number, heading: number, highlight?: string) {
+  function icon(owner: number, heading: number, type?: string, highlight?: string) {
     const slot = playerSlot(run.roster, owner)
     const portrait = useProfiles ? portraits[slot % portraits.length] : undefined
     const pig = portrait?.image.naturalWidth ? portrait : undefined
-    shipIcon(ownerColor(owner), heading, hulls[slot % hulls.length], pig, highlight)
+    shipIcon(ownerColor(owner), heading, classHulls.get(type ?? '') ?? hulls[0], pig, highlight)
     return pig
   }
   base([], [])
@@ -233,7 +236,7 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
     }
     const highlight = sender ? '#ffe378' : own && (u.report || firing.has(u)) ? '#ff9672'
       : preview.u === u || preview.follow ? '#ffe09b' : undefined
-    const pig = icon(u.owner, Math.PI * displayedFacing(u, run.laser.rotation) / 3, highlight)
+    const pig = icon(u.owner, Math.PI * displayedFacing(u, run.laser.rotation) / 3, u.type, highlight)
     if (own) drawCharge(u)
     const groups = own ? [...run.groups].filter(([, g]) => g.members.includes(id)).map(([key]) => key) : []
     drawId(id, pig ? '#ffffff' : backdrop(ink), groups.length > 0, pig ? '#071326' : ink)
@@ -323,10 +326,10 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
   if (editing && hover) {
     c.save()
     c.translate(hover.x, hover.y)
-    if (!editing.blocked) {
+    if (!editing.blocked && editing.player !== undefined) {
       c.globalAlpha = 0.75
       if (editing.player) {
-        icon(editing.player, Math.PI / 2)
+        icon(editing.player, Math.PI / 2, run.ships.find(u => u.p.i === editing.from)?.type)
       } else {
         const serial = editing.from === undefined
           ? (run.layout.lastRock ?? run.layout.rocks.length) + 1

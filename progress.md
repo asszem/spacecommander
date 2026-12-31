@@ -121,3 +121,7 @@ M1 · 006 Phase A
 - Moved generation above compact setup cards. Verified empty/occupied glow transitions and fixed 12-character editing width in Chromium. Build, lint and 265 tests passed.
 - Aligned player controls on one row, reserved the dark name field for focus and slowed the palette. Browser checks cover hover, alignment, editor width and hiding controls. All 265 tests and Chromium passed.
 - Added labeled Settings and Clear actions, seed selection and clearing, clipboard icon and section divider. Verified clipboard contents, 265 tests, Chromium, build and lint.
+
+- Updated generated fleets to Scout, Fighter, Frigate and Destroyer with shared class silhouettes. Verified all four colors and the unchanged guinea pig mode in Chromium. VC4 preserves the new row order.
+
+- Refined only Fighter and Destroyer paths. Checked the four-pod Fighter and wedge Destroyer at live map scale across all four colors.

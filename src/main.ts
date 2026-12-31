@@ -29,7 +29,7 @@ import { showHistory } from './ui/historyDialog'
 import { CommandHistory, historyCommand, historySelector } from './ui/commandHistory'
 import { expandCommand, hexPrefix, separateTokens } from './commands/spacing'
 import { completions, type Choice } from './ui/completion'
-import { showSelection } from './ui/shipStatus'
+import { showSelection, showSetupStats } from './ui/shipStatus'
 import { Target, setFireHex } from './ui/target'
 import { setHintShift, showHint } from './ui/commandHint'
 import './ui/sandbox.css'
@@ -337,6 +337,7 @@ kavics.onclick = () => {
 }
 function paint() {
   const editor = setup.active ? setup.preview : undefined
+  if (editor) showSetupStats(el('orders'), run, editor.from ?? editor.hover?.i)
   draw(
     run,
     editor ? { text: '' } : boardPreview(),
@@ -395,8 +396,8 @@ function interpret() {
       el('command-ready').replaceChildren()
       el('command-ready').classList.remove('queue')
       el('switch-draft').hidden = true
-      el('orders').replaceChildren()
     }
+    el('orders').replaceChildren()
     paintInput()
     paint()
     return

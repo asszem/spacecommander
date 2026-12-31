@@ -8,64 +8,36 @@
   margin: 14px 0 0;
 }
 #starting-power legend { padding: 0 8px 0 0; color: var(--cyan); font-weight: 650; }
-#starting-power > label, .type-picker, .type-picker label {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px;
-}
-#starting-power select { padding: 5px 3px; margin: 0; min-width: 0; }
-#power-help, #included-types { font-size: 13px; line-height: 1.35; color: #b6cadd; }
-.power-range {
+#starting-power .fleet-row {
   display: grid;
+  grid-template-columns: 80px minmax(38px, 1.25fr) repeat(4, minmax(24px, 1fr)) minmax(37px, 1.45fr) minmax(30px, 1.25fr);
   align-items: center;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 3px 8px;
+  column-gap: clamp(2px, calc((100% - 281px) / 7), 4px);
+  margin-bottom: 5px;
+  text-align: center;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
-.power-range span { grid-column: 1 / -1; }
-#starting-power .power-range input[type=number] { width: 54px; text-align: center; }
-.power-track {
-  position: relative;
-  height: 30px;
-  --thumb: 16px;
+#starting-power .fleet-row > :first-child { text-align: left; }
+#starting-power .type-head { color: #b6cadd; line-height: 1.15; font-size: 11px; }
+.player-slot { font-weight: 700; padding-block: 4px; }
+#starting-power #fleet-types input {
+  appearance: textfield;
+  width: 100%;
+  min-width: 0;
+  height: 31px;
+  padding: 2px 0;
+  text-align: center;
+  font: 14px/1.2 system-ui;
 }
-.power-track::before {
-  content: '';
-  position: absolute;
-  inset: 13px var(--thumb);
-  background: linear-gradient(to right, #526881 var(--low), var(--cyan) var(--low) var(--high), #526881 var(--high));
-  border-radius: 3px;
-}
-/* Offset the thumbs by one diameter so both remain reachable at a fixed value. */
-.power-track input {
-  appearance: none;
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: calc(100% - var(--thumb));
-  background: transparent;
-  pointer-events: none;
-  border: 0;
-  margin: 0;
-  padding: 0;
-}
-.power-track input + input { left: var(--thumb); }
-.power-track input::-webkit-slider-thumb {
-  appearance: none;
-  width: var(--thumb);
-  height: var(--thumb);
-  pointer-events: auto;
-  cursor: grab;
-  background: var(--cyan);
-  border: 2px solid #082035;
-  border-radius: 50%;
-}
-.power-track input::-moz-range-thumb {
-  box-sizing: border-box;
-  width: var(--thumb);
-  height: var(--thumb);
-  pointer-events: auto;
-  cursor: grab;
-  background: var(--cyan);
-  border: 2px solid #082035;
-  border-radius: 50%;
-}
+#fleet-types input::-webkit-inner-spin-button,
+#fleet-types input::-webkit-outer-spin-button { appearance: none; margin: 0; }
+#fleet-types input.shared-count { background: #123143; border-color: #35677f; color: var(--cyan); }
+#fleet-types input:invalid { border-color: #ff9988; }
+#fleet-types span { display: flex; align-items: center; gap: 3px; }
+#fleet-types svg { width: 17px; height: 17px; fill: var(--cyan); flex: none; }
+#fleet-totals { border-top: 1px solid var(--line); padding-top: 7px; }
+#fleet-totals span { grid-column: span 2; }
+#fleet-totals b { font-size: 14px; }
+#fleet-totals .invalid, #fleet-totals:has(.invalid) + #included-types { color: #ff9988; }
+#included-types { font-size: 12px; color: #b6cadd; }

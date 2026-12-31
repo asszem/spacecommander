@@ -1,4 +1,4 @@
-import { ships } from '../config'
+import { ships, scenarioLimits } from '../config'
 import { validateRoster } from '../simulation/players'
 import { decodeRun, encodeRun } from '../simulation/navigationSave'
 import type { Run } from '../simulation/sandbox'
@@ -11,8 +11,9 @@ export function validateLayout(v: Layout) {
   if (
     !Array.isArray(v.rocks) ||
     (!v.roster && !v.ships.length) ||
-    !v.ships.every(s => Number.isSafeInteger(s.e) && s.e >= 0 &&
-      (s.charge === undefined || (Number.isInteger(s.charge) && s.charge >= 0 && s.charge <= ships.laser)) &&
+    !v.ships.every(s => Number.isSafeInteger(s.e) && s.e >= 0 && (!s.type || s.e <= scenarioLimits.energy) &&
+      (s.maxCharge === undefined || (Number.isInteger(s.maxCharge) && s.maxCharge > 0 && s.maxCharge <= scenarioLimits.charge)) &&
+      (s.charge === undefined || (Number.isInteger(s.charge) && s.charge >= 0 && s.charge <= (s.maxCharge ?? ships.laser))) &&
       (s.type === undefined || typeof s.type === 'string')) ||
     indices.some((i) => !Number.isInteger(i) || !cells[i]) ||
     new Set(indices).size !== indices.length ||

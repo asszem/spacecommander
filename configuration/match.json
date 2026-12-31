@@ -1,22 +1,18 @@
 {
-  "version": 12,
+  "version": 14,
   "columns": 16,
   "rows": 11,
   "players": 4,
   "ships": 5,
   "scenario": {
-    "minShips": 3,
-    "maxShips": 7,
     "minRocks": 8,
     "maxRocks": 24,
     "clustering": "mixed",
-    "equal": false,
-    "distribution": "matched",
     "types": [
-      { "name": "Standard", "enabled": true, "minEnergy": 100, "maxEnergy": 100, "minCharge": 20, "maxCharge": 20 },
-      { "name": "Scout", "enabled": false, "minEnergy": 80, "maxEnergy": 100, "minCharge": 0, "maxCharge": 5 },
-      { "name": "Striker", "enabled": false, "minEnergy": 40, "maxEnergy": 65, "minCharge": 15, "maxCharge": 20 },
-      { "name": "Patrol", "enabled": false, "minEnergy": 60, "maxEnergy": 80, "minCharge": 8, "maxCharge": 14 }
+      { "name": "Scout", "count": 1, "energy": 60, "maxCharge": 10 },
+      { "name": "Fighter", "count": 1, "energy": 80, "maxCharge": 15 },
+      { "name": "Frigate", "count": 1, "energy": 100, "maxCharge": 25 },
+      { "name": "Destroyer", "count": 1, "energy": 160, "maxCharge": 40 }
     ]
   },
   "energy": 400,
