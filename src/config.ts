@@ -136,6 +136,14 @@ export function validateConfig(m = match, a = ai, c = controls, v = view) {
   const delay = v.shipReplyDelayMs
   check('presentation', 'shipReplyDelayMs', delay && Number.isInteger(delay.min) &&
     Number.isInteger(delay.max) && delay.min > 0 && delay.min < delay.max && delay.max <= 2_147_483_647)
+  for (const key of ['fontSize', 'matchFontSize'] as const) {
+    const size = v.hexNumbers?.[key]
+    check('presentation', 'hexNumbers.' + key, Number.isInteger(size) && size >= 8 && size <= 32)
+  }
+  for (const key of ['color', 'matchColor', 'occupiedColor', 'occupiedMatchColor', 'glowColor'] as const) {
+    const color = v.hexNumbers?.[key]
+    check('presentation', 'hexNumbers.' + key, typeof color === 'string' && /^#[a-f0-9]{6}$/i.test(color))
+  }
   check('presentation', 'title', v.title?.trim())
   check('presentation', 'colors', v.colors.length === 6 && v.colors.every((x) => /^#[a-f0-9]{6}$/i.test(x)))
   check('presentation', 'groupColors', Array.isArray(v.groupColors) && v.groupColors.length > 0 &&

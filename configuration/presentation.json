@@ -6,6 +6,15 @@
   "chatScrollMs": 300,
   "historyTicks": 5,
   "title": "Space Commander",
+  "hexNumbers": {
+    "fontSize": 20,
+    "color": "#367ae0",
+    "matchFontSize": 22,
+    "matchColor": "#82caff",
+    "occupiedColor": "#92d3ff",
+    "occupiedMatchColor": "#fff0a8",
+    "glowColor": "#1261ff"
+  },
   "colors": ["#55e8fd", "#ff8669", "#c098ff", "#fbd563", "#80f698", "#ff83cf"],
   "groupColors": ["#4782ff", "#dcefff", "#00afff", "#aa9aff", "#659ab6", "#87caff", "#7e79ed"],
   "names": ["Pickard", "Ozell", "Donald", "Kavics", "Blö", "Beűű"],
@@ -14,6 +23,7 @@
   "volume": 0.4,
   "particles": 14,
   "$comments": {
+    "hexNumbers": "Outline and glow colors use #RRGGBB. Font sizes are whole pixels at base map scale (8–32). Match settings apply to typed hex prefixes.",
     "shipReplyDelayMs": "Inclusive random typing delay per crew reply in milliseconds. Repeated replies queue in order. Use positive integers with min below max.",
     "chatScrollMs": "Chat scroll and message entrance duration in milliseconds. Use a nonnegative integer. Zero disables animation.",
     "volume": "Initial gain 0–1"

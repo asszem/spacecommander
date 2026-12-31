@@ -1,3 +1,4 @@
+import { view } from '../config'
 import { drawPortrait, type Portrait } from './kavics'
 import { aim, lane } from '../simulation/lasers'
 import { drawBeams, drawCharge, drawCrosshair, drawTargetLine } from './laser'
@@ -114,37 +115,6 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
   }
   const focus = marker ?? preview.cursor
   if (focus) selectionGlow(focus.x, focus.y, 0.91)
-  if (preview.overlay) {
-    // Use whole font sizes so small labels survive browser font rounding.
-    c.save()
-    c.scale(1 / 32, 1 / 32)
-    c.textAlign = 'center'
-    c.textBaseline = 'middle'
-    const occupied = new Set(run.rocks)
-    if (preview.waypoints || preview.memberPreviews) {
-      for (const draft of preview.memberPreviews ?? [preview])
-        for (const point of draft.route ?? []) occupied.add(point.i)
-    }
-    for (const ship of run.ships) {
-      occupied.add(ship.p.i)
-      const action = ship.action
-      if (action?.to && progress.get(ship)) occupied.add(action.to.i)
-    }
-    c.strokeStyle = '#091528'
-    c.lineWidth = 2
-    c.lineJoin = 'round'
-    for (const p of cells) {
-      if (preview.fireHexes && !preview.fireHexes.has(p.i)) continue
-      const hit = preview.match && preview.match.length > 1 && ('H' + (p.i + 1)).startsWith(preview.match)
-      c.fillStyle = hit ? '#ffe09b' : '#96bce9'
-      c.font = hit ? 'bold 16px system-ui' : '600 14px system-ui'
-      const label = String(p.i + 1)
-      const y = p.y * 32 - (occupied.has(p.i) ? 17 : 0)
-      c.strokeText(label, p.x * 32, y, 36)
-      c.fillText(label, p.x * 32, y, 36)
-    }
-    c.restore()
-  }
   for (const i of run.rocks) {
     const { x, y } = cells[i]
     c.save()
@@ -179,10 +149,6 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
     const { x, y } = position(u)
     c.save()
     c.translate(x, y)
-    if (preview.overlay) {
-      c.translate(0, 0.27)
-      c.scale(0.66, 0.66)
-    }
     const own = u.owner === run.active
     const id = run.label(u)
     const ink = shipColor(id)
@@ -256,6 +222,54 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
     c.restore()
   }
 
+  if (preview.overlay) {
+    // Use whole font sizes so small labels survive browser font rounding.
+    c.save()
+    c.scale(1 / 32, 1 / 32)
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    const rocks = new Set(run.rocks)
+    const raised = new Set(rocks)
+    if (preview.waypoints || preview.memberPreviews) {
+      for (const draft of preview.memberPreviews ?? [preview])
+        for (const point of draft.route ?? []) raised.add(point.i)
+    }
+    const ships = new Set<number>()
+    for (const ship of run.ships) {
+      ships.add(ship.p.i)
+      const action = ship.action
+      if (action?.to && progress.get(ship)) ships.add(action.to.i)
+    }
+    c.lineWidth = 0.6
+    const style = view.hexNumbers
+    c.shadowColor = style.glowColor
+    c.shadowBlur = 3
+    c.lineJoin = 'round'
+    for (const p of cells) {
+      if (preview.fireHexes && !preview.fireHexes.has(p.i)) continue
+      const hit = preview.match && preview.match.length > 1 && ('H' + (p.i + 1)).startsWith(preview.match)
+      c.font = '800 ' + (hit ? style.matchFontSize : style.fontSize) + 'px system-ui'
+      const label = String(p.i + 1)
+      const overShip = ships.has(p.i)
+      const y = p.y * 32 - (!overShip && raised.has(p.i) ? 17 : 0)
+      if (overShip || rocks.has(p.i)) {
+        // Trace the digits instead of masking the entire hull with a label box.
+        c.save()
+        c.shadowBlur = 0
+        c.strokeStyle = '#031021dc'
+        c.lineWidth = 3.2
+        c.strokeText(label, p.x * 32, y, 40)
+        c.lineWidth = 1.15
+        c.strokeStyle = hit ? style.occupiedMatchColor : style.occupiedColor
+        c.strokeText(label, p.x * 32, y, 40)
+        c.restore()
+        continue
+      }
+      c.strokeStyle = hit ? style.matchColor : style.color
+      c.strokeText(label, p.x * 32, y, 40)
+    }
+    c.restore()
+  }
   drawBeams(run)
   drawOrderLabels(mapped)
   for (const target of crosshairs.values()) drawCrosshair(target)

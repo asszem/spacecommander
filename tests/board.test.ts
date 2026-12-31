@@ -52,6 +52,15 @@ test('execution configuration rejects unknown policies, impossible timings and o
     assert.throws(() => validate({ ...defaults, rules: { ...defaults.rules, ...rules } }))
   }
 })
+test('hex number sizes and colors are validated independently', () => {
+  const validateHex = (settings: Partial<typeof view.hexNumbers>) =>
+    validateConfig(match, ai, controls, { ...view, hexNumbers: { ...view.hexNumbers, ...settings } })
+  validateHex({ fontSize: 8, matchFontSize: 32, color: '#AAbb00' })
+  for (const settings of [{ fontSize: 7 }, { fontSize: 12.5 }, { matchFontSize: 33 },
+    { color: 'blue' }, { matchColor: '#123' }, { glowColor: '#12345z' },
+    { occupiedColor: 'cyan' }, { occupiedMatchColor: '#12345678' }])
+    assert.throws(() => validateHex(settings), /presentation.json.*hexNumbers/)
+})
 test('bounded inspection settings', () => {
   for (const groupColors of [[], ['blue'], ['#12345']])
     assert.throws(() => validateConfig(match, ai, controls, { ...view, groupColors }), /presentation.json.*groupColors/)
