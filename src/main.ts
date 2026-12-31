@@ -236,7 +236,9 @@ const setup = playerControls(() => run, () => pause(true, ''), () => {
   prepareCrews()
   run.crew.history.push({
     sender: firstOfficer,
-    ack: run.awaitingStart
+    ack: !run.ships.length
+      ? 'Add at least one ship in Game Setup before starting the game.'
+      : run.awaitingStart
       ? 'The game is paused. Select START! or press Shift+Space to begin.'
       : 'The game is paused. Select Resume or press Shift+Space to continue.',
   })
@@ -507,6 +509,11 @@ function restart(layout: Layout, restored?: Run, channel = '') {
   input.focus()
 }
 function pause(value: boolean, message = value ? 'The simulation paused.' : 'The simulation resumed.') {
+  if (!value && !run.ships.length) {
+    value = true
+    message = 'Add at least one ship in Game Setup before starting the game.'
+    add(message)
+  }
   lastResult = message
   cycle = []
   if (value && !run.paused) rotateTagline(el('tagline'))
@@ -947,7 +954,8 @@ function place(rock: boolean) {
   if (!placement || !run.paused || menu.hidden) return
   const i = placement.i,
     layout = run.layout
-  editHex(run, i, rock ? null : +placementOwner.value, false)
+  const problem = editHex(run, i, rock ? null : +placementOwner.value, false)
+  if (problem) add(problem)
   menu.hidden = true
   save(layout, add)
   saveProgress(run, add)

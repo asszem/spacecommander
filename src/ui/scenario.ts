@@ -12,7 +12,7 @@ export function scenarioControls(current: () => Run, apply: (layout: Layout) => 
   const panel = document.querySelector<HTMLElement>('#scenario-settings')!
   const button = (id: string) => document.querySelector<HTMLButtonElement>('#' + id)!
   const input = (id: string) => document.querySelector<HTMLInputElement>('#' + id)!
-  const seed = document.querySelector<HTMLTextAreaElement>('#scenario-code')!
+  const seed = document.querySelector<HTMLInputElement>('#scenario-code')!
   const copy = button('scenario-copy')
   const clearSeed = button('seed-clear')
   const options = button('scenario-options')
@@ -45,6 +45,7 @@ export function scenarioControls(current: () => Run, apply: (layout: Layout) => 
   function modified() {
     status.textContent = original && positions(current().layout) !== original ? 'Modified · Seed restores the original board.' : ''
     copy.disabled = !seed.value.trim()
+    seed.style.setProperty('--characters', String(Math.max(1, seed.value.length)))
     clearSeed.hidden = !seed.value
     copy.textContent = 'Copy seed'
   }

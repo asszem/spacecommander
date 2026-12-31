@@ -39,8 +39,10 @@ test('each observer has a stable ship and contact registry including late joiner
     assert.deepEqual(labels(3), ['C1', 'C2', 'S1', 'C3'])
     assert.deepEqual(labels(4), ['C1', 'C2', 'C3', 'C4'])
   }
+  run.wrecks.push({ i: 90, at: 0, owner: 2 })
   run.removePlayer(2)
   run = restore(run)
+  assert.deepEqual(run.wrecks, [])
   run.addShip(90, 3)
   assert.deepEqual(run.contacts, ['C2', 'C3'])
   assert.equal(parse(run, 'S1 Nf C1').commit, undefined)

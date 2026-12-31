@@ -73,11 +73,12 @@ export function powerControls() {
       const total = fields.reduce((sum, input) => sum + input.valueAsNumber, 0)
       const valid = fields.every(input => input.validity.valid)
       element.textContent = valid ? String(total) : '—'
-      element.classList.toggle('invalid', !valid || total < 1 || total > scenarioLimits.ships)
+      element.classList.toggle('invalid', !valid || total > scenarioLimits.ships)
     })
     summary.textContent = totals.some(t => t.classList.contains('invalid'))
-      ? `Choose 1–${scenarioLimits.ships} ships for each player.`
-      : 'Lasers start full.'
+      ? `Choose 0–${scenarioLimits.ships} ships per player.`
+      : totals.every(t => t.textContent === '0') ? 'Add at least one ship across all players.' : ''
+    summary.hidden = !summary.textContent
   }
 
   return {

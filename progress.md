@@ -125,3 +125,6 @@ M1 · 006 Phase A
 - Updated generated fleets to Scout, Fighter, Frigate and Destroyer with shared class silhouettes. Verified all four colors and the unchanged guinea pig mode in Chromium. VC4 preserves the new row order.
 
 - Refined only Fighter and Destroyer paths. Checked the four-pod Fighter and wedge Destroyer at live map scale across all four colors.
+
+- Added progressive hull cracks, destruction bursts and saved debris. Checked all damage stages and wrecks together in Chromium.
+- Moved wear behind icons onto shaded markers with progressive fractures and edge loss. Inspected seven hull levels for Scouts and Destroyers, including selection.

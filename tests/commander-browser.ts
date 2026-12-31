@@ -21,6 +21,10 @@ export async function commanderBrowser(page: Page, url: string) {
   const advance = (ms: number) => page.evaluate((n) => Reflect.get(window, 'advanceTime')(n), ms)
   const mode = page.locator('#fleets .control-mode')
   const names = page.locator('#fleets button[aria-pressed]')
+  assert.deepEqual(await mode.locator('svg').evaluateAll(icons => icons.map(icon => getComputedStyle(icon).stroke)),
+    await names.evaluateAll(buttons => buttons.map(button => getComputedStyle(button).color)))
+  for (const part of [mode, names.locator('span')])
+    assert.ok(await part.evaluateAll(elements => elements.every(el => getComputedStyle(el).backgroundColor === 'rgba(0, 0, 0, 0)')))
   const secondTab = page.locator('#fleets > div').nth(1)
   const tab = await secondTab.boundingBox()
   assert.ok(tab)

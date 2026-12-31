@@ -111,6 +111,7 @@ export function encodeRun(run: Run) {
     asteroids: run.asteroids,
     nextShot: run.nextShot,
     beams: run.beams,
+    wrecks: run.wrecks,
     layout: run.layout,
     now: run.now,
     hexesTravelled: run.hexesTravelled,
@@ -230,6 +231,13 @@ export function decodeRun(raw: string, layout: Layout) {
     check(time(data.nextShot) && data.nextShot > 0)
     run.nextShot = data.nextShot
     check(Array.isArray(data.beams) && data.beams.length <= 256)
+    if (data.wrecks !== undefined) {
+      check(Array.isArray(data.wrecks) && data.wrecks.length <= layout.ships.length)
+      for (const { i, at, owner } of data.wrecks) {
+        check(time(i) && cells[i] && time(at) && at <= run.now && run.crews.has(owner))
+        run.wrecks.push({ i, at, owner })
+      }
+    }
     run.beams = data.beams
     for (const beam of run.beams) {
       check(

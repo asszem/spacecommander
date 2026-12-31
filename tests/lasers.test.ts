@@ -415,6 +415,10 @@ test('destroyed target releases pursuers, retains stored power and keeps locatio
   r.ships[2].facing = 600
   send(r, 'S3NFS2,S3WFS2FE,S3NTShip2,S1WFS2')
   r.advance(80)
+  const resumed = reload(r)
+  resumed.advance(600)
+  assert.equal(resumed.beams.length, 0)
+  assert.deepEqual(resumed.wrecks, [{ i: 91, at: 80, owner: 1 }])
   const u = reload(r).ships[1]
   assert.equal(u.queue[0].goal?.i, 91)
   assert.equal(u.weapons.length, 0)

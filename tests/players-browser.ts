@@ -78,7 +78,7 @@ export async function playersBrowser(page: Page) {
     await page
       .locator('#command-ink span')
       .evaluateAll((nodes) => nodes.map((node) => getComputedStyle(node).color)),
-    ['rgb(85, 232, 253)', 'rgb(255, 134, 105)'],
+    ['rgb(85, 232, 253)', 'rgb(255, 80, 85)'],
   )
   await page.locator('aside').screenshot({ path: '/tmp/007-input.png' })
   await submitLive(input)
@@ -115,7 +115,7 @@ export async function playersBrowser(page: Page) {
   await advance(500)
   await page.click('#players')
   await roster.nth(1).locator('.swatch').click()
-  assert.equal(await roster.nth(1).locator('.swatches button[title]').count(), 9)
+  assert.equal(await roster.nth(1).locator('.swatches button[title]').count(), 6)
   const original = await name.evaluate(el => getComputedStyle(el).color)
   const swatch = roster.nth(1).locator('.swatches button[title]').nth(4)
   await swatch.hover()

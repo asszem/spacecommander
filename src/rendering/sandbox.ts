@@ -1,3 +1,4 @@
+import { drawWrecks, drawMarker } from './damage'
 import { shipPaths } from './shipPaths'
 import { hexOutline } from './hexOutline'
 import type { VisibleRoute } from './routeWave'
@@ -18,12 +19,9 @@ export function displayedFacing(ship: Pilot, rotation: number) {
   return ship.awaitingHeading ? 1.5 : ship.facing / rotation
 }
 
-function shipIcon(ink: string, heading: number, hull: Path2D, pig?: Portrait, highlight?: string) {
+function shipIcon(ink: string, heading: number, hull: Path2D, pig?: Portrait, highlight?: string, loss = 0) {
   c.save()
-  dot(0, 0, 0.81, ink)
-  c.strokeStyle = highlight ?? '#071326'
-  c.lineWidth = highlight ? 0.075 : 0.035
-  c.stroke()
+  drawMarker(ink, loss, highlight)
   if (pig) {
     drawPortrait(c, pig, heading, ink)
   } else {
@@ -67,14 +65,15 @@ const classHulls = new Map(Object.entries(shipPaths).map(([name, path]) => [name
 type EditorPreview = { player?: number | null; from?: number; blocked: boolean }
 
 export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrder[] = [], useProfiles = false, editing?: EditorPreview, spectator = false) {
-  function icon(owner: number, heading: number, type?: string, highlight?: string) {
+  function icon(owner: number, heading: number, type?: string, highlight?: string, loss = 0) {
     const slot = playerSlot(run.roster, owner)
     const portrait = useProfiles ? portraits[slot % portraits.length] : undefined
     const pig = portrait?.image.naturalWidth ? portrait : undefined
-    shipIcon(ownerColor(owner), heading, classHulls.get(type ?? '') ?? hulls[0], pig, highlight)
+    shipIcon(ownerColor(owner), heading, classHulls.get(type ?? '') ?? hulls[0], pig, highlight, loss)
     return pig
   }
   base([], [])
+  drawWrecks(run)
   movingPositions.clear()
   // Setup hit tests use the occupied hex, even halfway through a committed step.
   const progress = editing ? new Map<Pilot, number>() : movementProgress(run)
@@ -236,7 +235,8 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
     }
     const highlight = sender ? '#ffe378' : own && (u.report || firing.has(u)) ? '#ff9672'
       : preview.u === u || preview.follow ? '#ffe09b' : undefined
-    const pig = icon(u.owner, Math.PI * displayedFacing(u, run.laser.rotation) / 3, u.type, highlight)
+    const heading = Math.PI * displayedFacing(u, run.laser.rotation) / 3
+    const pig = icon(u.owner, heading, u.type, highlight, 1 - u.hull / run.systems.hull)
     if (own) drawCharge(u)
     const groups = own ? [...run.groups].filter(([, g]) => g.members.includes(id)).map(([key]) => key) : []
     drawId(id, pig ? '#ffffff' : backdrop(ink), groups.length > 0, pig ? '#071326' : ink)

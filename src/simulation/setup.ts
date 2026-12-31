@@ -1,4 +1,4 @@
-import { playerNameLength, view } from '../config'
+import { playerNameLength, scenarioLimits, view } from '../config'
 import { cells } from '../board'
 import { clearLostTargets, removeLost } from './destruction'
 import { foldName, identity, suggestColor, type DisabledSlot, type Player, type Roster } from './players'
@@ -124,7 +124,7 @@ export function editHex(run: Run, i: number, owner: number | null, remove: boole
     }
     clearLostTargets(run)
   } else {
-    const problem = destinationError(run, i)
+    const problem = destinationError(run, i, undefined, owner)
     if (problem) return problem
     if (owner !== null) return run.addShip(i, owner)
     layout.lastRock = (layout.lastRock ?? layout.rocks.length) + 1
@@ -134,7 +134,10 @@ export function editHex(run: Run, i: number, owner: number | null, remove: boole
   run.schedule(true)
 }
 
-export function destinationError(run: Run, i: number, from?: number) {
+export function destinationError(run: Run, i: number, from?: number, owner?: number | null) {
+  if (from === undefined && owner != null &&
+      run.layout.ships.filter(s => (s.owner ?? 1) === owner).length >= scenarioLimits.ships)
+    return `Each player can have up to ${scenarioLimits.ships} ships.`
   if (!cells[i]) return 'Choose a hex on the map.'
   if (run.ships.some((s) => s.p.i === i) || run.rocks.includes(i)) return 'This hex is occupied.'
   const moving = run.ships.find((s) => s.p.i === from)

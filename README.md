@@ -25,7 +25,7 @@ In [Pages settings](https://github.com/asszem/vimcommander/settings/pages), set 
 
 **Generate Scenario** replaces the board and orders while keeping players, controls and speed. **Parameters** defaults to 8–24 asteroids (0–60 allowed) and mixed clustering.
 
-In **Fleet composition**, enter a count under **All players** to fill P1–P4, or edit individual player counts. Hover over a colored header to see the player’s name. The shared field is blank while counts differ and returns when they match. Use zero to skip a type. Each player needs 1–15 ships in total. Starting energy (0–160) and laser capacity (1–40) apply to the entire type. Lasers start full and refill up to their individual limits. Battery capacity is 100 or the starting energy, whichever is higher. Manually placed ships start at 100/20.
+In **Fleet composition**, enter a count under **All players** to fill P1–P4, or edit individual player counts. Hover over a colored header to see the player’s name. The shared field is blank while counts differ and returns when they match. Use zero to skip a type. Each player can have 0–15 ships in total. One ship anywhere on the board is enough to start. Starting energy (0–160) and laser capacity (1–40) apply to the entire type. Lasers start full and refill up to their individual limits. Battery capacity is 100 or the starting energy, whichever is higher. Manually placed ships start at 100/20.
 
 Set defaults in `configuration/match.json` under `scenario.types` with `name`, `count`, `energy` and `maxCharge`. VC4 codes store shared counts. VC5 codes preserve individual counts in player order. VC3 replays the original Scout, Frigate, Destroyer and Cruiser lineup. VC1 and VC2 codes replay their original fleets with a 20-point laser limit. The editor uses current fleet defaults for those older codes.
 
@@ -48,6 +48,8 @@ Rules 12 preserves disabled slots and retired ship and asteroid numbers. Version
 Rules 11 adds hull, shield, component health, fractional work and allocation state. Older autosaves are copied under `space-commander.run.v1.pre-components` before conversion. Battery, stored laser and refill levels are capped at the new capacities. Pre-9 runs start with a full laser and automatic charging. Compatible version 10 stored shots keep their amounts. Incompatible pending charges, oversized shots, lethal approvals and low-energy decisions require the old version. Use the original file there, clear incompatible work, stop any unaffordable step and export again. For a backed-up autosave, restore its raw value to `space-commander.run.v1` with the matching original layout in the old version. The current game falls back to the authored layout if autosave migration fails. File imports leave the current game untouched on failure.
 
 ## Fire!
+
+Hull damage progressively cracks and chips the colored marker behind the ship. The ship icon stays intact. Shield-only hits leave them intact. Destroyed ships scatter debris that remains on the map across saves. Debris does not block movement or fire.
 
 Place Anna’s S1 east of Bram’s S1. From Bram’s seat, `S1FFC1` follows Anna and fires once. Check `S1WQ` as the laser refills and try `S1WFC1FE` to target the engines. Press **Shift+Enter** to submit and clear. The left gauge shows hull and the right gauge shows shield. The numbers below the ship show free energy and stored laser charge. `S1S` reports the effects of damage. See [lasers and the weapon queue](docs/commands.md#lasers-and-the-weapon-queue).
 

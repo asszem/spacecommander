@@ -26,12 +26,17 @@
   color: var(--cyan);
   box-shadow: 0 0 12px #55e8fd40;
 }
+.setup-actions {
+  display: flex;
+  justify-content: center;
+  padding: 12px;
+  border-bottom: 1px solid var(--line);
+}
 #close-setup {
   background: var(--cyan);
   color: #082035;
   padding-inline: 24px;
   font-weight: 750;
-  margin-left: auto;
   font-size: 15px;
 }
 #setup-tools {
@@ -180,7 +185,7 @@
 #setup-help [role=alert] { color: #ffb79c; }
 
 @media (max-height: 810px) {
-  #setup h2 { padding: 5px 10px; }
+  .setup-actions { padding: 5px 10px; }
   #setup-tools { padding: 6px 10px; }
   .setup-card { padding: 4px 9px; gap: 1px 8px; margin-bottom: 5px; }
   .setup-card input[type=text] { padding-block: 3px; }
@@ -211,7 +216,13 @@
 #scenario-options { display: inline-flex; gap: 4px; align-items: center; justify-content: center; }
 #scenario-options span { font: 17px/1 system-ui; }
 #scenario-clear { color: #ffbfac; }
-.seed-field { position: relative; }
+.seed-field { position: relative; container-type: inline-size; }
+#scenario-settings .asteroid-settings {
+  font-size: 13px;
+  white-space: nowrap;
+}
+#scenario-settings .asteroid-settings input[type=number] { width: 36px; margin: 0; }
+.asteroid-settings select { display: inline-block; width: auto; height: auto; margin: 0; padding: 5px 2px; font: inherit; }
 #scenario #seed-clear {
   position: absolute;
   right: 2px;
@@ -234,17 +245,15 @@
 #scenario-code {
   display: block;
   width: 100%;
-  field-sizing: content;
-  min-height: 54px;
-  max-height: 9em;
-  resize: none;
+  min-height: 36px;
   border: 1px solid #33425a;
   border-radius: 6px;
   background: #081426;
   color: inherit;
   font: 13px/18px monospace;
   padding: 8px 28px 8px 10px;
-  overflow-wrap: anywhere;
+  /* A monospace glyph occupies about 0.6em. Reserve space for the clear button. */
+  font-size: min(13px, calc((100cqi - 44px) / var(--characters, 1) / 0.61));
 }
 #scenario-code::placeholder { color: var(--dim); }
 #scenario-code:focus { outline: 2px solid var(--cyan); outline-offset: -1px; }

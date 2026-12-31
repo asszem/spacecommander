@@ -53,7 +53,7 @@ The player row above chat stays available in direct channels. Select a name to w
 
 The brain means Human and the robot means AI. The mode button works independently of the placement tool and the watched crew. AI input is read-only. Switch to Human to cancel unfinished AI typing and restore your protected draft and channel if still valid. Committed orders continue. **Inspector** opens a read-only summary of this crew’s activity and intended order. AI players use their own gameplay commands and cannot change players, rename players or operate playback.
 
-While paused, drafts remain editable for humans. Resume before sending or queuing orders, including replies and batches ending in Execute. **Shift+Space** preserves the draft. Resume does not submit it. AI resumes from its remaining delay. See [AI matches](ai-matches.md) for replay instructions.
+Starting play requires at least one ship on the board. Each player can have 0–15 ships. While paused, drafts remain editable for humans. Resume before sending or queuing orders, including replies and batches ending in Execute. **Shift+Space** preserves the draft. Resume does not submit it. AI resumes from its remaining delay. See [AI matches](ai-matches.md) for replay instructions.
 
 ## Game Setup
 

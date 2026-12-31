@@ -59,8 +59,10 @@ export function showCommanders(run: Run, watch: (id: number) => void, toggle: (i
         name.style.color = player.color
         const light = luminance(player.color)
         if (light < 0.175) label.style.backgroundColor = '#fff'
-        else if (light < 0.34) label.style.backgroundColor = '#000'
-        pair.append(modeButton(player, toggle), name)
+        const mode = modeButton(player, toggle)
+        mode.querySelector('svg')!.setAttribute('stroke', player.color)
+        mode.style.backgroundColor = label.style.backgroundColor
+        pair.append(mode, name)
         return pair
       }),
     )

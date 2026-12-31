@@ -188,7 +188,7 @@ export function playerControls(
     render()
     scenario.open()
     edited()
-    panel.querySelector('h2')!.focus({ preventScroll: true })
+    panel.focus({ preventScroll: true })
     panel.querySelector('#setup-tools')!.scrollTop = 0
   }
   function close() {

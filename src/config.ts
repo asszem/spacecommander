@@ -114,11 +114,14 @@ export function validShipTypes(types: ShipType[]) {
     Number.isInteger(t.maxCharge) && t.maxCharge >= 1 && t.maxCharge <= scenarioLimits.charge
   )) return false
   if (new Set(types.map(t => t.name)).size !== types.length) return false
-  return view.playerNames.every((_, slot) => {
+  let hasShip = false
+  const valid = view.playerNames.every((_, slot) => {
     const counts = types.map(t => shipCount(t, slot))
     const total = counts.reduce((sum, n) => sum + n, 0)
-    return counts.every(n => Number.isInteger(n) && n >= 0) && total >= 1 && total <= scenarioLimits.ships
+    hasShip ||= total > 0
+    return counts.every(n => Number.isInteger(n) && n >= 0) && total <= scenarioLimits.ships
   })
+  return valid && hasShip
 }
 
 export function validScenario(s: ScenarioSettings) {
@@ -216,7 +219,7 @@ export function validateConfig(m = match, a = ai, c = controls, v = view) {
     v.playerNames.every(name => typeof name === 'string' && name.length >= playerNameLength.min &&
       name.length <= playerNameLength.max && /^[\p{L}\d_]+$/u.test(name) && !/^rename$/i.test(name)) &&
     new Set(v.playerNames.map(name => name.normalize('NFC').toLowerCase())).size === 4)
-  check('presentation', 'colors', Array.isArray(v.colors) && v.colors.length === 13 &&
+  check('presentation', 'colors', Array.isArray(v.colors) && v.colors.length === 10 &&
     v.colors.every(x => typeof x === 'string' && /^#[a-f0-9]{6}$/i.test(x)) &&
     new Set(v.colors.map(color => color.toLowerCase())).size === v.colors.length)
   check('presentation', 'groupColors', Array.isArray(v.groupColors) && v.groupColors.length > 0 &&

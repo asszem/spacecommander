@@ -133,7 +133,7 @@ export function setupBoard(
       const from = source?.i
       const ship = source && current().ships.find((s) => s.p === source)
       const player = source ? ship?.owner ?? null : owner
-      return { hover, from, player, blocked: !!hover && !!destinationError(current(), hover.i, from) }
+      return { hover, from, player, blocked: !!hover && !!destinationError(current(), hover.i, from, player) }
     },
   }
 }

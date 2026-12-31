@@ -138,6 +138,10 @@ test('mixed fleets replay exact class counts in player order with shared power',
   }
   for (const bad of ['1,2,3', '1,2,3,4,5', '1,2,12,3', '1,2,,3'])
     assert.equal(decodeScenario(code.replace('1,2,0,3', bad), 4), undefined)
-  const emptyFleet = settings.types.map(t => ({ ...t, count: [1, 1, 0, 1] }))
+  const single = settings.types.map((t, i) => ({ ...t, count: [0, 0, 0, Number(i === 0)] }))
+  const solo = generateScenario(run, scenarioCode(42, 4, { ...settings, types: single }))
+  validateLayout(solo)
+  assert.deepEqual(solo.ships.map(s => s.owner), [run.players[3].id])
+  const emptyFleet = settings.types.map(t => ({ ...t, count: 0 }))
   assert.equal(decodeScenario(scenarioCode(42, 4, { ...settings, types: emptyFleet }), 4), undefined)
 })

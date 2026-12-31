@@ -193,6 +193,7 @@ export class Run extends Players {
   nextShot = 1
   // Counts emissions even if a large advance expires the visual beams. Never persisted.
   shotsFired = 0
+  wrecks: { i: number; at: number; owner: number }[] = []
   beams: Beam[] = []
   asteroids: Record<number,number> = {}
   rockEnergy(i:number) { return this.asteroids[i] ?? this.laser.asteroid }
@@ -224,6 +225,7 @@ export class Run extends Players {
     if (index < 0 || !this.paused || this.players.length === 1) throw Error('Cannot remove this player.')
     this.players.splice(index, 1)
     this.crews.delete(id)
+    this.wrecks = this.wrecks.filter(wreck => wreck.owner !== id)
     this.layout.ships = this.layout.ships.filter(s => (s.owner ?? 1) !== id)
     this.ships = this.ships.filter(u => u.owner !== id)
     if (this.active === id) this.switchTo(this.players[index % this.players.length].id)

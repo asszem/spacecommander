@@ -101,8 +101,8 @@
           </span>
         </form>
       </section>
-      <div id="setup" hidden>
-        <h2 tabindex="-1">Game Setup <button id="close-setup">Ready</button></h2>
+      <div id="setup" tabindex="-1" role="region" aria-labelledby="players" hidden>
+        <div class="setup-actions"><button id="close-setup">Ready</button></div>
         <div id="setup-tools">
           <div id="scenario">
             <div class="scenario-row">
@@ -110,8 +110,6 @@
               <button id="scenario-options" aria-label="Scenario Parameters" aria-controls="scenario-settings" aria-expanded="false"><span aria-hidden="true">⚙</span> Parameters</button>
             </div>
             <div id="scenario-settings" hidden>
-              <div>Asteroids <input id="min-rocks" aria-label="Minimum asteroids" type="number" /> to <input id="max-rocks" aria-label="Maximum asteroids" type="number" /></div>
-              <label>Asteroid clustering <select id="clustering"><option value="scattered">Scattered</option><option value="mixed">Mixed</option><option value="clustered">Clustered</option></select></label>
               <fieldset id="starting-power">
                 <legend>Fleet composition</legend>
                 <div class="type-head fleet-row">
@@ -124,10 +122,14 @@
                 <div id="fleet-totals" class="fleet-row" role="status"><span>Total ships</span></div>
                 <div id="included-types"></div>
               </fieldset>
+              <div class="asteroid-settings">
+                <div>Asteroids <input id="min-rocks" aria-label="Minimum asteroids" type="number" /> to <input id="max-rocks" aria-label="Maximum asteroids" type="number" /></div>
+                <label>Clustering <select id="clustering"><option value="scattered">Scattered</option><option value="mixed">Mixed</option><option value="clustered">Clustered</option></select></label>
+              </div>
               <div><button id="scenario-reset">Reset defaults</button></div>
             </div>
             <div class="seed-field">
-              <textarea id="scenario-code" rows="2" aria-label="Seed" placeholder="Generate a scenario or paste a seed" autocomplete="off" spellcheck="false"></textarea>
+              <input id="scenario-code" type="text" aria-label="Seed" placeholder="Generate a scenario or paste a seed" autocomplete="off" spellcheck="false" />
               <button id="seed-clear" aria-label="Clear seed" title="Clear seed" hidden>×</button>
             </div>
             <div class="scenario-row">

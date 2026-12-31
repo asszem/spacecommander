@@ -20,6 +20,19 @@ function empty() {
   return run
 }
 
+test('manual placement caps each starting fleet independently and allows replacement', () => {
+  const run = empty()
+  enablePlayers(run)
+  const [first, second] = run.players
+  for (let i = 0; i < 15; i++) assert.equal(editHex(run, i, first.id, false), undefined)
+  assert.match(editHex(run, 15, first.id, false)!, /15 ships/)
+  assert.equal(editHex(run, 15, second.id, false), undefined)
+  assert.equal(moveObject(run, 0, 16), undefined)
+  editHex(run, 16, first.id, true)
+  assert.equal(editHex(run, 16, first.id, false), undefined)
+  assert.equal(run.ships.length, 16)
+})
+
 test('empty map and enabled slots survive save, restart and a fresh game', () => {
   const run = empty()
   assert.equal(setupSlots(run).length, 4)
