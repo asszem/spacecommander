@@ -1,3 +1,4 @@
+import { spokenOrder } from './spokenOrder'
 import { firstOfficer } from '../commands/status'
 import { splitOrders, type Preview } from '../commands/sandbox'
 import type { Run } from '../simulation/sandbox'
@@ -10,6 +11,11 @@ import { color, luminance } from '../rendering/arena'
 // IDs can be adjacent in compact orders such as G1MAS1S2.
 const tokens =
   /(?<![\p{L}\d])'[^'\n]*(?:'[\p{L}\d][^'\n]*)*'|(?:ship|qw|nq|wq|[scagohq])\d+|\b(?:XO|Alt\+[HX]|Tab|Enter|Escape|help|status|execute|delete|top|bottom|swap|swapped|navigation|travel|weapons|hull|shield generator|shield|reactor|engines|disabled|focus|absorbed|vented|management|charge|move|patrol|follow|fire|fired|discharge|charged|laser|destroyed|hit|power|wait|stop|navigate|recalculate|resume|recharge|cancel|paused|braking|queued|idle|underway|recharging|lost|disbanded|formed)\b|\d+(?:\.\d+)?(?: energy| hex(?:es)?)?|\n|(?<=[.!?]) (?=[A-Z])/giu
+
+const orderTokens = new RegExp(
+  tokens.source + String.raw`|\b(?:report|open|close|priority order|queue|list|add|remove|name|join|transfer|form|combine|retain|clear|disband|leave|rejoin|find a way|switch|rename|maximum|full power|northwest|northeast|southwest|southeast|north|south|east|west|command guide|replace|show|change|hold position)\b`,
+  tokens.flags,
+)
 
 function highlight(parent: HTMLElement, value: string, kind: string, expand = false) {
   const span = document.createElement('span')
@@ -40,7 +46,8 @@ function tokenKind(value: string) {
 
 export function chatText(parent: HTMLElement, text: string, multiline = false, expand = false) {
   let offset = 0
-  for (const match of text.matchAll(tokens)) {
+  const pattern = parent.classList.contains('outgoing') ? orderTokens : tokens
+  for (const match of text.matchAll(pattern)) {
     const value = match[0]
     parent.append(text.slice(offset, match.index))
     if (value.trim()) highlight(parent, value, tokenKind(value), expand)
@@ -55,15 +62,22 @@ export function chatMessage(parent: HTMLElement, text: string) {
   chatText(parent, text.replaceAll(' · ', ' — '), true, true)
 }
 
-export function captainOrders(run: Run, draft: Preview, text: string) {
+export function captainOrders(run: Run, draft: Preview, text: string, queue = false) {
   const inputs = splitOrders(text, run.groups)
   return (draft.commandParts ?? [draft]).map((order, index) => {
     const input = inputs[index]?.trim() ?? text
     const steps = previewTrail(run, order, input)
-    if (steps) return steps.map(step => step.label).join(' ')
+    if (steps) {
+      const queued = queue && !steps[0].label.startsWith('!') &&
+        (order.issuedOrders || order.fireSummary || steps[2]?.label === 'Charge to' ||
+          order.memberPreviews?.some(p => p.issuedOrders))
+      return (queued ? 'Queued ' : '') + steps.map(step => step.label).join(' ')
+    }
     if (order.execute) return 'Execute'
     if (order.comm) return order.comm === 'close' ? 'Close' : order.comm + ' Comm'
     if (order.sender === firstOfficer && !order.guide && !order.recognized) return 'XO Status'
+    const group = order.sender?.match(/^G[0-9]+/)?.[0]
+    if (group && input.endsWith('!') && !order.path) return group + '!'
     return order.recognized ?? order.path ?? order.resolvedCommand ?? input
   })
 }
@@ -77,13 +91,24 @@ function legacyName(command: string) {
 }
 
 export function chatCommand(parent: HTMLElement, text: string, orders?: string[]) {
+  if (orders) {
+    for (const [index, label] of orders.entries()) {
+      if (index) parent.append(document.createElement('br'))
+      const line = spokenOrder(label)
+      chatText(parent, line.text, false, true)
+      if (line.name) {
+        highlight(parent, line.name, 'name')
+        parent.append('.')
+      }
+    }
+    return
+  }
   let offset = 0
-  if (orders) text = orders.join(', ')
-  for (const command of orders ?? splitOrders(text)) {
+  for (const command of splitOrders(text)) {
     const start = text.indexOf(command, offset)
     parent.append(text.slice(offset, start))
     if (offset) parent.append(document.createElement('br'))
-    const name = orders ? command.match(/ Management (?:Add .*? )?Name (.+)$/i)?.[1] ?? '' : legacyName(command)
+    const name = legacyName(command)
     const at = name ? command.lastIndexOf(name) : -1
     if (at < 0) chatText(parent, command, false, true)
     else {

@@ -38,10 +38,11 @@ export function chatCard(
     if (prefix) {
       const name = document.createElement('span')
       const rename = !item.switchId
-      const rest = item.command.slice(prefix[0].length)
+      const rest = item.recognized?.[0]?.replace(/^Player /, '') ?? item.command.slice(prefix[0].length)
       name.textContent = rename ? rest.replace(renameSuffix, '') : rest
       tint(name, item.switchId ? ownerColor(item.switchId) : playerColor)
-      card.append(prefix[0], name, rename ? ' rename' : '')
+      chatText(card, rename ? 'Rename me to ' : 'Switch command to ')
+      card.append(name, '.')
     } else chatCommand(card, item.command, item.recognized)
   } else {
     card.className = 'alert'

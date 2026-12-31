@@ -59,7 +59,7 @@ export async function gameFileBrowser(page: Page) {
     assert.equal(await page.getAttribute('#preserve-command', 'aria-checked'), 'false')
     assert.equal(await page.innerText('#kavics'), 'Kavics 1')
     assert.equal(await page.innerText('#playback-action'), 'Resume')
-    assert.match(await page.innerText('#chat'), /G1 Management Add Ship1/)
+    assert.match(await page.innerText('#chat'), /G1, add Ship1/)
     await input.fill('S1 ')
     assert.deepEqual(await page.locator('#hint .missing').allTextContents(), ['F=WFFT'])
     await input.fill('')

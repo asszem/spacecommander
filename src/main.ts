@@ -473,7 +473,7 @@ function submit(value: string, clicked = false, queue = false) {
     const first = recipientOf(cmd)
     const recipient = direct || (orders.every((order) => recipientOf(order) === first) ? first : undefined)
     const full = direct && !cmd.quick ? addressed(command, direct) : command
-    run.crew.history.push({ command: full, recognized: captainOrders(run, cmd, full), recipient, switchId: cmd.switchId })
+    run.crew.history.push({ command: full, recognized: captainOrders(run, cmd, full, queue), recipient, switchId: cmd.switchId })
     commandHistory.record(full)
   }
   if (cmd.switchId !== undefined) {
