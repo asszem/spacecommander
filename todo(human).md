@@ -2,36 +2,10 @@
 ANDRÁS DO NOT BASSZ EL MORE TOKEN for UI amíg a gameplay FOS!
 
 
-Alert
-fix: when alert was sent because of blocking, but user did not respond, then keep trying to find way automatically and report back again if not successfull
-
-
-# bottom bar 
-feat: bottom bar only show data for actually selected ship or group, or multiselected ships or groups
-Visually redesign bottom bar to be consistent in presentation.
-Values should be highlighted (numbers, IDs)
-Do not use middle dot . as a separator.
-Displayed info should be consistent. Bottom bar can never grow vertically or wrap. 
-The intent for it is to get a quick overview of most important information of selected entities.
-Detailed information is provided by status command. the bottom bar displays information immediately
-You may change font size, layout, add separators, its up to you
-Design it and implement it. 
-
-Ship
-Ship Name - Ship activity - Energy level - Energy Status - Laser Charge value - Laser Status - Active Nav Queue - Active Weapon Queue
-Ship1 - Idle - 371E - Discharging - 234 - Charging - Follow S2 - none
-Ship2 - Travelling - 371E - Discharging - 234 - Idle - Follow S2 - none
-Multiselect Ships
-Ships - Total Energy - Total Laser Charge
-Group
-Group Name - Group activity - Active Nav Q - Active Weapon Q - Ships in group
-G1 - Travelling - Following C2 - Charging - S1, S3, S4
 
 # Later
 feat: on hold orders. issue the command, but wait for execution. have a global execute all for entire fleet, or targeted by group or ship
 feat: Id contacts by: Contact: neutral, intent is not known, Enemy, Friendl, Ally
-fun: use different guinea pigs for different players. changing a pig should rotate the pig assigned for player
-feat(ui): command detail text can be smaller
 
 ## commands to be implemented
 shield - target - up|down|energy? 'minden energiát az elülső elhárító pajzsokra'
@@ -49,12 +23,14 @@ capture - target - use crew, xp, fight, prerequisites: enemy ship engine is disa
 
 # roadmap
 ## Base features
-- feature complete move commands DONE
-- add players - 007 DONE
-- add firing - 008 DONE - Testing, Fixing. BALANCE 
-- add shields (prompt milestone)
-- add ship components (prompt milestone)
-- add AI players (prompt milestone)
+- move commands DONE
+- players - 007 DONE
+- firing - 008 DONE 
+- command hierarchy - 009 DONE
+- ship components - 010 DONE
+- game setup - 011 DONE
+- AI players (prompt milestone)
+- shields (prompt milestone)
 
 ## Additional features
 - add repair (prompt milestone)

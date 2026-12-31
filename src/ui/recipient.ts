@@ -6,7 +6,7 @@ import type { Run } from '../simulation/sandbox'
 
 // Preserve the original argument text, including names, priority and earlier orders.
 export function recipientPicker(run: Run, value: string, direct: string) {
-  if (direct) return new RecipientPicker(value, [direct], () => value)
+  if (direct) return new RecipientPicker(value, direct.split(' '), () => value)
   const tail = splitOrders(value, run.groups).at(-1)!.trimStart()
   const prefix = value.slice(0, value.length - tail.length)
   const address = commandAddress.exec(tail) ??
@@ -31,7 +31,7 @@ export class RecipientPicker {
 
   constructor(
     readonly draft: string,
-    private readonly current: string[],
+    readonly current: readonly string[],
     readonly replace: (id: string) => string,
   ) {}
 

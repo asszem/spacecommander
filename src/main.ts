@@ -25,7 +25,7 @@ import { showHistory } from './ui/historyDialog'
 import { CommandHistory, historyCommand, historySelector } from './ui/commandHistory'
 import { expandCommand, hexPrefix, separateTokens } from './commands/spacing'
 import { commandCase, choices, type Choice } from './ui/completion'
-import { showShip } from './ui/shipStatus'
+import { showSelection } from './ui/shipStatus'
 import { Target, setFireHex } from './ui/target'
 import { setHintShift, showHint } from './ui/commandHint'
 import './ui/sandbox.css'
@@ -82,7 +82,6 @@ let fraction = 0,
 const bindings = new Map<string, Report | null>()
 let direct = ''
 let lastResult = ''
-let selected = 'S1'
 let inspected: string[] = []
 let mapped: MappedOrder[] = []
 let cycle: Choice[] = [],
@@ -123,7 +122,6 @@ function resetInput(channel = '') {
   commandHistory = commandsFor(run.active)
   target.clear()
   inspected = []
-  selected = run.groups.get(direct)?.members[0] ?? (direct.split(' ')[0] || 'S1')
   bindings.clear()
   cycle = []
   input.value = ''
@@ -304,6 +302,8 @@ function backOneLevel() {
 }
 
 function interpret() {
+  const recipients = picker ?? recipientPicker(run, input.value, direct)
+  showSelection(el('orders'), run, recipients?.current ?? [])
   const draftLabel = el('switch-draft')
   if (draftLabel.hidden === !!picker) {
     draftLabel.hidden = !picker
@@ -366,9 +366,6 @@ function interpret() {
       ? orderMap(run, preview.u, true).filter((order) => order.index === preview.queueIndex)
       : run.fleet.filter((ship) => inspected.includes(ship.id)).flatMap((ship) => orderMap(run, ship))
   target.decorate(preview, expanded, run)
-  if (preview.u) selected = preview.u.id
-  const ship = run.fleet.find((u) => u.id === selected) ?? run.fleet[0]
-  showShip(el('orders'), ship, run.paused)
   const waiting = delayedResult?.text === lastResult && delayedResult.replies.some(item => pendingReplies.has(item))
   showHint(el('hint'), run, preview, expanded, cycle, index, waiting ? 'Awaiting reply…' : lastResult, enterAction())
   paint()

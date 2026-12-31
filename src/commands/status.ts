@@ -1,5 +1,4 @@
 import { components, speed } from '../simulation/components'
-import { scheduledOrders } from '../simulation/groupOperations'
 import { busy } from '../simulation/lasers'
 import { weaponStatus } from '../simulation/weaponOrders'
 import { commandGuide, guideText, selectionHelp, helpTopics } from './help'
@@ -17,44 +16,6 @@ export function alertTitle(report: Report) {
   return report.answered
     ? `${sender} reported alert ${report.ref}.`
     : `${sender} needs your reply to alert ${report.ref}.`
-}
-
-export function shipDetails(u: Pilot, paused: boolean) {
-  const [active, ...queue] = scheduledOrders(u)
-  const state =
-    u.action?.kind === 'yield'
-      ? 'Holding formation'
-      : u.report
-        ? 'Awaiting reply · ' + u.report.ref
-        : u.action?.kind === 'brake'
-          ? 'Braking'
-          : u.held
-            ? 'On hold'
-            : u.rest || u.action?.kind === 'retry'
-              ? 'Waiting'
-              : u.action?.kind === 'rest'
-                ? active?.follow
-                  ? 'Adjacent'
-                  : 'Idle'
-                : 'In progress'
-  const items = [
-    'Hull ' + u.hull + ' · Shield ' + u.shield,
-    u.e + ' energy',
-    ...components.filter((k) => u.integrity[k] < 100).map((k) => k + ' ' + u.integrity[k] + '%'),
-    u.weapons.length || u.charge || u.chargeTarget
-      ? (u.weapons.length ? 'WQ1 · ' : '') + weaponStatus(u)
-      : '',
-    u.duty === 'now'
-      ? 'Individual assignment'
-      : u.duty
-        ? u.duty + (active ? ' order' : ' · Waiting for group')
-        : '',
-    ...(u.personal?.queue ?? []).map((order, i) => 'Individual NQ' + (i + 1) + ' · ' + describe(order)),
-    active ? 'NQ1 · ' + describe(active) : '',
-    (paused ? 'Paused · ' : '') + (busy(u) && u.action?.kind === 'rest' ? 'Stationary' : state),
-    ...queue.map((order, i) => 'NQ' + (i + 2) + ' · ' + describe(order)),
-  ]
-  return items.filter(Boolean)
 }
 
 function summary(u: Pilot, run: Run) {

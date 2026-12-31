@@ -131,15 +131,6 @@ canvas {
   width: 100%;
   height: 0;
 }
-footer {
-  padding: 10px 16px;
-  flex-wrap: wrap;
-  border-top: 1px solid var(--line);
-}
-footer {
-  min-height: 56px;
-  overflow-wrap: anywhere;
-}
 aside {
   border-left: 1px solid var(--line);
   background: #0d192a;
@@ -288,9 +279,41 @@ aside form {
   outline-width: 1px;
 }
 #orders {
-  max-height: 12vh;
-  overflow: auto;
-  white-space: pre-line;
+  flex: 0 0 48px;
+  min-height: 48px;
+  padding: 0 16px;
+  border-top: 1px solid var(--line);
+  background: #0d192a;
+  white-space: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  gap: 0;
+}
+#orders > span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding-inline: clamp(8px, 1vw, 18px);
+  flex: none;
+  border-left: 1px solid #364d68;
+}
+#orders > span:first-child {
+  padding-left: 0;
+  border: none;
+}
+#orders b {
+  font: 18px/22px var(--command-font);
+  color: #ffda84;
+}
+#orders .owned {
+  padding-inline: 4px;
+}
+#orders .selection-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 18ch;
+  color: #edf6ff;
 }
 input {
   width: 100%;
@@ -357,14 +380,26 @@ input {
   width: 100%;
   text-align: left;
 }
+@media (max-width: 1100px) {
+  #orders {
+    padding-inline: 6px;
+    font-size: 12px;
+  }
+  #orders > span {
+    gap: 4px;
+    padding-inline: 6px;
+  }
+  #orders b {
+    font-size: 16px;
+  }
+  #orders .selection-name {
+    display: none;
+  }
+}
 @media (max-width: 850px) {
   header {
     padding: 7px;
     gap: 7px;
-  }
-  footer {
-    gap: 5px;
-    padding: 6px;
   }
   body {
     font-size: 13px;
@@ -703,6 +738,7 @@ body.paused::after {
   height: 80%;
   top: 10%;
   left: -11px;
+  flex: none;
   border-left: 1px solid #364d68;
 }
 @media (max-width: 1450px) {
