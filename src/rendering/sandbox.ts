@@ -13,6 +13,10 @@ import { cells, type Cell } from '../board'
 import { backdrop, base, boardPoint, ownerColor, ctx as c, dot, line, playerColor, selectionGlow, hulls } from './arena'
 import { trace, type Pilot, type Run } from '../simulation/sandbox'
 import type { Preview } from '../commands/sandbox'
+export function displayedFacing(ship: Pilot, rotation: number) {
+  return ship.awaitingHeading ? 1.5 : ship.facing / rotation
+}
+
 function shipIcon(ink: string, heading: number, hull: Path2D, pig?: Portrait, highlight?: string) {
   c.save()
   dot(0, 0, 0.81, ink)
@@ -229,7 +233,7 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
     }
     const highlight = sender ? '#ffe378' : own && (u.report || firing.has(u)) ? '#ff9672'
       : preview.u === u || preview.follow ? '#ffe09b' : undefined
-    const pig = icon(u.owner, Math.PI * u.facing / (3 * run.laser.rotation), highlight)
+    const pig = icon(u.owner, Math.PI * displayedFacing(u, run.laser.rotation) / 3, highlight)
     if (own) drawCharge(u)
     const groups = own ? [...run.groups].filter(([, g]) => g.members.includes(id)).map(([key]) => key) : []
     drawId(id, pig ? '#ffffff' : backdrop(ink), groups.length > 0, pig ? '#071326' : ink)
@@ -322,7 +326,7 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
     if (!editing.blocked) {
       c.globalAlpha = 0.75
       if (editing.player) {
-        icon(editing.player, 0)
+        icon(editing.player, Math.PI / 2)
       } else {
         const serial = editing.from === undefined
           ? (run.layout.lastRock ?? run.layout.rocks.length) + 1

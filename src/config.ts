@@ -100,10 +100,22 @@ export type ScenarioSettings = typeof match.scenario
 export const clustering = ['scattered', 'mixed', 'clustered']
 export const scenarioLimits = { ships: 15, rocks: 60 }
 
+export type ShipType = ScenarioSettings['types'][number]
+
+export function validShipTypes(types: ShipType[]) {
+  return Array.isArray(types) && types.length > 0 && types.every(t =>
+    t && typeof t.name === 'string' && t.name.trim() && typeof t.enabled === 'boolean' &&
+    [t.minEnergy, t.maxEnergy, t.minCharge, t.maxCharge].every(Number.isInteger) &&
+    t.minEnergy >= 0 && t.minEnergy <= t.maxEnergy && t.maxEnergy <= shipRules.battery &&
+    t.minCharge >= 0 && t.minCharge <= t.maxCharge && t.maxCharge <= shipRules.laser
+  ) && types.some(t => t.enabled) && new Set(types.map(t => t.name)).size === types.length
+}
+
 export function validScenario(s: ScenarioSettings) {
   return s && [s.minShips, s.maxShips, s.minRocks, s.maxRocks].every(Number.isInteger) &&
     s.minShips >= 1 && s.minShips <= s.maxShips && s.maxShips <= scenarioLimits.ships &&
     s.minRocks >= 0 && s.minRocks <= s.maxRocks && s.maxRocks <= scenarioLimits.rocks &&
+    validShipTypes(s.types) && ['matched', 'independent'].includes(s.distribution) &&
     clustering.includes(s.clustering) && typeof s.equal === 'boolean'
 }
 

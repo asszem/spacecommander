@@ -151,7 +151,8 @@ export function showHint(
   const unchanged = previous && Array.from(previous.children).slice(1).map(node => node.textContent).join('') === briefing.textContent
   const time = unchanged && previous?.querySelector('time')?.dateTime
   briefing.prepend(profile(sender, time || new Date().toTimeString().slice(0, 5)))
-  panel.append(briefing, command, suggestions)
+  if (!target.classList.contains('hide-assistant')) panel.append(briefing)
+  panel.append(command, suggestions)
   if (!command.hasChildNodes() && !input.trim() && !action) {
     command.textContent = 'Awaiting input'
   } else if (!command.hasChildNodes() && action === 'execute') {

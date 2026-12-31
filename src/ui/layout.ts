@@ -1,3 +1,4 @@
+import { ships } from '../config'
 import { validateRoster } from '../simulation/players'
 import { decodeRun, encodeRun } from '../simulation/navigationSave'
 import type { Run } from '../simulation/sandbox'
@@ -10,7 +11,9 @@ export function validateLayout(v: Layout) {
   if (
     !Array.isArray(v.rocks) ||
     (!v.roster && !v.ships.length) ||
-    !v.ships.every(s => Number.isSafeInteger(s.e) && s.e > 0) ||
+    !v.ships.every(s => Number.isSafeInteger(s.e) && s.e >= 0 &&
+      (s.charge === undefined || (Number.isInteger(s.charge) && s.charge >= 0 && s.charge <= ships.laser)) &&
+      (s.type === undefined || typeof s.type === 'string')) ||
     indices.some((i) => !Number.isInteger(i) || !cells[i]) ||
     new Set(indices).size !== indices.length ||
     typeof v.seed !== 'string' ||
@@ -118,8 +121,8 @@ export function checkpointOnExit(run: Run, warn: (s: string) => void) {
   }
 }
 
-export function preserveCommand(warn: (s: string) => void, enabled?: boolean) {
-  const key = 'space-commander.preserve-command.v1'
+export function commandPreference(option: 'preserve-command' | 'show-assistant', warn: (s: string) => void, enabled?: boolean) {
+  const key = 'space-commander.' + option + '.v1'
   try {
     if (enabled === undefined) return localStorage.getItem(key) !== 'off'
     if (enabled) localStorage.removeItem(key)

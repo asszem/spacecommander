@@ -158,6 +158,7 @@ export function moveObject(run: Run, from: number, to: number) {
     run.resolveReport(ship, 'Moved in Game Setup')
     // A drag replaces the unfinished step. Keep the orders but rebuild routes from the new hex.
     ship.action = undefined
+    ship.awaitingHeading = true
     ship.heading = ship.vertical = ship.next = undefined
     if (ship.interrupt) {
       ship.queue.splice(0, 1, ...ship.interrupt)

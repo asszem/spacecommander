@@ -107,13 +107,28 @@
           <div id="scenario">
             <div class="scenario-row">
               <button id="generate">Generate Scenario</button>
-              <button id="scenario-options" aria-controls="scenario-settings" aria-expanded="false" aria-label="Scenario settings" title="Scenario settings"><span aria-hidden="true">⚙</span> Settings</button>
               <button id="scenario-clear" title="Clear board">Clear</button>
             </div>
+            <button id="scenario-options" aria-controls="scenario-settings" aria-expanded="false"><span aria-hidden="true">⚙</span> Scenario Parameters</button>
             <div id="scenario-settings" hidden>
               <div>Ships per player <input id="min-ships" aria-label="Minimum ships" type="number" /> to <input id="max-ships" aria-label="Maximum ships" type="number" /></div>
               <div>Asteroids <input id="min-rocks" aria-label="Minimum asteroids" type="number" /> to <input id="max-rocks" aria-label="Maximum asteroids" type="number" /></div>
               <label>Asteroid clustering <select id="clustering"><option value="scattered">Scattered</option><option value="mixed">Mixed</option><option value="clustered">Clustered</option></select></label>
+              <fieldset id="starting-power">
+                <legend>Starting power</legend>
+                <label>Distribution <select id="distribution">
+                  <option value="matched">Matched fleets</option>
+                  <option value="independent">Independent fleets</option>
+                </select></label>
+                <div id="power-help"></div>
+                <div class="type-picker">
+                  <label>Ship type <select id="ship-type"></select></label>
+                  <label><input id="include-type" type="checkbox" /> Include</label>
+                </div>
+                <div id="energy-range"></div>
+                <div id="charge-range"></div>
+                <div id="included-types" role="status"></div>
+              </fieldset>
               <div><label><input id="equal" type="checkbox" /> Equal fleet sizes</label><button id="scenario-reset">Reset defaults</button></div>
             </div>
             <div class="scenario-row">
@@ -133,7 +148,11 @@
           </div>
           <div id="roster"></div>
           <button id="asteroids" class="setup-card"><img src="./assets/asteroid.svg" alt="" />Asteroids <span></span></button>
-          <button id="preserve-command" role="switch" aria-checked="true">Preserve last command</button>
+          <div class="game-options" role="group" aria-labelledby="options-title">
+            <h3 id="options-title">Game options</h3>
+            <button id="preserve-command" role="switch" aria-checked="true">Preserve last command</button>
+            <button id="show-assistant" role="switch" aria-checked="true">Show Command Panel Assistant</button>
+          </div>
         </div>
         <div id="setup-help">
           <div role="alert"></div>

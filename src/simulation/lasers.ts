@@ -87,6 +87,8 @@ function tell(run: Run, u: Pilot, ack: string) {
 function orient(run: Run, u: Pilot, angle?: number) {
   const turn = run.laser.rotation
   const desired = angle ?? u.action?.move?.d
+  // The placement pose is cosmetic. Keep first-shot turning time unchanged.
+  if (desired !== undefined) u.awaitingHeading = false
   const delta =
     desired === undefined ? 0 : ((Math.round(desired * turn) - u.facing + 9 * turn) % (6 * turn)) - 3 * turn
   u.rotation = delta

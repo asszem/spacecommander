@@ -271,7 +271,7 @@ input {
   padding: 8px 12px;
 }
 #execute,
-#preserve-command {
+.game-options button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -296,7 +296,7 @@ body.editing-map #setup.needs-ships #generate {
   background: currentColor;
   clip-path: polygon(0 0, 100% 50%, 0 100%);
 }
-#preserve-command {
+.game-options button {
   align-self: stretch;
   font-size: 13px;
   padding: 0 7px;
@@ -315,14 +315,14 @@ body.editing-map #setup.needs-ships #generate {
 #sound[aria-checked="false"] svg { color: var(--dim); }
 #sound[aria-checked="false"] .waves,
 #sound[aria-checked="true"] .mute { display: none; }
-#preserve-command::after {
+.game-options button::after {
   content: '';
   width: 32px;
   height: 18px;
   border-radius: 12px;
   background: radial-gradient(circle at 9px center, white 6px, transparent 7px) #536880;
 }
-#preserve-command[aria-checked="true"]::after {
+.game-options button[aria-checked="true"]::after {
   background: radial-gradient(circle at 23px center, #082035 6px, transparent 7px) var(--cyan);
 }
 #menu {
@@ -396,6 +396,7 @@ body.editing-map #setup.needs-ships #generate {
   color: #c7d7e8;
 }
 .command-preview {
+  grid-row: 2;
   font: 17px/21px var(--command-font);
   max-height: 75px;
   padding-bottom: 5px;
@@ -583,7 +584,7 @@ aside section:has(#switch-draft:not([hidden])) .command-suggestions {
 
 @media (max-width: 1390px) {
   .brand { width: min(100%, 350px); }
-  #preserve-command, #restart, header button, #execute {
+  .game-options button, #restart, header button, #execute {
     padding-inline: 5px;
     font-size: 12px;
     gap: 5px;

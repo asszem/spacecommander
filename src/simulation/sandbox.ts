@@ -51,6 +51,7 @@ export type Pilot = Ship & ReturnType<typeof systems> & {
   chargeTarget?: number
   weapons: Shot[]
   weaponHeld?: boolean
+  awaitingHeading?: boolean
   facing: number
   rotation: number
   owner: number
@@ -89,7 +90,7 @@ export type Report = {
 }
 export type Layout = {
   roster?: Roster
-  ships: { owner?: number; id: string; i: number; e: number }[]
+  ships: { owner?: number; id: string; i: number; e: number; charge?: number; type?: string }[]
   rocks: number[]
   seed: string
   seconds?: number
@@ -110,12 +111,12 @@ export function fresh(): Layout {
     ms: match.tickMs,
   }
 }
-export function pilot({ id, i, e, owner = 1 }: Layout['ships'][number]): Pilot {
+export function pilot({ id, i, e, charge = ships.laser, owner = 1 }: Layout['ships'][number]): Pilot {
   return {
     id, owner,
     p: cells[i],
     e: Math.min(e,ships.battery), ...systems(),
-    chargeTarget: ships.laser, charge: ships.laser, weapons: [], facing: 0, rotation: 0,
+    chargeTarget: ships.laser, charge, weapons: [], awaitingHeading: true, facing: 0, rotation: 0,
     xp: 0,
     weights: { aggression: 0, cohesion: 0 },
     policy: {},

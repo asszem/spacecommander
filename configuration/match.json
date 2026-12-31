@@ -10,7 +10,14 @@
     "minRocks": 8,
     "maxRocks": 24,
     "clustering": "mixed",
-    "equal": false
+    "equal": false,
+    "distribution": "matched",
+    "types": [
+      { "name": "Standard", "enabled": true, "minEnergy": 100, "maxEnergy": 100, "minCharge": 20, "maxCharge": 20 },
+      { "name": "Scout", "enabled": false, "minEnergy": 80, "maxEnergy": 100, "minCharge": 0, "maxCharge": 5 },
+      { "name": "Striker", "enabled": false, "minEnergy": 40, "maxEnergy": 65, "minCharge": 15, "maxCharge": 20 },
+      { "name": "Patrol", "enabled": false, "minEnergy": 60, "maxEnergy": 80, "minCharge": 8, "maxCharge": 14 }
+    ]
   },
   "energy": 400,
   "seed": "ORION-42",

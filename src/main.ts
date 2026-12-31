@@ -35,13 +35,13 @@ import { setHintShift, showHint } from './ui/commandHint'
 import './ui/sandbox.css'
 import './ui/chatProfile.css'
 import './ui/chat.css'
-import { load, loadProgress, save, saveProgress, checkpointOnExit, hexNumbers, preserveCommand, shipModel } from './ui/layout'
+import { load, loadProgress, save, saveProgress, checkpointOnExit, hexNumbers, commandPreference, shipModel } from './ui/layout'
 import { rotateTagline } from './ui/tagline'
 import { controls, match, view } from './config'
 import { Run, describe, type Layout, type Report } from './simulation/sandbox'
 import { parse, splitOrders, type Preview } from './commands/sandbox'
 import { at, canvas, updateShipColors } from './rendering/arena'
-import { boardEntity, draw } from './rendering/sandbox'
+import { boardEntity, displayedFacing, draw } from './rendering/sandbox'
 import { cells, type Cell } from './board'
 const target = new Target()
 const commandBack = new CommandBack()
@@ -80,6 +80,11 @@ function showSpeed() {
   speed.title = 'Game speed ' + Number((match.tickMs / ms).toFixed(3)) + '×'
 }
 const preserve = el('preserve-command')
+const assistant = el('show-assistant')
+function setCommandOption(option: 'preserve-command' | 'show-assistant', enabled: boolean) {
+  el(option).setAttribute('aria-checked', String(enabled))
+  if (option === 'show-assistant') el('hint').classList.toggle('hide-assistant', !enabled)
+}
 const execute = el('execute') as HTMLButtonElement
 let run: Run, preview: Preview, hover: Cell | undefined, placement: Cell | undefined
 let hoverId: string | undefined
@@ -518,11 +523,7 @@ function toggleHexes() {
   hexNumbers(add, showHexes)
   paint()
 }
-preserve.onclick = () => {
-  const enabled = preserve.getAttribute('aria-checked') !== 'true'
-  preserve.setAttribute('aria-checked', String(enabled))
-  preserveCommand(add, enabled)
-}
+
 window.addEventListener(
   'keydown',
   (event) => {
@@ -998,6 +999,7 @@ canvas.onclick = (e) => {
   input.focus()
 }
 const fileDialogOpen = gameFiles(portraits.length, () => encodeGame(run, {
+  assistant: assistant.getAttribute('aria-checked') === 'true',
   preserve: preserve.getAttribute('aria-checked') === 'true',
   hexes: showHexes,
   model: portraitIndex,
@@ -1007,13 +1009,15 @@ const fileDialogOpen = gameFiles(portraits.length, () => encodeGame(run, {
   const { settings } = data
   for (const owner of run.crews.keys())
     if (!data.run.crews.has(owner)) commandsFor(owner).clear()
-  preserve.setAttribute('aria-checked', String(settings.preserve))
+  setCommandOption('preserve-command', settings.preserve)
+  setCommandOption('show-assistant', settings.assistant ?? true)
   showHexes = settings.hexes
   selectModel(settings.model)
   restart(data.run.layout, data.run, settings.channel)
   fraction = settings.fraction
   for (const history of data.histories) commandsFor(history.owner).restore(history)
-  preserveCommand(add, settings.preserve)
+  commandPreference('preserve-command', add, settings.preserve)
+  commandPreference('show-assistant', add, settings.assistant ?? true)
   hexNumbers(add, showHexes)
   shipModel(add, portraitIndex)
   save(run.layout, add)
@@ -1079,7 +1083,14 @@ function frame(now: number) {
 const warnings: string[] = []
 const sound = soundControl(el('sound') as HTMLButtonElement, message => run ? add(message) : warnings.push(message))
 let showHexes = hexNumbers((message) => warnings.push(message))
-preserve.setAttribute('aria-checked', String(preserveCommand((message) => warnings.push(message))))
+for (const option of ['preserve-command', 'show-assistant'] as const) {
+  setCommandOption(option, commandPreference(option, message => warnings.push(message)))
+  el(option).onclick = () => {
+    const enabled = el(option).getAttribute('aria-checked') !== 'true'
+    setCommandOption(option, enabled)
+    commandPreference(option, add, enabled)
+  }
+}
 const savedModel = shipModel((message) => warnings.push(message))
 selectModel(portraits[savedModel - 1] ? savedModel : 0)
 const initialLayout = load((message) => warnings.push(message))
@@ -1122,7 +1133,7 @@ Object.assign(window, {
               hull:u.hull, shield:u.shield, integrity:u.integrity, chargeTarget:u.chargeTarget,
               e: u.e,
               charge: u.charge,
-              facing: u.facing / run.laser.rotation,
+              facing: displayedFacing(u, run.laser.rotation),
               weapons: u.weapons,
               queue: scheduledOrders(u).map(describe),
               report: u.report?.ref ?? run.crew.weaponAlerts.find((r) => r.weapon?.amounts[u.id])?.ref,

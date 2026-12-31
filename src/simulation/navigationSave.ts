@@ -257,6 +257,7 @@ export function decodeRun(raw: string, layout: Layout) {
     check(
       time(ship.charge) &&
         Number.isSafeInteger(ship.e + ship.charge) &&
+        (ship.awaitingHeading === undefined || typeof ship.awaitingHeading === 'boolean') &&
         time(ship.facing) &&
         ship.facing < 6 * run.laser.rotation &&
         Number.isInteger(ship.rotation) &&

@@ -12,6 +12,8 @@
 #fleets div {
   display: flex;
   flex: 1 0 auto;
+  justify-content: center;
+  position: relative;
 }
 #spectator {
   display: grid;
@@ -41,8 +43,18 @@
   background: #243f60;
 }
 #fleets button[aria-pressed] {
-  flex: 1;
-  padding-inline: 1px 3px;
+  padding-inline: 0 3.5px;
+  filter: none;
+}
+/* Extend player selection across the tab, leaving the type control above it. */
+#fleets button[aria-pressed]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+#fleets .control-mode {
+  position: relative;
+  z-index: 1;
 }
 #fleets div button {
   min-height: 36px;

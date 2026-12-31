@@ -1,5 +1,6 @@
+import { powerControls } from './powerControls'
 import { clearBoard } from '../simulation/setup'
-import { match, scenarioLimits, validScenario, type ScenarioSettings } from '../config'
+import { match, scenarioLimits, validShipTypes, validScenario, type ScenarioSettings } from '../config'
 import { decodeScenario, generateScenario, scenarioCode } from '../simulation/scenario'
 import type { Layout, Run } from '../simulation/sandbox'
 
@@ -19,6 +20,7 @@ export function scenarioControls(current: () => Run, apply: (layout: Layout) => 
   const status = document.querySelector<HTMLElement>('#scenario-status')!
   const mode = document.querySelector<HTMLSelectElement>('#clustering')!
   const equal = input('equal')
+  const power = powerControls()
   const fields = { minShips: input('min-ships'), maxShips: input('max-ships'), minRocks: input('min-rocks'), maxRocks: input('max-rocks') }
   const keys = Object.keys(fields) as (keyof typeof fields)[]
   for (const key of keys) {
@@ -28,6 +30,7 @@ export function scenarioControls(current: () => Run, apply: (layout: Layout) => 
   }
   function fill(settings: ScenarioSettings) {
     for (const key of keys) fields[key].valueAsNumber = settings[key]
+    power.fill(settings)
     mode.value = settings.clustering
     equal.checked = settings.equal
   }
@@ -81,7 +84,7 @@ export function scenarioControls(current: () => Run, apply: (layout: Layout) => 
     const run = current()
     const decoded = decodeScenario(code, run.players.length)
     if (!decoded) {
-      error.textContent = 'Enter a valid VC1 code for ' + run.players.length + ' players.'
+      error.textContent = 'Enter a valid scenario code for ' + run.players.length + ' players.'
       return
     }
     const invalid = document.querySelector<HTMLInputElement>('#roster .invalid input')
@@ -105,8 +108,13 @@ export function scenarioControls(current: () => Run, apply: (layout: Layout) => 
     seed.select()
   }
   button('generate').onclick = () => {
-    const settings = { ...match.scenario, equal: equal.checked, clustering: mode.value }
+    const settings = { ...match.scenario, ...power.read(), equal: equal.checked, clustering: mode.value }
     for (const key of keys) settings[key] = fields[key].valueAsNumber
+    if (!validShipTypes(settings.types)) {
+      error.textContent = 'Include at least one ship type and check the starting power ranges.'
+      if (panel.hidden) options.click()
+      return
+    }
     if (!validScenario(settings)) {
       error.textContent = `Use whole numbers, minimum first. Ships 1–${scenarioLimits.ships}, asteroids 0–${scenarioLimits.rocks}.`
       if (panel.hidden) options.click()

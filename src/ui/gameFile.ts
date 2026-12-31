@@ -7,6 +7,7 @@ import { validateLayout } from './layout'
 
 type Settings = {
   preserve: boolean
+  assistant?: boolean
   hexes: boolean
   model: number
   channel: string
@@ -32,6 +33,7 @@ function check(condition: unknown): asserts condition {
 export function decodeGame(raw: string, models: number) {
   const { format, version, settings, histories, game } = JSON.parse(raw)
   check(format === 'space-commander' && version === 1 && [10,11,match.version].includes(game.rules))
+  check(settings.assistant === undefined || typeof settings.assistant === 'boolean')
   check(typeof settings.preserve === 'boolean' && typeof settings.hexes === 'boolean')
   check(Number.isInteger(settings.model) && settings.model >= 0 && settings.model <= models)
   check(typeof settings.channel === 'string' && Number.isFinite(settings.fraction) &&
