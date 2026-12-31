@@ -112,6 +112,19 @@ export async function commanderBrowser(page: Page, url: string) {
   assert.equal(watching.draft, '')
   assert.ok(watching.ships.every((ship: { id: string }) => /^S\d+$/.test(ship.id)))
   assert.equal(await page.locator('#fleets [aria-pressed=true]').count(), 0)
+  const { cells, width, height } = await import('../src/board')
+  const box = (await page.locator('canvas').boundingBox())!
+  const scale = Math.min((box.width - 10) / width, (box.height - 10) / height)
+  const ship = watching.ships[0]
+  const cell = cells[ship.i]
+  const hoverShip = () => page.mouse.move(box.x + box.width / 2 + (cell.x - width / 2) * scale,
+    box.y + box.height / 2 + (cell.y - height / 2) * scale)
+  await hoverShip()
+  assert.ok((await page.innerText('#orders')).includes(ship.id))
+  assert.match(await page.innerText('#orders'), /Hull/)
+  assert.equal(await input.inputValue(), '')
+  await page.mouse.move(0, 0)
+  assert.equal(await page.innerText('#orders'), '')
   const cards = page.locator('#chat article')
   assert.equal(await cards.count(), 1)
   const first = await cards.first().innerText()
@@ -122,7 +135,9 @@ export async function commanderBrowser(page: Page, url: string) {
   assert.equal(await cards.count(), 2)
   assert.notEqual(await cards.last().innerText(), first)
   await input.press('Shift+Space')
+  await hoverShip()
   await advance(60000)
+  assert.equal(await page.innerText('#orders'), '')
   const final = await state()
   assert.equal(final.phase, 'paused')
   assert.equal(final.time, 138940)

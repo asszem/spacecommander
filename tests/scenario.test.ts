@@ -103,8 +103,9 @@ test('all crews share the four classes and a Destroyer can refill and reload at 
   validateLayout(layout)
   const game = new Run(layout)
   for (const player of game.players) {
-    assert.deepEqual(game.ships.filter(s => s.owner === player.id).map(s => [s.type, s.e, s.charge]), [
-      ['Scout', 60, 10], ['Fighter', 80, 15], ['Frigate', 100, 25], ['Destroyer', 160, 40],
+    assert.deepEqual(game.ships.filter(s => s.owner === player.id).map(s => [s.type, s.hull, s.shield, s.e, s.maxCharge, s.charge]), [
+      ['Scout', 40, 30, 60, 10, 10], ['Fighter', 65, 45, 80, 15, 15],
+      ['Frigate', 100, 60, 100, 25, 25], ['Destroyer', 180, 110, 160, 40, 40],
     ])
   }
   const destroyer = game.fleet[3]

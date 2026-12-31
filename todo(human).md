@@ -2,9 +2,9 @@
 ANDRÁS DO NOT BASSZ EL MORE TOKEN for UI amíg a gameplay FOS!
 
 
-feat(music): rewrite music during simulation to be a much more faster, energetic it should also basic context awarenes, when there are lot of fireing and destroying then make it faster, more dynamic, when game is relaxed, the music should follow
 
-feat(setup): let player add different ship types
+# ----- After AI improvements ----
+
 feat(CP): direct comm channel display  profiles of involved (when there is enoguh space)
 fix(CP): alias should work for groups as well if valid, like nth or wfft . those two should be default aliases for groups as well, as multiselct groups and ships
 feat(group): if there are no existing groups do not display Add to group option
@@ -22,11 +22,8 @@ formation - for groups or selected ships to assume a formation
 look? - move cursor over map to select ships and display their info
 alert - red alert, yellow alert - change chat color, execute alert specific commands (like shields up, weapons charged, etc)
 scan - use energy to retrieve information about enemy ships or objects
-comm - target - message = cs1 = filter comm channel message to selected ship
-comm - close - close open comm channel (remove filter)
-comm channel between friendly ships - filter chat for messages from that ship only 
-repair - id - component
 comm channel between enemy ships - Later
+repair - id - component
 protect - target - when target is being attacked by another ship, attack that ship
 capture - target - use crew, xp, fight, prerequisites: enemy ship engine is disabled, locked next to it
 
@@ -38,7 +35,7 @@ capture - target - use crew, xp, fight, prerequisites: enemy ship engine is disa
 - command hierarchy - 009 DONE
 - ship components - 010 DONE
 - game setup - 011 DONE
-- AI players (prompt milestone)
+- AI players - 012 DONE
 - shields (prompt milestone)
 
 ## Additional features

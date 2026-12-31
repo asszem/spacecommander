@@ -9,10 +9,10 @@
     "maxRocks": 24,
     "clustering": "mixed",
     "types": [
-      { "name": "Scout", "count": 1, "energy": 60, "maxCharge": 10, "hull": 100, "shield": 40 },
-      { "name": "Fighter", "count": 1, "energy": 80, "maxCharge": 15, "hull": 100, "shield": 40 },
-      { "name": "Frigate", "count": 1, "energy": 100, "maxCharge": 25, "hull": 100, "shield": 40 },
-      { "name": "Destroyer", "count": 1, "energy": 160, "maxCharge": 40, "hull": 100, "shield": 40 }
+      { "name": "Scout", "count": 1, "energy": 60, "maxCharge": 10, "hull": 40, "shield": 30 },
+      { "name": "Fighter", "count": 1, "energy": 80, "maxCharge": 15, "hull": 65, "shield": 45 },
+      { "name": "Frigate", "count": 1, "energy": 100, "maxCharge": 25, "hull": 100, "shield": 60 },
+      { "name": "Destroyer", "count": 1, "energy": 160, "maxCharge": 40, "hull": 180, "shield": 110 }
     ]
   },
   "energy": 400,

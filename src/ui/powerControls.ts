@@ -1,5 +1,5 @@
 import { match, scenarioLimits, shipCount, type ScenarioSettings } from '../config'
-import { shipPaths } from '../rendering/shipPaths'
+import { shipTypeIcon } from './shipTypeIcon'
 import type { Player } from '../simulation/players'
 import { tint } from './tint'
 import './powerControls.css'
@@ -20,16 +20,7 @@ export function powerControls() {
     const row = document.createElement('div')
     row.className = 'fleet-row'
     const label = document.createElement('span')
-    const path = shipPaths[name]
-    if (path) {
-      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
-      svg.setAttribute('viewBox', '-56 -56 112 112')
-      svg.setAttribute('aria-hidden', 'true')
-      const hull = document.createElementNS(svg.namespaceURI, 'path')
-      hull.setAttribute('d', path)
-      svg.append(hull)
-      label.append(svg)
-    }
+    label.append(shipTypeIcon(name))
     label.append(name)
     row.append(label)
     const choice = document.createElement('label')
@@ -79,7 +70,7 @@ export function powerControls() {
     const maxCharge = field('laser capacity', 1, scenarioLimits.charge)
     const hull = field('hull', 1, scenarioLimits.hp)
     const shield = field('shield', 0, scenarioLimits.hp)
-    const inputs = [energy, maxCharge, hull, shield]
+    const inputs = [hull, shield, energy, maxCharge]
     for (const input of inputs) input.remove()
     list.append(row)
     return { name, radio, inputs, counts, syncAll, energy, maxCharge, hull, shield }
@@ -88,7 +79,7 @@ export function powerControls() {
     const row = rows[selected]
     stats.replaceChildren(...row.inputs.map((input, i) => {
       const field = document.createElement('label')
-      field.append(['Energy', 'Laser', 'Hull', 'Shield'][i], input)
+      field.append(['Hull', 'Shield', 'Energy', 'Laser'][i], input)
       return field
     }))
   }

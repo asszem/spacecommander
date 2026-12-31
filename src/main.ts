@@ -29,18 +29,18 @@ import { showHistory } from './ui/historyDialog'
 import { CommandHistory, historyCommand, historySelector } from './ui/commandHistory'
 import { expandCommand, hexPrefix, separateTokens } from './commands/spacing'
 import { completions, type Choice } from './ui/completion'
-import { showSelection, showSetupStats } from './ui/shipStatus'
+import { showSelection, showShipStats } from './ui/shipStatus'
 import { Target, setFireHex } from './ui/target'
 import { setHintShift, showHint } from './ui/commandHint'
 import './ui/sandbox.css'
 import './ui/chatProfile.css'
 import './ui/chat.css'
-import { load, loadProgress, save, saveProgress, checkpointOnExit, hexNumbers, commandPreference, shipModel } from './ui/layout'
+import { load, loadProgress, save, saveProgress, checkpointOnExit, hexNumbers, commandOptions, type CommandOption, commandPreference, shipModel } from './ui/layout'
 import { rotateTagline } from './ui/tagline'
 import { controls, match, view } from './config'
 import { Run, describe, type Layout, type Report } from './simulation/sandbox'
 import { parse, splitOrders, type Preview } from './commands/sandbox'
-import { at, canvas, updateShipColors } from './rendering/arena'
+import { at, boardPoint, canvas, updateShipColors } from './rendering/arena'
 import { boardEntity, displayedFacing, draw } from './rendering/sandbox'
 import { cells, type Cell } from './board'
 const target = new Target()
@@ -81,12 +81,14 @@ function showSpeed() {
 }
 const preserve = el('preserve-command')
 const assistant = el('show-assistant')
-function setCommandOption(option: 'preserve-command' | 'show-assistant', enabled: boolean) {
+function setCommandOption(option: CommandOption, enabled: boolean) {
   el(option).setAttribute('aria-checked', String(enabled))
+  if (option === 'allow-mouse') document.body.classList.toggle(option, enabled)
   if (option === 'show-assistant') el('hint').classList.toggle('hide-assistant', !enabled)
 }
 const execute = el('execute') as HTMLButtonElement
 let run: Run, preview: Preview, hover: Cell | undefined, placement: Cell | undefined
+let spectatorPoint: ReturnType<typeof boardPoint> | undefined
 let hoverId: string | undefined
 let fraction = 0,
   previous = performance.now()
@@ -137,6 +139,7 @@ function resetInput(channel = '') {
   cycle = []
   input.value = ''
   menu.hidden = true
+  spectatorPoint = undefined
   hover = placement = undefined
   hoverId = undefined
 }
@@ -146,6 +149,8 @@ const commentary: HTMLElement[] = []
 let visits = 0
 let announcedLosses = 0
 function setSpectator(enabled: boolean) {
+  spectatorPoint = undefined
+  hover = hoverId = undefined
   spectator = enabled
   spectatorButton.title = enabled ? 'Next commentary · Select a player to leave' : 'Spectator mode'
   spectatorButton.setAttribute('aria-pressed', String(enabled))
@@ -339,7 +344,7 @@ kavics.onclick = () => {
 }
 function paint() {
   const editor = setup.active ? setup.preview : undefined
-  if (editor) showSetupStats(el('orders'), run, editor.from ?? editor.hover?.i)
+  if (editor) showShipStats(el('orders'), run, run.ships.find(u => u.p.i === (editor.from ?? editor.hover?.i)))
   draw(
     run,
     editor ? { text: '' } : boardPreview(),
@@ -349,6 +354,13 @@ function paint() {
     editor,
     spectator,
   )
+  if (!editor && spectator && spectatorPoint && hover) {
+    const ship = boardEntity(run, spectatorPoint, hover)?.ship
+    if (ship?.id !== hoverId) {
+      hoverId = ship?.id
+      showHoveredShip()
+    }
+  }
 }
 function readCommand(value: string) {
   const history = historyCommand(run, value, direct)
@@ -399,7 +411,8 @@ function interpret() {
       el('command-ready').classList.remove('queue')
       el('switch-draft').hidden = true
     }
-    el('orders').replaceChildren()
+    if (spectator) showHoveredShip()
+    else el('orders').replaceChildren()
     paintInput()
     paint()
     return
@@ -914,17 +927,29 @@ function selectEntity(id: string) {
   return true
 }
 
+function showHoveredShip() {
+  const ship = run.ships.find(u => u.id === hoverId)
+  if (ship) showShipStats(el('orders'), run, ship)
+  else el('orders').replaceChildren()
+}
+
 canvas.onmousemove = (e) => {
-  if (spectator || setup.active || e.buttons) return
+  if (setup.active || e.buttons) return
   const p = at(e)
-  const id = p && boardEntity(run, e, p)?.id
+  const point = boardPoint(e)
+  if (spectator) spectatorPoint = point
+  const hit = p && boardEntity(run, point, p)
+  const id = spectator ? hit?.ship?.id : hit?.id
   if (p === hover && id === hoverId) return
   hover = p
   hoverId = id
-  if (p && !run.paused) rippleGrid(p, !!id)
-  if (id) selectEntity(id)
+  if (p && !run.paused) rippleGrid(p, !!hit)
+  if (spectator) showHoveredShip()
+  else if (id) selectEntity(id)
 }
 canvas.onmouseleave = () => {
+  spectatorPoint = undefined
+  if (spectator && !setup.active) el('orders').replaceChildren()
   hover = undefined
   hoverId = undefined
 }
@@ -981,7 +1006,7 @@ canvas.onclick = (e) => {
     input.focus()
     return
   }
-  const hit = boardEntity(run, e, p)
+  const hit = boardEntity(run, boardPoint(e), p)
   const entity = hit?.id
   const ship = hit?.ship
   if (entity && selectEntity(entity)) return
@@ -1012,6 +1037,7 @@ canvas.onclick = (e) => {
   input.focus()
 }
 const fileDialogOpen = gameFiles(portraits.length, () => encodeGame(run, {
+  allowMouse: document.body.classList.contains('allow-mouse'),
   assistant: assistant.getAttribute('aria-checked') === 'true',
   preserve: preserve.getAttribute('aria-checked') === 'true',
   hexes: showHexes,
@@ -1023,6 +1049,7 @@ const fileDialogOpen = gameFiles(portraits.length, () => encodeGame(run, {
   const { settings } = data
   for (const owner of run.crews.keys())
     if (!data.run.crews.has(owner)) commandsFor(owner).clear()
+  setCommandOption('allow-mouse', settings.allowMouse ?? false)
   setCommandOption('preserve-command', settings.preserve)
   setCommandOption('show-assistant', settings.assistant ?? true)
   showHexes = settings.hexes
@@ -1030,6 +1057,7 @@ const fileDialogOpen = gameFiles(portraits.length, () => encodeGame(run, {
   restart(data.run.layout, data.run, settings.channel)
   fraction = settings.fraction
   for (const history of data.histories) commandsFor(history.owner).restore(history)
+  commandPreference('allow-mouse', add, settings.allowMouse ?? false)
   commandPreference('preserve-command', add, settings.preserve)
   commandPreference('show-assistant', add, settings.assistant ?? true)
   hexNumbers(add, showHexes)
@@ -1101,7 +1129,7 @@ function frame(now: number) {
 const warnings: string[] = []
 const sound = soundControl(el('sound') as HTMLButtonElement, message => run ? add(message) : warnings.push(message))
 let showHexes = hexNumbers((message) => warnings.push(message))
-for (const option of ['preserve-command', 'show-assistant'] as const) {
+for (const option of commandOptions) {
   setCommandOption(option, commandPreference(option, message => warnings.push(message)))
   el(option).onclick = () => {
     const enabled = el(option).getAttribute('aria-checked') !== 'true'

@@ -1,4 +1,4 @@
-body:not(.paused) main canvas {
+body:not(.paused, .allow-mouse) main canvas {
   cursor: none;
 }
 .runaway-pointer,

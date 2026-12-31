@@ -12,7 +12,7 @@ import { movementProgress } from './movement'
 import { drawOrderLabels, drawOrderRoutes, patrolArrow } from './orderMap'
 import type { MappedOrder } from '../commands/orderMap'
 import { cells, type Cell } from '../board'
-import { backdrop, base, boardPoint, ownerColor, ctx as c, dot, line, playerColor, selectionGlow, hulls } from './arena'
+import { backdrop, base, ownerColor, ctx as c, dot, line, playerColor, selectionGlow, hulls } from './arena'
 import { trace, type Pilot, type Run } from '../simulation/sandbox'
 import type { Preview } from '../commands/sandbox'
 export function displayedFacing(ship: Pilot, rotation: number) {
@@ -49,8 +49,7 @@ function drawId(id: string, ink: string, grouped = false, outline = backdrop(ink
 // During a step, hit-test the ship where it was drawn, not at its departure hex.
 const movingPositions = new Map<Pilot, Cell>()
 
-export function boardEntity(run: Run, event: MouseEvent, cell: Cell) {
-  const { x, y } = boardPoint(event)
+export function boardEntity(run: Run, { x, y }: Pick<Cell, 'x' | 'y'>, cell: Cell) {
   const ship = run.ships.findLast(u => {
     const pos = movingPositions.get(u)
     return pos ? Math.hypot(x - pos.x, y - pos.y) <= .81 : u.p === cell

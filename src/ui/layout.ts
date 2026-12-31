@@ -124,16 +124,23 @@ export function checkpointOnExit(run: Run, warn: (s: string) => void) {
   }
 }
 
-export function commandPreference(option: 'preserve-command' | 'show-assistant', warn: (s: string) => void, enabled?: boolean) {
+export const commandOptions = ['preserve-command', 'show-assistant', 'allow-mouse'] as const
+export type CommandOption = typeof commandOptions[number]
+
+export function commandPreference(option: CommandOption, warn: (s: string) => void, enabled?: boolean) {
   const key = 'space-commander.' + option + '.v1'
+  const defaultValue = option !== 'allow-mouse'
   try {
-    if (enabled === undefined) return localStorage.getItem(key) !== 'off'
-    if (enabled) localStorage.removeItem(key)
-    else localStorage.setItem(key, 'off')
+    if (enabled === undefined) {
+      const value = localStorage.getItem(key)
+      return defaultValue ? value !== 'off' : value === 'on'
+    }
+    if (enabled === defaultValue) localStorage.removeItem(key)
+    else localStorage.setItem(key, enabled ? 'on' : 'off')
   } catch {
     warn('The command preference is only available on this page.')
   }
-  return enabled ?? true
+  return enabled ?? defaultValue
 }
 
 export function hexNumbers(warn: (s: string) => void, enabled?: boolean) {

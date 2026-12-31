@@ -10,6 +10,7 @@ export async function gameFileBrowser(page: Page) {
   await page.click('#players')
   await page.click('#preserve-command')
   await page.click('#show-assistant')
+  await page.click('#allow-mouse')
   await page.click('#close-setup')
   await page.click('#kavics')
   await page.click('#speed button[value="1800"]')
@@ -52,6 +53,7 @@ export async function gameFileBrowser(page: Page) {
   await page.click('#players')
   await page.click('#preserve-command')
   await page.click('#show-assistant')
+  await page.click('#allow-mouse')
   await page.click('#close-setup')
   await page.click('#kavics')
   await page.click('#speed button[value="300"]')
@@ -69,6 +71,7 @@ export async function gameFileBrowser(page: Page) {
   for (const reload of [false, true]) {
     if (reload) await page.reload()
     assert.equal(await page.getAttribute('#speed [aria-pressed=true]', 'value'), '1800')
+    assert.equal(await page.getAttribute('#allow-mouse', 'aria-checked'), 'true')
     assert.equal(await page.getAttribute('#show-assistant', 'aria-checked'), 'false')
     assert.equal(await page.getAttribute('#preserve-command', 'aria-checked'), 'false')
     assert.equal(await page.getAttribute('#kavics', 'aria-label'), 'Kavics')

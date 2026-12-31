@@ -1,6 +1,18 @@
 import { hex, type Pilot, type Run } from '../simulation/sandbox'
-import { playerColor } from '../rendering/arena'
-import { tint } from './tint'
+import { luminance, playerColor } from '../rendering/arena'
+import { shipTypeIcon } from './shipTypeIcon'
+
+function shipBadge(text: string, color: string, ship?: Pilot) {
+  const badge = document.createElement('b')
+  badge.className = 'owned'
+  badge.style.color = luminance(color) < 0.23 ? `color-mix(in srgb, ${color}, white 60%)` : color
+  if (ship) {
+    badge.append(shipTypeIcon(ship.type))
+    if (ship.type) badge.title = ship.type
+  }
+  badge.append(text)
+  return badge
+}
 
 function activity(ship: Pilot) {
   if (ship.report) return ship.report.ref
@@ -16,31 +28,43 @@ function activity(ship: Pilot) {
   return 'Idle'
 }
 
-export function showSetupStats(bar: HTMLElement, run: Run, index?: number) {
-  const ship = run.ships.find(u => u.p.i === index)
+export function showShipStats(bar: HTMLElement, run: Run, ship?: Pilot) {
   if (!ship) {
     bar.textContent = 'Hover over a ship or use the arrow keys on the board to inspect it.'
     return
   }
   const owner = run.players.find(p => p.id === ship.owner)!
-  const badge = document.createElement('b')
-  badge.textContent = owner.name + ' · ' + ship.id
-  tint(badge, owner.color)
+  const badge = shipBadge(owner.name + ' · ' + ship.id, owner.color, ship)
   const identity = document.createElement('span')
   identity.append(badge, ship.type ?? '')
   bar.replaceChildren(identity)
+  resources(bar, [ship])
   field(bar, 'Hex', hex(ship.p))
-  field(bar, 'Hull', ship.hull)
-  field(bar, 'Shield', ship.shield)
-  field(bar, 'Energy', ship.e)
-  field(bar, 'Laser', ship.charge)
 }
 
-function field(bar: HTMLElement, label: string, value: string | number) {
+function resources(bar: HTMLElement, ships: Pilot[]) {
+  for (const [label, current, capacity] of [
+    ['Hull', 'hull', 'maxHull'],
+    ['Shield', 'shield', 'maxShield'],
+    ['Energy', 'e', 'battery'],
+    ['Laser', 'charge', 'maxCharge'],
+  ] as const) {
+    const value = ships.reduce((total, ship) => total + ship[current], 0)
+    const max = ships.reduce((total, ship) => total + ship[capacity], 0)
+    field(bar, label, value, max)
+  }
+}
+
+function field(bar: HTMLElement, label: string, value: string | number, max?: number) {
   const item = document.createElement('span')
   const highlight = document.createElement('b')
   highlight.textContent = String(value)
   item.append(label + ' ', highlight)
+  if (max !== undefined) {
+    const limit = document.createElement('small')
+    limit.textContent = '/' + max
+    item.append(limit)
+  }
   bar.append(item)
 }
 
@@ -64,12 +88,7 @@ export function showSelection(bar: HTMLElement, run: Run, recipients: readonly s
   const single = ids.length === 1 && !run.groups.has(ids[0])
   const identity = document.createElement('span')
   bar.replaceChildren(identity)
-  for (const id of ids) {
-    const badge = document.createElement('b')
-    badge.textContent = id
-    tint(badge, playerColor)
-    identity.append(badge)
-  }
+  for (const id of ids) identity.append(shipBadge(id, playerColor, single ? ships[0] : undefined))
   const name = ids.length === 1 && (run.groups.get(ids[0]) ?? ships[0])?.name
   if (name) {
     const label = document.createElement('span')
@@ -78,10 +97,9 @@ export function showSelection(bar: HTMLElement, run: Run, recipients: readonly s
     identity.append(label)
   }
 
-  if (single) field(bar, 'Hex', hex(ships[0].p))
-  else field(bar, 'Ships', ships.length)
-  for (const [label, key] of [['Hull', 'hull'], ['Shield', 'shield'], ['Energy', 'e'], ['Laser', 'charge']] as const)
-    field(bar, label, ships.reduce((total, u) => total + u[key], 0))
+  if (!single) field(bar, 'Ships', ships.length)
+  resources(bar, ships)
   const states = new Set(ships.map(activity))
   field(bar, 'Status', states.size > 1 ? 'Mixed' : states.values().next().value ?? 'Empty')
+  if (single) field(bar, 'Hex', hex(ships[0].p))
 }

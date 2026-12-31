@@ -41,6 +41,16 @@
         </div>
       </div>
       <div class="game-actions">
+        <button id="music" role="switch" aria-label="Music" aria-checked="false" title="Turn music on">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <ellipse cx="8" cy="18" rx="5" ry="3.8" transform="rotate(-18 8 18)"/>
+            <path d="M10 18V2l11 3v5l-8-2v10Z"/>
+            <g class="mute" stroke-linecap="round">
+              <path d="M3 3l18 18" stroke="#14253b" stroke-width="5"/>
+              <path d="M3 3l18 18" stroke="currentColor" stroke-width="2.4"/>
+            </g>
+          </svg>
+        </button>
         <button id="sound" role="switch" aria-label="Sound" aria-checked="false" title="Turn sound on">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M3 9h4l5-4v14l-5-4H3Z"/>
@@ -139,9 +149,10 @@
           <div id="roster"></div>
           <button id="asteroids" class="setup-card"><img src="./assets/asteroid.svg" alt="" />Asteroids <span></span></button>
           <div class="game-options" role="group" aria-labelledby="options-title">
-            <h3 id="options-title">Command panel</h3>
-            <button id="preserve-command" role="switch" aria-checked="true">Preserve last command</button>
+            <h3 id="options-title">Command panel options</h3>
+            <button id="preserve-command" role="switch" aria-checked="true">Preserve Last Command</button>
             <button id="show-assistant" role="switch" aria-checked="true">Show Command Panel Assistant</button>
+            <button id="allow-mouse" role="switch" aria-checked="false">Allow Mouse</button>
           </div>
           <div class="game-files" role="group" aria-label="Game actions">
             <button id="save-game">Save game</button>

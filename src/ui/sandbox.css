@@ -245,7 +245,19 @@ aside form {
   color: #ffda84;
 }
 #orders .owned {
-  padding-inline: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+#orders svg {
+  width: 26px;
+  height: 26px;
+  fill: currentColor;
+}
+#orders small {
+  margin-left: -5px;
+  color: #97abc2;
+  font: 13px var(--command-font);
 }
 #orders .selection-name {
   overflow: hidden;
@@ -301,7 +313,7 @@ body.editing-map #setup.needs-ships #generate {
   font-size: 13px;
   padding: 0 7px;
 }
-#kavics, #sound {
+#kavics, #sound, #music {
   display: grid;
   place-items: center;
   align-self: stretch;
@@ -312,9 +324,9 @@ body.editing-map #setup.needs-ships #generate {
 #kavics img { object-fit: cover; border-radius: 50%; }
 #kavics[aria-pressed="true"] img,
 #kavics[aria-pressed="false"] svg { display: none; }
-#sound[aria-checked="false"] svg { color: var(--dim); }
+:is(#sound, #music)[aria-checked="false"] svg { color: var(--dim); }
 #sound[aria-checked="false"] .waves,
-#sound[aria-checked="true"] .mute { display: none; }
+:is(#music, #sound)[aria-checked="true"] .mute { display: none; }
 .game-options button::after {
   content: '';
   width: 32px;
@@ -346,6 +358,7 @@ body.editing-map #setup.needs-ships #generate {
     gap: 4px;
     padding-inline: 6px;
   }
+  #orders small { margin-left: -3px; }
   #orders b {
     font-size: 16px;
   }

@@ -39,8 +39,9 @@ export function soundscape(context: AudioContext) {
   const voices = new Set<AudioBufferSourceNode>()
   let nextChat = 0
 
+  let effectsEnabled = true
   function play(clip: AudioBuffer, delay = 0, rate = 1, limit = 6) {
-    if (voices.size >= limit) return
+    if (!effectsEnabled || voices.size >= limit) return
     const source = context.createBufferSource()
     source.playbackRate.value = rate
     source.buffer = clip
@@ -74,6 +75,10 @@ export function soundscape(context: AudioContext) {
   }
   return {
     stopEffects,
+    setEffects(enabled: boolean) {
+      effectsEnabled = enabled
+      if (!enabled) stopEffects()
+    },
     silence() {
       stopEffects()
       mix(false)
