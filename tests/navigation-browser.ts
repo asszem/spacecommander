@@ -361,7 +361,7 @@ try {
   await input.fill(plotted)
   await page.screenshot({ path: '/tmp/patrol-plot.png' })
   await input.press('Enter')
-  assert.match(await page.innerText(received), /Ship1 Bridge.*Yes, Captain.*patrol/s)
+  assert.match(await page.innerText(received), /Ship1 Bridge.*We will patrol/s)
   await click('restart')
   await input.press('Shift+Space')
   assert.deepEqual(await options.allTextContents(), ['Ship', 'Group', 'XO', 'H', 'Execute', 'Contact', 'Player'])
@@ -637,10 +637,19 @@ try {
   assert.match(await alert.innerText(), /waiting for 3 sec/)
   const replyButtons = alert.locator('button:not(.alert-sender)')
   assert.deepEqual(await replyButtons.allTextContents(), ['Wait', 'Find way', 'Cancel order'])
+  const sent = page.locator('#chat article.outgoing').last()
+  const incomingBox = (await alert.boundingBox())!
+  const sentBox = (await sent.boundingBox())!
+  assert.ok(sentBox.x > incomingBox.x && sentBox.x + sentBox.width > incomingBox.x + incomingBox.width)
+  assert.equal(await sent.locator('img').getAttribute('src'), await page.locator('.crew-avatar img').getAttribute('src'))
+  assert.ok(await alert.locator('img').evaluate(async (img: HTMLImageElement) => {
+    await img.decode()
+    return img.naturalWidth
+  }))
   const heading = alert.locator('.alert-sender')
-  assert.equal(await heading.innerText(), 'Ship1 Bridge needs your reply to alert A1.')
+  assert.equal(await heading.innerText(), 'Ship1 Bridge A1')
   assert.equal(await heading.evaluate((node) => getComputedStyle(node).textDecorationLine), 'none')
-  assert.equal(await alert.evaluate((node) => getComputedStyle(node).color), 'rgb(255, 227, 120)')
+  assert.equal(await alert.evaluate((node) => getComputedStyle(node).borderLeftColor), 'rgb(255, 227, 120)')
   const shipInk = await alert
     .locator('.chat-ship')
     .first()
@@ -651,7 +660,9 @@ try {
   assert.equal(await heading.locator('.chat-ship').evaluate(node => getComputedStyle(node).backgroundColor),
     'rgba(0, 0, 0, 0)')
   assert.equal(await badge.evaluate((node) => getComputedStyle(node).backgroundColor), 'rgb(255, 227, 120)')
-  assert.ok((await alert.locator('br').count()) > 1)
+  assert.equal(await alert.locator('.reply-actions button').count(), 3)
+  assert.doesNotMatch(await alert.innerText(), /How should we proceed/)
+  assert.match(await alert.locator('.order-line').innerText(), /NQ1.*east/)
   await input.fill('a')
   assert.deepEqual(await options.allTextContents(), ['A1'])
   const beforeAlert = await mapImage()
@@ -727,7 +738,7 @@ try {
   for (let i = 0; i < 4; i++) await tick()
   await advance(2700)
   assert.equal((await ship()).e, 100)
-  assert.equal(await heading.innerText(), "G1 'Blue Wing' commander needs your reply to alert A1.")
+  assert.equal(await heading.innerText(), "G1 'Blue Wing' commander A1")
   assert.equal(await alert.locator('.chat-ship').first().textContent(), 'Ship1')
   await page.getByRole('button', { name: 'Wait', exact: true }).click()
   await advance(950)
@@ -799,7 +810,7 @@ try {
   assert.ok((await options.allTextContents()).includes('Name'))
   await send('G1h')
   assert.doesNotMatch(await page.innerText(received), /G1 Follow/)
-  assert.equal(await page.locator(received + ' h3').innerText(), 'Groups')
+  assert.equal(await page.locator(received + ' h3').textContent(), 'Groups')
   await input.fill('g1NT')
   assert.equal((await state()).overlay, 176)
   for (const [command, hint] of [
@@ -913,6 +924,7 @@ try {
   await send('g1Mas2')
   await send('g1')
   const groupStatus = await replyContent()
+  assert.deepEqual(await page.locator(received + ' dl dt').allTextContents(), ['Hull', 'Shield', 'Energy'])
   await send('g1 status')
   assert.equal(await replyContent(), groupStatus)
   await input.press('Shift+Escape')
@@ -1234,7 +1246,7 @@ try {
   assert.equal((await ship()).report, 'A1')
   await input.press('Escape')
   await page.getByRole('button', { name: 'Find way', exact: true }).click()
-  assert.match(await page.innerText(received), /Yes, Captain.*look for an open route/s)
+  assert.match(await page.innerText(received), /We will look for an open route/s)
   assert.equal((await ship()).report, undefined)
   await advance(5520)
   assert.match(await alert.innerText(), /still blocked/)
@@ -1422,7 +1434,7 @@ try {
   await input.fill('')
   await page.locator('canvas').screenshot({ path: '/tmp/ship-status-map.png' })
   const latest = page.locator(received)
-  assert.match(await latest.innerText(), /Ship3 Bridge.*H120.*100 energy.*Patrol.*queued.*H121/s)
+  assert.match(await latest.innerText(), /Ship3 Bridge.*H120.*100 energy.*Patrol.*Queued orders.*H121/is)
   assert.equal(
     await latest
       .locator('.chat-ship')
@@ -1431,7 +1443,14 @@ try {
     shipInk,
   )
   assert.equal(await latest.locator('.chat-value').first().textContent(), '100 energy')
-  assert.ok((await latest.locator('br').count()) >= 3)
+  assert.deepEqual(await latest.locator('dl').first().locator('dt').allTextContents(), ['Hull', 'Shield', 'Speed'])
+  assert.deepEqual(await latest.locator('.order-line code').allTextContents(), ['NQ1', 'NQ2'])
+  assert.equal(await latest.locator('dl').count(), 2)
+  assert.ok(await latest.evaluate(node => node.scrollWidth <= node.clientWidth))
+  await page.waitForFunction(() => {
+    const log = document.querySelector('#chat')!
+    return Math.abs(log.lastElementChild!.getBoundingClientRect().top - log.getBoundingClientRect().top) < 2
+  }, undefined, { timeout: 3000 })
   await page.locator('#chat').screenshot({ path: '/tmp/space-chat-status.png' })
   await tab('XO he', 'XO Help ')
   await input.press('Enter')

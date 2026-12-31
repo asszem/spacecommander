@@ -123,6 +123,6 @@ export function spokenOrder(label: string): { text: string; name?: string } {
   if (policy?.[1] === 'After group orders') order += ' after your group orders'
   if (policy?.[1] === 'Now, then rejoin') order += ' now, then rejoin your group'
   if (policy?.[1] === 'Leave group') order = 'leave your group and ' + order
-  if (queued) order = 'queue the following order. ' + order[0].toUpperCase() + order.slice(1)
+  if (queued) order = 'queue an order to ' + order
   return { text: (urgent ? 'Priority order! ' : '') + who + ', ' + order + '.' }
 }

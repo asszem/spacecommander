@@ -5,7 +5,7 @@ import type { Run } from '../simulation/sandbox'
 import { previewTrail } from './commandTrail'
 import { namedAddition, namePrefix, shipNamePrefix, separateTokens } from '../commands/spacing'
 import { tint } from './tint'
-import { color, luminance } from '../rendering/arena'
+import { color, luminance, playerColor } from '../rendering/arena'
 
 // Match quoted names before their contents, including punctuation and IDs.
 // IDs can be adjacent in compact orders such as G1MAS1S2.
@@ -24,10 +24,10 @@ function highlight(parent: HTMLElement, value: string, kind: string, expand = fa
     ? value.replace(/^s(?=\d)/i, 'Ship').replace(/^c(?=\d)/i, 'Contact')
     : value
   if (['ship', 'name', 'group'].includes(kind)) {
-    const ink = color(value.toUpperCase().replace(/^SHIP/, 'S'))
+    const ink = kind === 'name' ? playerColor : color(value.toUpperCase().replace(/^SHIP/, 'S'))
     tint(span, ink)
-    // The alert card is the lighter of the chat and command detail surfaces.
-    if (parent.closest('.alert, .active-alert, .warning') &&
+    // Keep the backing only when the map color needs it against the surface.
+    if (parent.closest('article, .active-alert, .warning') &&
         (luminance(ink) + 0.05) / (luminance('#182a42') + 0.05) >= 4.5)
       span.style.removeProperty('background-color')
   }
@@ -50,16 +50,14 @@ export function chatText(parent: HTMLElement, text: string, multiline = false, e
   for (const match of text.matchAll(pattern)) {
     const value = match[0]
     parent.append(text.slice(offset, match.index))
-    if (value.trim()) highlight(parent, value, tokenKind(value), expand)
+    // Keep compact examples like S1NQ1E typeable in the transcript.
+    const compact = expand && /^[SC]\d+$/i.test(value) && /[A-Z]/i.test(text[match.index + value.length] ?? '')
+    if (value.trim()) highlight(parent, value, tokenKind(value), expand && !compact)
     else if (multiline) parent.append(document.createElement('br'))
     else parent.append(value)
     offset = match.index + value.length
   }
   parent.append(text.slice(offset))
-}
-
-export function chatMessage(parent: HTMLElement, text: string) {
-  chatText(parent, text.replaceAll(' · ', ' — '), true, true)
 }
 
 export function captainOrders(run: Run, draft: Preview, text: string, queue = false) {

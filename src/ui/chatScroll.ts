@@ -10,11 +10,11 @@ export function stopChatScroll() {
 export function revealMessages(chat: HTMLElement, previousCount: number) {
   stopChatScroll()
   const duration = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : view.chatScrollMs
-  const guide = chat.querySelector('.guide:last-child')
+  const report = chat.querySelector('.guide:last-child, article:last-child:has(dl)')
   const bottom = chat.scrollHeight - chat.clientHeight
   const start = chat.scrollTop
-  const target = guide
-    ? Math.min(bottom, start + guide.getBoundingClientRect().top - chat.getBoundingClientRect().top)
+  const target = report
+    ? Math.min(bottom, start + report.getBoundingClientRect().top - chat.getBoundingClientRect().top)
     : bottom
   if (!duration) {
     chat.scrollTop = target

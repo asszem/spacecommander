@@ -1,12 +1,13 @@
 import { profile } from './chatProfile'
 import { playerPrefix, renameSuffix } from '../commands/player'
 import { replyLabel } from '../commands/replies'
-import { alertTitle } from '../commands/status'
+import { bridge } from '../commands/status'
 import type { Message } from '../simulation/players'
 import { tint } from './tint'
 import { ownerColor, playerColor } from '../rendering/arena'
 import { showGuide } from './commandGuide'
-import { chatCommand, chatMessage, chatText } from './chatText'
+import { alertMessage, chatMessage } from './chatMessage'
+import { chatCommand, chatText } from './chatText'
 
 export type ChatItem = Message
 
@@ -49,12 +50,13 @@ export function chatCard(
     } else chatCommand(card, item.command, item.recognized)
   } else {
     card.className = 'alert'
-    chatText(title, alertTitle(item), false, true)
+    const sender = item.order.groupSender ?? bridge(item.ship)
+    chatText(title, sender + ' ' + item.ref, false, true)
     if (item.members || item.order.groupSender) card.classList.add('group-alert')
-    chatMessage(card, item.text)
+    chatMessage(card, alertMessage(item.text))
     if (item.answered) {
       card.classList.add('done')
-      chatMessage(card, '\nAnswered — ' + item.answered)
+      chatMessage(card, 'Answered — ' + item.answered)
     } else {
       const select = document.createElement('button')
       select.className = 'alert-sender'
@@ -65,14 +67,17 @@ export function chatCard(
         selectAlert(item.ref)
       }
       title.replaceChildren(select)
-      card.append(document.createElement('br'))
+      select.setAttribute('aria-label', select.textContent + '. ' + select.title)
+      const actions = document.createElement('div')
+      actions.className = 'reply-actions'
+      card.append(actions)
       for (const reply of item.choices) {
         const button = document.createElement('button')
         button.textContent = replyLabel(reply)
         button.onclick = () => {
           if (item.weapon || item.ship.report === item) answer(item.ref + ' ' + replyLabel(reply))
         }
-        card.append(button)
+        actions.append(button)
       }
     }
   }

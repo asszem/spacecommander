@@ -11,12 +11,16 @@ export function groupSummary(run: Run, id: string, ships: Pilot[]) {
   const weaponOrders = new Set(ships.flatMap(ship =>
     ship.weapons.filter(shot => shot.group === id).map(shot => shot.id)))
   return [
-    `Captain, ${id} has ${ships.length} operational ship${ships.length === 1 ? '' : 's'}.`,
+    `${id} has ${ships.length} operational ship${ships.length === 1 ? '' : 's'}.`,
     'Members: ' + ships.map(ship => ship.id + (ship.name ? " '" + ship.name + "'" : '')).join(', '),
-    `Total firepower: ${power} stored charge across ${lasers.length} working laser${lasers.length === 1 ? '' : 's'}.`,
-    `Combined reserves: ${total(ship => ship.e)} energy, ${total(ship => ship.shield)} shield and ${total(ship => ship.hull)} hull.`,
+    'Hull: ' + total(ship => ship.hull),
+    'Shield: ' + total(ship => ship.shield),
+    'Energy: ' + total(ship => ship.e),
+    'Firepower:',
+    `We have ${power} charge across ${lasers.length} working laser${lasers.length === 1 ? '' : 's'}.`,
     'Group weapon orders: ' + weaponOrders.size,
-    operation ? 'Group navigation' + (operation.held ? ' is on hold.' : ':') : 'We have no group navigation orders.',
+    'Navigation:',
+    !operation ? 'We have no group navigation orders.' : operation.held && 'Group navigation is on hold.',
     operation && navigationList(operation.queue),
   ].filter(Boolean).join('\n')
 }

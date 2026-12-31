@@ -20,40 +20,20 @@ export function alertTitle(report: Report) {
 
 function summary(u: Pilot, run: Run) {
   const [active, ...remaining] = orderMap(run, u)
-  const lines = [`We are at ${hex(u.p)} with ${u.e} energy remaining.`]
   const r = run.systems
-  lines.push(
-    `Our hull is at ${u.hull}/${r.hull} and our shield is at ${u.shield}/${r.shield}.`,
-    `Our reactor produces ${(r.production * u.integrity.Reactor) / 100} energy per tick. We reserve ${r.movement} for a step, then alternate ready laser and shield transfers when power is scarce.`,
-    `Our travel speed is ${speed(u, r)}%. We can charge ${(r.charging * u.integrity.Weapons) / 100} laser points and restore ${(r.recovery * u.integrity['Shield generator']) / 100} shield points per tick.`,
-    components.every((k) => u.integrity[k] === 100)
-      ? 'All four systems are at 100% integrity.'
-      : 'Component integrity · ' +
-          components
-            .map((k) => k + ' ' + (u.integrity[k] ? u.integrity[k] + '%' : 'disabled (0%)'))
-            .join(' · '),
-  )
-  if (!u.e && !u.integrity.Reactor) lines.push('We have no power for movement, charging or shield recovery.')
-  if (!u.weapons.length) lines.push(weaponStatus(u))
-  if (u.weapons.length || !u.chargeTarget)
-    lines.push('Automatic laser refill is ' + (u.chargeTarget ? 'set to ' + u.chargeTarget : 'off') + '.')
-  if (u.weapons.length) {
+  const lines = [
+    `We are at ${hex(u.p)} with ${u.e} energy.`,
+    `Hull: ${u.hull}/${r.hull}`,
+    `Shield: ${u.shield}/${r.shield}`,
+    `Speed: ${speed(u, r)}%`,
+  ]
+  const damage = components.filter((k) => u.integrity[k] < 100)
+  if (damage.length)
     lines.push(
-      'Here is our weapon queue.\n' +
-        u.weapons
-          .map(
-            (s, i) =>
-              'WQ' +
-              (i + 1) +
-              ' · ' +
-              (i
-                ? (s.target ? 'Fire ' + s.target + (s.focus ? ' Focus ' + s.focus : '') : 'Charge') +
-                  (s.power === 'stored' ? ' · stored charge' : ' P' + s.power)
-                : weaponStatus(u)),
-          )
-          .join('\n'),
+      'Reduced integrity: ' +
+        damage.map((k) => k + ' ' + (u.integrity[k] ? u.integrity[k] + '%' : 'disabled (0%)')).join(', '),
     )
-  }
+  if (!u.e && !u.integrity.Reactor) lines.push('We have no power for movement, charging or shield recovery.')
   for (const r of run.crew.weaponAlerts)
     if (r.weapon?.amounts[u.id]) lines.push('We need your reply to ' + r.ref + '.')
   const group = [...run.groups]
@@ -68,13 +48,7 @@ function summary(u: Pilot, run: Run) {
           ? `We are waiting for the rest of ${u.duty}.`
           : `We belong to ${group}.`,
     )
-  if (u.personal?.queue.length)
-    lines.push(
-      'My individual queue is suspended.\n' +
-        u.personal.queue.map((order, i) => 'NQ' + (i + 1) + ' · ' + describe(order)).join('\n'),
-    )
-  if (run.paused) lines.push('The simulation is paused.')
-  if (active) lines.push(`The current order NQ1 is “${active.description}”.`)
+  lines.push(run.paused ? 'Navigation (paused):' : 'Navigation:')
   if (u.report) lines.push(`We need your reply to ${u.report.ref}.`)
   else if (u.action?.kind === 'yield') lines.push('We are waiting for another ship to take position.')
   else if (u.action?.kind === 'brake') lines.push('We are braking.')
@@ -101,15 +75,46 @@ function summary(u: Pilot, run: Run) {
     lines.push(
       u.queue[0]?.follow ? `We are holding position alongside ${u.queue[0].follow}.` : 'We are idle.',
     )
-  else lines.push('We are underway.')
+  else if (!run.paused) lines.push('We are underway.')
   if (u.interrupt)
     lines.push(active && !u.held ? 'We will switch orders after this step.' : 'We will stop after this step.')
+  if (active) lines.push('NQ1 ' + active.description)
   if (remaining.length)
     lines.push(
-      'We have queued these orders.\n' +
-        remaining.map((o) => 'NQ' + (o.index + 1) + ' · ' + o.description).join('\n'),
+      'Queued orders:\n' + remaining.map((o) => 'NQ' + (o.index + 1) + ' ' + o.description).join('\n'),
     )
-  else if (!u.weapons.length) lines.push('No further orders are queued.')
+  if (u.personal?.queue.length)
+    lines.push(
+      'Suspended orders:\n' +
+        u.personal.queue.map((order, i) => 'NQ' + (i + 1) + ' · ' + describe(order)).join('\n'),
+    )
+  lines.push('Laser:')
+  if (!u.weapons.length) lines.push(weaponStatus(u))
+  if (u.weapons.length || !u.chargeTarget) lines.push('Auto-charge: ' + (u.chargeTarget || 'off'))
+  if (u.weapons.length) {
+    lines.push(
+      u.weapons
+        .map(
+          (s, i) =>
+            'WQ' +
+            (i + 1) +
+            ' · ' +
+            (i
+              ? (s.target ? 'Fire ' + s.target + (s.focus ? ' Focus ' + s.focus : '') : 'Charge') +
+                (s.power === 'stored' ? ' · stored charge' : ' P' + s.power)
+              : weaponStatus(u)),
+        )
+        .join('\n'),
+    )
+  }
+  lines.push(
+    'Output per tick:',
+    `Reactor: ${(r.production * u.integrity.Reactor) / 100} energy`,
+    `Laser: ${(r.charging * u.integrity.Weapons) / 100} charge`,
+    `Shield: ${(r.recovery * u.integrity['Shield generator']) / 100} points`,
+    `We reserve ${r.movement} energy per step.`,
+  )
+  if (!damage.length) lines.push('All systems are at 100% integrity.')
   return lines.join('\n')
 }
 

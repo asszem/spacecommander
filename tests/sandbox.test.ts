@@ -366,7 +366,7 @@ test('status reports live positions and pending instructions without advancing o
   send(r, 'S1 NTW')
   r.advance(5000)
   const snapshot = JSON.stringify([r.now, r.ships[0].queue, r.ships[0].e])
-  assert.match(send(r, 's1status'), /H89.*100 energy.*A1.*queued.*west/s)
+  assert.match(send(r, 's1status'), /H89.*100 energy.*A1.*Queued orders.*west/s)
   assert.equal(send(r, 'status xo'), send(r, 'XO status'))
   assert.equal(JSON.stringify([r.now, r.ships[0].queue, r.ships[0].e]), snapshot)
   for (const invalid of ['FO', 'FO status', 'fo help', 'foh', 'status fo', 'S5 status', 'S1 status E', 'status', 'S1 status status'])

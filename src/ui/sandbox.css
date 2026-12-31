@@ -148,74 +148,12 @@ i {
   border-radius: 50%;
   box-shadow: 0 0 10px #59edbe80;
 }
-#chat.direct {
-  background: color-mix(in srgb, #23153a 78%, var(--crew-color));
-  box-shadow: inset 3px 0 var(--crew-color);
-}
-#chat {
-  background: color-mix(in srgb, #080e19 85%, var(--crew-color));
-  overflow: auto;
-  flex: 1;
-  padding: 15px;
-  scrollbar-width: thin;
-  scrollbar-color: #395c72 transparent;
-}
-#chat::after {
-  content: '';
-  display: block;
-  height: var(--chat-space, 0px);
-}
-#chat, #chat.direct {
-  background-image: linear-gradient(#050f1cd9, #050f1c99),
-    radial-gradient(#77cdec48 0.8px, transparent 1px);
-  background-size: auto, 16px 16px;
-}
-#channel, article b, .assistant-sender {
+#channel, .assistant-sender {
   font: bold 12px/1.4 monospace;
   letter-spacing: 1px;
 }
 .assistant-sender {
   text-transform: uppercase;
-}
-article {
-  background: #112338;
-  border: 1px solid #264259;
-  border-left: 2px solid #52859c;
-  padding: 12px 14px;
-  border-radius: 2px 10px 10px;
-  margin-bottom: 12px;
-  font-size: 14px;
-  white-space: pre-line;
-}
-article b {
-  display: block;
-  margin-bottom: 5px;
-}
-article button {
-  font-size: 13px;
-  padding: 6px;
-  margin: 9px 5px 0 0;
-  color: var(--cyan);
-}
-article.alert {
-  color: #ffe378;
-}
-article.alert b {
-  color: inherit;
-}
-article.alert .alert-sender {
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  border: 0;
-  padding: 0;
-  margin: 0;
-}
-article.alert .alert-sender:focus-visible {
-  outline: 2px solid currentColor;
-}
-article.alert.done {
-  color: #b1c4d9;
 }
 aside section {
   flex: 0 0 auto;
@@ -405,22 +343,6 @@ input {
     font-size: 13px;
   }
 }
-article {
-  width: fit-content;
-  max-width: 93%;
-  overflow-wrap: anywhere;
-}
-article.outgoing {
-  margin-left: auto;
-  background: #10404c;
-  border-radius: 14px 2px 10px 10px;
-  padding: 8px 14px;
-}
-.outgoing b {
-  color: #81ecc7;
-  font-size: 12px;
-  margin: 0;
-}
 #hint {
   display: contents;
   font-size: 14px;
@@ -555,19 +477,6 @@ aside section:has(#switch-draft:not([hidden])) .command-suggestions {
 #hint .note .chat-key {
   color: #e0eaf8;
 }
-.guide h3 {
-  color: var(--cyan);
-  margin: 14px 0 5px;
-  font-size: 15px;
-}
-.guide div {
-  margin-bottom: 7px;
-  color: #bac3cf;
-}
-.guide code {
-  color: white;
-  font-size: 14px;
-}
 .guide kbd,
 #hint kbd {
   background: #000;
@@ -583,8 +492,7 @@ aside section:has(#switch-draft:not([hidden])) .command-suggestions {
   box-shadow: 0 0 0 1px #000;
 }
 
-#hint .note span,
-#chat span {
+#hint .note span {
   font-weight: 650;
 }
 .chat-name,
@@ -601,7 +509,6 @@ aside section:has(#switch-draft:not([hidden])) .command-suggestions {
 .chat-key {
   color: #8deac8;
 }
-#chat .alert span:not(.owned, .chat-alert-id),
 #hint .warning span:not(.owned, .chat-alert-id) {
   color: inherit;
 }
@@ -611,8 +518,7 @@ aside section:has(#switch-draft:not([hidden])) .command-suggestions {
   font-weight: 400;
   color: #ffe378;
 }
-#hint .chat-alert-id,
-#chat .chat-alert-id {
+#hint .chat-alert-id {
   background: #ffe378;
   color: #302509;
   border-radius: 4px;

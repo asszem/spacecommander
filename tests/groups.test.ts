@@ -431,10 +431,10 @@ test('group status reports live members and combined resources without personal 
   a.charge = 9
   b.charge = 6
   const report = () => parse(run, 'G1S').commit!()
-  assert.match(report(), /2 operational ships.*Members: S1, S2.*Total firepower: 15/s)
-  assert.match(report(), new RegExp('Combined reserves: ' + (a.e + b.e) + ' energy'))
+  assert.match(report(), /2 operational ships.*Members: S1, S2.*We have 15 charge across 2 working lasers/s)
+  assert.match(report(), new RegExp('Hull: ' + (a.hull + b.hull) + '\nShield: ' + (a.shield + b.shield) + '\nEnergy: ' + (a.e + b.e)))
   assert.doesNotMatch(report(), /Bridge|S3|Our reactor|We are at/)
   b.integrity.Weapons = 0
   parse(run, 'G1NTE2').commit!('queue')
-  assert.match(report(), /Total firepower: 9.*on hold.*NQ1.*east/s)
+  assert.match(report(), /9 charge across 1 working laser.*on hold.*NQ1.*east/s)
 })

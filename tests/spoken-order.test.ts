@@ -9,7 +9,7 @@ test('spoken navigation preserves recipients, distances and group priority', () 
     ['S1 Navigation Travel Hex 42 Now, then rejoin', 'S1, travel to hex 42 now, then rejoin your group.'],
     ['S1 Navigation Follow C2 Leave group', 'S1, leave your group and follow C2.'],
     ['!S1 Navigation Stop', 'Priority order! S1, stop and hold position.'],
-    ['Queued S1 Navigation Travel Direction West', 'S1, queue the following order. Travel 1 hex west.'],
+    ['Queued S1 Navigation Travel Direction West', 'S1, queue an order to travel 1 hex west.'],
   ]
   for (const [label, expected] of cases) assert.equal(spokenOrder(label).text, expected)
 })

@@ -345,8 +345,9 @@ export async function componentEncounter(page: Page) {
   assert.ok(ship.hull > 0)
   await send('S1S')
   await page
-    .locator('#chat article')
-    .filter({ hasText: /reactor produces 0/i })
+    .locator('#chat article dl div')
+    .filter({ has: page.locator('dt', { hasText: 'Reactor' }) })
+    .filter({ has: page.locator('dd', { hasText: /^0 energy$/ }) })
     .first()
     .waitFor()
   await page.screenshot({ path: '/tmp/space010-shortage.png' })
