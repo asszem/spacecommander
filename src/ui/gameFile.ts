@@ -8,6 +8,7 @@ import { validateLayout } from './layout'
 type Settings = {
   preserve: boolean
   allowMouse?: boolean
+  insertMode?: boolean
   assistant?: boolean
   hexes: boolean
   model: number
@@ -35,6 +36,7 @@ export function decodeGame(raw: string, models: number) {
   const { format, version, settings, histories, game } = JSON.parse(raw)
   check(format === 'space-commander' && version === 1 && [10,11,14,15,match.version].includes(game.rules))
   check(settings.allowMouse === undefined || typeof settings.allowMouse === 'boolean')
+  check(settings.insertMode === undefined || typeof settings.insertMode === 'boolean')
   check(settings.assistant === undefined || typeof settings.assistant === 'boolean')
   check(typeof settings.preserve === 'boolean' && typeof settings.hexes === 'boolean')
   check(Number.isInteger(settings.model) && settings.model >= 0 && settings.model <= models)

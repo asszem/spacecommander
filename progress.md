@@ -137,3 +137,14 @@ M1 · 006 Phase A
 ## Vim file commands and board effects
 - Added :q, :q!, :w and :e with CPA guidance. Paused hover ripples animate independently. Removed asteroid outlines.
 - Build, lint, 289 tests and browser journeys passed. Inspected asteroid rendering in Chromium.
+
+## Insert and Visual modes
+- Added :source, keyboard crosshair selection and a persistent Insert mode switch. Escape or jk sets aside a draft, i resumes it, and Enter selects a lock.
+- 291 tests, lint, build and browser journeys passed. Rechecked mode and file preference flows after refining object lookup.
+
+## Numpad selection
+- Added physical numpad movement and selection in Visual mode and empty crew-channel Insert mode. Keyboard movement uses hover ripples. Verified in Chromium, including paused selection, plus 292 tests, browser suite, lint, typecheck and build.
+
+## Click navigation and cursor continuity
+- Clicks move the cursor and select ships. Insert mode retains the hex with a faint crosshair. Trial Escape behavior goes up one level before switching on empty input.
+- Verified in Chromium with clicks and repeated Escape. 292 tests, lint, typecheck and build passed. Browser suite passed on retry after a repeated random tagline.

@@ -125,7 +125,7 @@ export function checkpointOnExit(run: Run, warn: (s: string) => void) {
   }
 }
 
-export const commandOptions = ['preserve-command', 'show-assistant', 'allow-mouse'] as const
+export const commandOptions = ['preserve-command', 'show-assistant', 'insert-mode', 'allow-mouse'] as const
 export type CommandOption = typeof commandOptions[number]
 
 export function commandPreference(option: CommandOption, warn: (s: string) => void, enabled?: boolean) {

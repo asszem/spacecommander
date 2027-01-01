@@ -66,7 +66,7 @@ const classHulls = new Map(Object.entries(shipPaths).map(([name, path]) => [name
 
 type EditorPreview = { type?: string; player?: number | null; from?: number; blocked: boolean }
 
-export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrder[] = [], useProfiles = false, editing?: EditorPreview, spectator = false) {
+export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrder[] = [], useProfiles = false, editing?: EditorPreview, spectator = false, cursor?: { cell: Cell; subtle: boolean }) {
   function icon(owner: number, heading: number, type?: string, highlight?: string, loss = 0) {
     const slot = playerSlot(run.roster, owner)
     const portrait = useProfiles ? portraits[slot % portraits.length] : undefined
@@ -337,6 +337,27 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
     c.strokeStyle = '#ffe09b'
     c.lineWidth = 0.055
     c.stroke()
+  }
+  if (cursor && !editing) {
+    c.save()
+    c.translate(cursor.cell.x, cursor.cell.y)
+    if (cursor.subtle) {
+      c.globalAlpha *= .32
+      c.scale(.72, .72)
+    }
+    c.beginPath()
+    for (let i = 0; i < 4; i++) {
+      c.rotate(Math.PI / 2)
+      c.moveTo(.25, 0)
+      c.lineTo(.82, 0)
+    }
+    c.strokeStyle = '#06142099'
+    c.lineWidth = .12
+    c.stroke()
+    c.strokeStyle = '#baf7ffdc'
+    c.lineWidth = .055
+    c.stroke()
+    c.restore()
   }
   if (preview.cursor) {
     const { x, y } = preview.cursor

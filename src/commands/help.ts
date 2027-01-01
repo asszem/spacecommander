@@ -206,13 +206,16 @@ export function commandGuide(paused: boolean, topic = '', multiplayer = false): 
     'S1 [N]avigation [T]ravel [S] 3 · Move south. S1S requests status and S1NTShip3 targets Ship3.',
     '[!] · Replace orders and clear the queue. Separate commands with commas.',
     '[H] S1 · Show hex numbers until you submit or back out of H.',
+    ':source · Restart this scenario and pause at the starting layout.',
+    'Numpad · Move the crosshair in Visual mode or an empty Insert input on the crew channel. Press numpad 5 to select. Type IDs with the top number row.',
+    'Escape · Go back one level. With empty input, enter Visual mode. Type jk to switch with a draft. Move with h, j, k, l or type an ID or name. Enter selects the lock. Press i to resume typing.',
     ':w, :e, :q, :q! · :w opens Save game. :e opens Load game. :q warns about unsaved progress. :q! starts a new game without saving.',
     ':history · Browse commands. Use S1 :history or G1 :history for one recipient. Add clear to erase that history.',
-    'Up and Down after S1 or G1 recall only that recipient’s orders. Escape or Enter on an incomplete command · Go back one command level or restore your draft while browsing history.',
+    'Up and Down after S1 or G1 recall only that recipient’s orders. Enter on an incomplete command · Go back one command level or restore your draft while browsing history.',
     'Space after a ship or command · Show available aliases. S1 [H]42 travels to hex 42. S1 [F] opens Fire Full Target. S1 [F]C1 fires at contact C1.',
     ':[A]lias · List aliases. S1NTT :alias F saves NTT without issuing it. S1 F uses it. :alias [R]emove F deletes it.',
     'Tab / Shift+Tab · Cycle choices. Space accepts one.',
-    'Enter · Execute if ready, then go back one level. Shift+Enter queues an order and clears the input. An idle queue waits for Execute. Use S1NQ1E for navigation or S1WQ1E for weapons. Shift+Escape or a quick double Escape clears without executing.',
+    'Enter · Execute if ready, then go back one level. Shift+Enter queues an order and clears the input. An idle queue waits for Execute. Use S1NQ1E for navigation or S1WQ1E for weapons. Shift+Escape clears without executing. With Insert mode disabled, double Escape clears.',
     'Double Space · Keep the draft and choose another ship or group. Enter switches. Escape cancels.',
   ])
   return guide

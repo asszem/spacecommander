@@ -1,3 +1,4 @@
+import { modeBrowser } from './mode-browser'
 import { vectorBrowser } from './vector-browser'
 import { soundBrowser } from './sound-browser'
 import { commanderBrowser } from './commander-browser'
@@ -101,6 +102,8 @@ try {
   assert.deepEqual(await values(), [])
   await setupBrowser(page)
   await mouseBrowser(page)
+  await modeBrowser(page)
+  await page.click('#execute')
   assert.equal(await page.title(), 'Vim Commander')
   assert.equal(await page.locator('header strong').innerText(), 'Vim Commander')
   await input.waitFor()
@@ -1653,7 +1656,7 @@ try {
   // Start the next scenario with a clean sandbox in this isolated browser context.
   await page.evaluate(() => {
     for (const key of Object.keys(localStorage))
-      if (key.startsWith('space-commander.')) localStorage.removeItem(key)
+      if (key.startsWith('space-commander.') && key !== 'space-commander.insert-mode.v1') localStorage.removeItem(key)
   })
   await page.reload()
   assert.equal(await savedModel(), null)

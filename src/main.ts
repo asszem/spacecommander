@@ -3,6 +3,7 @@ import { soundControl } from './ui/sound'
 import { advanceBattle } from './ai/commander'
 import { commitOrders } from './commands/submission'
 import { inspect, showCommanders } from './ui/commanders'
+import { VisualMode, moveCursor } from './ui/visualMode'
 import { vimCommand } from './ui/vimCommand'
 import { advanceRipples, fadingGrid, advanceGridLights, resetGridLights, rippleGrid } from './rendering/grid'
 import { mouseRedirect } from './ui/mouseRedirect'
@@ -80,10 +81,35 @@ function showSpeed() {
     button.setAttribute('aria-pressed', String(+button.value === ms))
   speed.title = 'Game speed ' + Number((match.tickMs / ms).toFixed(3)) + '×'
 }
+let visual: VisualMode | undefined
+let mapCursor: VisualMode | undefined
+let insertEnabled = true
+let pendingJ: number | undefined
+function placeholder() {
+  const hint = direct ? 'Order ' + direct + ' or type Close…' : 'Type an order…'
+  return visual ? 'Visual mode' : insertEnabled ? 'Insert mode · ' + hint : hint
+}
+function changeMode(next?: VisualMode, draft = '') {
+  if (next && mapCursor) next.cursor = mapCursor.cursor
+  if (next) mapCursor = next
+  visual = next
+  pendingJ = undefined
+  input.placeholder = placeholder()
+  input.value = draft
+  lastResult = ''
+  commandBack.reset()
+  input.dispatchEvent(new Event('input'))
+}
 const preserve = el('preserve-command')
 const assistant = el('show-assistant')
 function setCommandOption(option: CommandOption, enabled: boolean) {
   el(option).setAttribute('aria-checked', String(enabled))
+  if (option === 'insert-mode') {
+    insertEnabled = enabled
+    if (run) mapCursor = enabled ? new VisualMode(run, '') : undefined
+    if (!enabled && visual) changeMode(undefined, visual.draft)
+    if (!input.readOnly) input.placeholder = placeholder()
+  }
   if (option === 'allow-mouse') document.body.classList.toggle(option, enabled)
   if (option === 'show-assistant') el('hint').classList.toggle('hide-assistant', !enabled)
 }
@@ -131,7 +157,10 @@ function resetInput(channel = '') {
   direct = channel
   chat.classList.toggle('direct', !!direct)
   el('channel').textContent = direct ? 'Direct Comm Channel' : 'Crew channel'
-  input.placeholder = direct ? 'Order ' + direct + ' or type Close…' : 'Type an order…'
+  visual = undefined
+  mapCursor = insertEnabled && !input.readOnly ? new VisualMode(run, '') : undefined
+  pendingJ = undefined
+  input.placeholder = placeholder()
   commandHistory?.finish()
   commandHistory = commandsFor(run.active)
   target.clear()
@@ -169,7 +198,7 @@ function protectHuman() {
   if (spectator) return
   if (run.player.control === 'ai') return
   run.crew.human = {
-    draft: picker?.draft ?? input.value, channel: direct,
+    draft: visual?.draft ?? picker?.draft ?? input.value, channel: direct,
     alerts: [...bindings].map(([ref, report]) => [ref, report?.at ?? -1]),
   }
 }
@@ -299,6 +328,7 @@ function renderChat(latest = false) {
       time,
       (ref) => {
         if (run.crew !== crew || input.readOnly) return
+        if (visual) changeMode()
         picker = undefined
         input.value = ref + ' '
         input.dispatchEvent(new Event('input'))
@@ -325,7 +355,7 @@ function renderChat(latest = false) {
   }
 }
 function boardPreview() {
-  if (input.readOnly) return preview
+  if (input.readOnly || visual) return preview
   return showHexes || (!direct && hexPrefix.test(input.value)) ? { ...preview, overlay: true } : preview
 }
 const kavics = el('kavics')
@@ -358,6 +388,7 @@ function paint() {
     Boolean(portraitIndex),
     editor,
     spectator,
+    mapCursor && { cell: mapCursor.cursor, subtle: !visual },
   )
   if (!editor && spectator && spectatorPoint && hover) {
     const ship = boardEntity(run, spectatorPoint, hover)?.ship
@@ -373,7 +404,7 @@ function readCommand(value: string): Preview {
   const history = historyCommand(run, value, direct)
   if (history) {
     const text = value.trim() === ':'
-      ? ':history shows orders. :alias lists aliases. :w saves, :e opens a game and :q asks to quit. :q! starts a new game without saving.'
+      ? ':history shows orders. :alias lists aliases. :source restarts the scenario. :w saves, :e opens a game and :q asks to quit. :q! starts a new game without saving.'
       : (history.clear ? 'Clear' : 'Show') + ' command history for ' + (history.scope ?? run.player.name) + '.'
     return { text, note: text, recognized: value, commandOptions: { address: '', options: [history.completion.trim()] } }
   }
@@ -427,13 +458,32 @@ function interpret() {
     paint()
     return
   }
+  if (visual) {
+    const { lock, matches } = visual.lookup(run, input.value)
+    if (lock && lock.p !== visual.cursor) {
+      visual.cursor = lock.p
+      rippleGrid(lock.p, true)
+    }
+    const text = lock ? lock.id + ' locked. Press Enter to select it or i to resume your draft.'
+      : input.value ? matches.length ? 'Keep typing to choose ' + matches.map(m => m.id).join(', ') + '.' : 'No match. Press Escape to clear your search.'
+      : 'Move with h, j, k, l or type an ID or name. Press i to resume your draft.'
+    preview = { text, commandOptions: { address: '', options: [] } }
+    mapped = []
+    showSelection(el('orders'), run, lock?.id.startsWith('S') ? [lock.id] : [], lock?.id.startsWith('O') ? lock.id : undefined)
+    paintInput()
+    showHint(el('hint'), run, preview, '', [], 0, text)
+    const label = el('hint').querySelector('.command-preview')
+    if (label) label.textContent = 'Visual mode' + (lock ? ' · ' + lock.id : '')
+    paint()
+    return
+  }
   const recipients = picker ?? recipientPicker(run, input.value, direct)
   const draftLabel = el('switch-draft')
   if (draftLabel.hidden === !!picker) {
     draftLabel.hidden = !picker
     draftLabel.textContent = picker?.draft ?? ''
     if (picker) tintIds(draftLabel, true)
-    input.placeholder = picker ? 'Ship or group…' : direct ? 'Order ' + direct + ' or type Close…' : 'Type an order…'
+    input.placeholder = picker ? 'Ship or group…' : placeholder()
   }
   if (picker) {
     showSelection(el('orders'), run, picker.current)
@@ -613,6 +663,19 @@ function submit(value: string, clicked = false, queue = false) {
   }
   input.focus()
   cycle = []
+  if (visual && clicked) changeMode(undefined, visual.draft)
+  if (visual) {
+    const { lock } = visual.lookup(run, value)
+    if (lock) {
+      if (direct) {
+        resetInput()
+        renderChat(true)
+      }
+      if (mapCursor) mapCursor.cursor = lock.p
+      changeMode(undefined, lock.id)
+    }
+    return
+  }
   const vim = !clicked && vimCommand(value)
   if (vim) {
     input.value = ''
@@ -760,14 +823,22 @@ function submit(value: string, clicked = false, queue = false) {
     refresh()
   }
 }
-input.onblur = () => { lastEscape = undefined }
+input.onblur = () => { lastEscape = pendingJ = undefined }
 input.oninput = (event) => {
   if (input.readOnly) {
     input.value = run.crew.commander?.draft ?? ''
     return
   }
   lastEscape = undefined
+  const previousJ = pendingJ
+  pendingJ = undefined
   if (picker) return interpret()
+  if (insertEnabled && !visual && event instanceof InputEvent && !event.isComposing && event.inputType === 'insertText') {
+    const end = input.selectionStart ?? 0
+    if (event.data === 'j') pendingJ = end
+    if (event.data === 'k' && previousJ === end - 1 && input.value.slice(end - 2, end) === 'jk')
+      return changeMode(new VisualMode(run, input.value.slice(0, end - 2) + input.value.slice(end)))
+  }
   if (resultDraft) {
     inspected = []
     lastResult = ''
@@ -801,7 +872,11 @@ window.addEventListener('keydown', (e) => {
   e.preventDefault()
   e.stopPropagation()
   if (e.repeat) return
-  const clear = e.shiftKey || (lastEscape !== undefined && e.timeStamp - lastEscape <= controls.doubleEscapeMs)
+  if (insertEnabled && !picker && !e.shiftKey && (visual || !input.value)) {
+    changeMode(visual ?? new VisualMode(run, input.value))
+    return
+  }
+  const clear = e.shiftKey || (!insertEnabled && lastEscape !== undefined && e.timeStamp - lastEscape <= controls.doubleEscapeMs)
   cycle = []
   if (clear || picker) {
     input.value = clear ? '' : picker!.draft
@@ -822,10 +897,59 @@ window.addEventListener('keydown', (e) => {
   lastEscape = clear ? undefined : e.timeStamp
 }, true)
 
+function mapKey(e: KeyboardEvent) {
+  if (!mapCursor || picker || e.shiftKey) return false
+  const digit = /^Numpad([1-9])$/.exec(e.code)?.[1]
+  const movement = visual && /^[hjkl]$/.test(e.key) && (!input.value || /^[sco]\d+$/i.test(input.value))
+  if (!digit && !movement) return false
+  // Drafts and direct channels retain the existing plotting and aiming controls.
+  if (!visual && (direct || input.value)) return false
+  e.preventDefault()
+  const map = mapCursor
+  if (digit === '5') {
+    if (!e.repeat) {
+      const { lock } = map.lookup(run, input.value)
+      if (lock) {
+        rippleGrid(lock.p, true)
+        if (visual) submit(input.value)
+        else selectEntity(lock.id)
+      }
+    }
+    return true
+  }
+  input.value = ''
+  const next = moveCursor(map.cursor, digit ?? e.key)
+  if (next !== map.cursor) {
+    map.cursor = next
+    rippleGrid(next, !!map.lookup(run, '').lock)
+  }
+  interpret()
+  return true
+}
+
 input.onkeydown = (e) => {
   if (input.readOnly) return
   lastEscape = undefined
   if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return
+  if (e.key !== 'k') pendingJ = undefined
+  if (mapKey(e)) return
+  if (visual) {
+    if (e.key === 'Enter') {
+      e.preventDefault()
+      if (!e.repeat) submit(input.value)
+    } else if (e.key === 'i' && (!input.value || !visual.lookup(run, input.value + 'i').matches.length)) {
+      e.preventDefault()
+      changeMode(undefined, visual.draft)
+    } else if (e.key === 'Tab') {
+      e.preventDefault()
+      const { lock } = visual.lookup(run, input.value)
+      if (lock) {
+        input.value = lock.id
+        interpret()
+      }
+    }
+    return
+  }
   const previousSpace = spaceDraft
   spaceDraft = undefined
   if (picker) {
@@ -883,6 +1007,7 @@ input.onkeydown = (e) => {
   const scope = recall && !direct ? historySelector(input.value, true, run) : undefined
   if (!recall || (!commandHistory.browsing && !scope)) {
     const before = input.value
+    const previousCursor = preview.cursor
     const result = target.move(e, input, preview, run)
     if (result !== undefined) {
       commandHistory.finish()
@@ -891,6 +1016,8 @@ input.onkeydown = (e) => {
         if (direct) input.value = withoutAddress(input.value)
         commandBack.remember(before, input.value, run, direct)
         interpret()
+        if (insertEnabled && preview.cursor && preview.cursor !== previousCursor)
+          rippleGrid(preview.cursor, !!boardEntity(run, preview.cursor, preview.cursor))
       }
       return
     }
@@ -958,7 +1085,7 @@ el('new').onclick = () => {
 }
 mouseRedirect(canvas, input, menu)
 function selectEntity(id: string) {
-  if (input.readOnly || direct || picker || !menu.hidden) return false
+  if (visual || input.readOnly || direct || picker || !menu.hidden) return false
   const draft = input.value.trim()
   if (draft && !/^(?:s(?:hip)?|c|o(?:bject)?)[ -]*\d+$/i.test(draft) && !preview.asteroidId) return false
   if (input.value !== id) {
@@ -1042,6 +1169,18 @@ canvas.onclick = (e) => {
   if (!p) return
   if (setup.active) return
   if (input.readOnly) return
+  if (mapCursor) {
+    mapCursor.cursor = p
+    input.focus({ preventScroll: true })
+    if (visual) {
+      input.value = ''
+      const hit = boardEntity(run, boardPoint(e), p)
+      if (hit?.ship) submit(hit.id)
+      else interpret()
+      return
+    }
+    paint()
+  }
   if (preview.fireHexes) {
     if (preview.fireHexes.has(p.i)) {
       setFireHex(input, p.i)
@@ -1081,6 +1220,7 @@ canvas.onclick = (e) => {
   input.focus()
 }
 const fileDialogOpen = gameFiles(portraits.length, () => encodeGame(run, {
+  insertMode: insertEnabled,
   allowMouse: document.body.classList.contains('allow-mouse'),
   assistant: assistant.getAttribute('aria-checked') === 'true',
   preserve: preserve.getAttribute('aria-checked') === 'true',
@@ -1093,6 +1233,7 @@ const fileDialogOpen = gameFiles(portraits.length, () => encodeGame(run, {
   const { settings } = data
   for (const owner of run.crews.keys())
     if (!data.run.crews.has(owner)) commandsFor(owner).clear()
+  setCommandOption('insert-mode', settings.insertMode ?? true)
   setCommandOption('allow-mouse', settings.allowMouse ?? false)
   setCommandOption('preserve-command', settings.preserve)
   setCommandOption('show-assistant', settings.assistant ?? true)
@@ -1101,6 +1242,7 @@ const fileDialogOpen = gameFiles(portraits.length, () => encodeGame(run, {
   restart(data.run.layout, data.run, settings.channel)
   fraction = settings.fraction
   for (const history of data.histories) commandsFor(history.owner).restore(history)
+  commandPreference('insert-mode', add, settings.insertMode ?? true)
   commandPreference('allow-mouse', add, settings.allowMouse ?? false)
   commandPreference('preserve-command', add, settings.preserve)
   commandPreference('show-assistant', add, settings.assistant ?? true)
@@ -1202,6 +1344,7 @@ Object.assign(window, {
   },
   render_game_to_text: () =>
     JSON.stringify({
+      mode: visual ? 'visual' : insertEnabled ? 'insert' : 'classic',
       fadingGrid: fadingGrid(),
       phase: run.paused ? 'paused' : 'running',
       time: run.now,
@@ -1236,7 +1379,7 @@ Object.assign(window, {
               held: u.held,
             },
       ),
-      cursor: preview.cursor?.i,
+      cursor: preview.cursor?.i ?? mapCursor?.cursor.i,
       groupRoutes: preview.memberPreviews?.map((member) => member.route?.map((cell) => cell.i)),
       patrolRoute: preview.waypoints && preview.route?.map((cell) => cell.i),
       preview: preview.text,
