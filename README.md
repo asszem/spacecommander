@@ -9,7 +9,7 @@ npm run dev
 
 ## Watch a battle
 
-Open **Game Setup**, choose **New Game**, place one ship per player and switch each brain to a robot. Select **Ready**, then **Resume**. Click a name above chat to watch that commander type. Use **Alt+P** to reach the player buttons by keyboard. **Inspector** shows the current plan. Click the robot to take over, then click the brain to hand control back.
+Open **Game Setup**, choose **New Game**, place one ship per player and switch each brain to a robot. Select **Resume**. Click a name above chat to watch that commander type. Use **Alt+P** to reach the player buttons by keyboard. **Inspector** shows the current plan. Click the robot to take over, then click the brain to hand control back.
 
 For a reproducible four-player match, run `npm run ai:simulate -- --seed 42 --save /tmp/four_sc-save.json`. Open the resulting file with **Load game** and resume. See [AI matches](docs/ai-matches.md) for settings, timing, batch results and limitations.
 
@@ -33,9 +33,9 @@ In **Fleet composition**, enter a count under **All players** to fill P1–P4, o
 
 Set defaults in `configuration/match.json` under `scenario.types` with `name`, `count`, `energy`, `maxCharge`, `hull` and `shield`. VC6 codes include hull and shield capacities. VC4 codes store shared counts. VC5 codes preserve individual counts in player order. VC3 replays the original Scout, Frigate, Destroyer and Cruiser lineup. VC1 and VC2 codes replay their original fleets with a 20-point laser limit. The editor uses current fleet defaults for those older codes.
 
-**Clear board** empties the board while keeping player settings. **Copy seed** copies the selected scenario code to the clipboard. Click the generated seed or use **×** to empty just the field. Paste it into **Seed** and press **Enter** or **Load seed** to restore starting positions, counts and generator settings on the same board size. Names, colors and AI modes stay local. **Modified** means manual placements differ from the seed. Use **Save game** to share edits or progress. The green glow moves from **Generate Scenario** to **Ready** when you add a ship or generate a fleet. **Preserve last command** is below the cards.
+**Clear board** empties the board while keeping player settings. **Copy seed** copies the selected scenario code to the clipboard. Click the generated seed or use **×** to empty just the field. Paste it into **Seed** and press **Enter** or **Load seed** to restore starting positions, counts and generator settings on the same board size. Names, colors and AI modes stay local. **Modified** means manual placements differ from the seed. Use **Save game** to share edits or progress. The green glow moves from **Generate Scenario** to **Resume** when you add a ship or generate a fleet. **Preserve last command** is below the cards.
 
-The four player slots start enabled with distinct colors. **Ready** or **Escape** returns to chat and leaves the game paused. Press **Shift+Space** to resume.
+The four player slots start enabled with distinct colors. **Resume** closes setup and starts play. **Escape** returns to chat and leaves the game paused. Press **Shift+Space** to resume.
 
 Each player sees their own S1 and other players’ ships as numbered contacts. Scout, Fighter, Frigate and Destroyer each have a shared silhouette. The circle color identifies the player. In guinea pig mode, a thick ring shows the same color around the portrait. Try `S1NFC1`, switch using the player buttons or `Player Anna`, then move Anna’s S1. Both crews continue operating on one shared clock. With multiple players, `Player Anna Maria rename` changes the active player’s name to Anna Maria. See the [command reference](docs/commands.md) for matching, privacy and shortcuts.
 

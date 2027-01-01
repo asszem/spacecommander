@@ -294,8 +294,7 @@ input {
   height: 13px;
   border-inline: 4px solid;
 }
-body:not(.editing-map) #execute[data-paused="true"],
-body.editing-map #setup:not(.needs-ships) #close-setup,
+#execute[data-paused="true"]:enabled,
 body.editing-map #setup.needs-ships #generate {
   color: #082035;
   background: #68ffbc;

@@ -8,13 +8,12 @@ export async function centeredGame(page: Page) {
   await page.locator('#ship-picker').getByRole('radio', {name:'Frigate'}).check()
   await page.locator('#roster button[aria-pressed]').first().click()
   await page.locator('canvas').press('Enter')
-  await page.click('#close-setup')
-  await page.click('#execute')
+  await page.getByRole('button', { name: 'Resume', exact: true }).click()
 }
 
 export async function setupBrowser(page: Page) {
   const checkGlow = async (empty: boolean) => {
-    for (const id of ['generate', 'close-setup']) {
+    for (const id of ['generate', 'execute']) {
       const glowing = await page.locator('#' + id).evaluate(el => getComputedStyle(el).boxShadow !== 'none')
       assert.equal(glowing, (id === 'generate') === empty)
     }
@@ -135,8 +134,7 @@ export async function setupBrowser(page: Page) {
   assert.equal(await page.locator('#included-types').isVisible(), false)
   await page.click('#generate')
   assert.equal((await state()).ships.length, 1)
-  await page.click('#close-setup')
-  await page.click('#execute')
+  await page.getByRole('button', { name: 'Resume', exact: true }).click()
   assert.equal((await state()).phase, 'running')
   await page.click('#players')
   if (await fighter.isHidden()) await page.click('#scenario-options')
@@ -182,8 +180,8 @@ export async function setupBrowser(page: Page) {
   assert.deepEqual((await state()).players, generated.players)
   assert.ok(await page.locator('#setup-tools').evaluate(el => el.scrollHeight <= el.clientHeight))
   await page.getByRole('button', { name: 'Back to setup' }).click()
-  await page.click('#close-setup')
-  await page.click('#execute')
+  assert.ok(await page.locator('#execute').isDisabled())
+  await page.keyboard.press('Escape')
   assert.equal((await state()).phase, 'paused')
   await page.click('#players')
   await page.click('#new')
@@ -197,7 +195,7 @@ export async function setupBrowser(page: Page) {
   const avatars = await cards.locator('img').evaluateAll(nodes => nodes.map(node => (node as HTMLImageElement).src))
   assert.equal(new Set(avatars).size, 4)
   assert.match(avatars[0], /pig2/)
-  assert.equal(await page.locator('#close-setup').innerText(), 'Ready')
+  assert.equal(await page.getByRole('button', { name: 'Ready', exact: true }).count(), 0)
   assert.deepEqual(
     await cards
       .locator('input[type=text]')
@@ -207,11 +205,6 @@ export async function setupBrowser(page: Page) {
   assert.equal(await cards.locator('.swatch[aria-expanded=false]').count(), 4)
   assert.equal(await page.locator('#setup input[type=color]').count(), 0)
   assert.doesNotMatch(await page.innerText('#setup'), /Game Setup|Paused/)
-  assert.ok(await page.locator('#close-setup').evaluate(button => {
-    const panel = button.closest('#setup')!.getBoundingClientRect()
-    const ready = button.getBoundingClientRect()
-    return Math.abs(ready.left + ready.right - panel.left - panel.right) < 2
-  }))
   const first = cards.first()
   const second = cards.nth(1)
   const selected = second.locator('button[aria-pressed]')
@@ -344,7 +337,7 @@ export async function setupBrowser(page: Page) {
   await page.setViewportSize({ width: 1024, height: 600 })
   assert.ok(await page.locator('#setup').evaluate((node) => node.scrollWidth <= node.clientWidth))
   await page.screenshot({ path: '/tmp/011-narrow.png' })
-  await page.click('#close-setup')
+  await page.keyboard.press('Escape')
   assert.deepEqual((await state()).ships.map((s: { id: string }) => s.id), ['S6', 'C1', 'C2'])
   await page.setViewportSize(size)
   await page.reload()

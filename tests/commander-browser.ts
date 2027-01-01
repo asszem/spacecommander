@@ -41,10 +41,10 @@ export async function commanderBrowser(page: Page, url: string) {
   assert.deepEqual((await state()).ships[0].queue, [])
   await page.keyboard.press('Alt+h')
   assert.ok((await state()).overlay > 0)
-  const glowing = () => page.evaluate(() => ['execute', 'close-setup'].filter(id =>
+  const glowing = () => page.evaluate(() => ['execute'].filter(id =>
     getComputedStyle(document.getElementById(id)!).boxShadow.includes('rgb(83, 237, 172)')))
   await page.click('#players')
-  assert.deepEqual(await glowing(), ['close-setup'])
+  assert.deepEqual(await glowing(), ['execute'])
   for (const button of await page.locator('#roster .control-mode').all()) await button.press('Space')
   assert.equal(await page.locator('#roster [aria-pressed=true]').count(), 0)
   await page.keyboard.press('Escape')
@@ -166,7 +166,7 @@ export async function commanderBrowser(page: Page, url: string) {
   assert.equal(await page.locator('#fleets button:disabled').count(), 0)
   await page.click('#players')
   await page.click('#new')
-  await page.click('#close-setup')
+  await page.keyboard.press('Escape')
   assert.equal(await page.locator('#fleets button:disabled').count(), 4)
   await page.click('#spectator')
   await names.first().click()
@@ -174,6 +174,6 @@ export async function commanderBrowser(page: Page, url: string) {
   await page.click('#players')
   await page.locator('#roster button[aria-pressed]').first().click()
   await page.locator('canvas').press('Enter')
-  await page.click('#close-setup')
+  await page.keyboard.press('Escape')
   assert.ok(await names.first().isEnabled())
 }

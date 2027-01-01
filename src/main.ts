@@ -232,13 +232,15 @@ function changePlayer(id: number) {
   input.focus()
 }
 const setup = playerControls(() => run, () => pause(true, ''), () => {
+  updatePlayback()
   updateShipColors(run)
   paint()
   save(run.layout, add)
   saveProgress(run, add)
-}, () => {
+}, (resume) => {
   if (direct && !channelSender(run, direct)) resetInput()
   prepareCrews()
+  if (resume) return pause(false)
   run.crew.history.push({
     sender: firstOfficer,
     ack: !run.ships.length
@@ -486,6 +488,17 @@ function interpret() {
   showHint(el('hint'), run, preview, expanded, cycle, index, waiting ? 'Awaiting reply…' : lastResult, enterAction())
   paint()
 }
+function updatePlayback() {
+  const action = !run.paused ? 'Pause' : run.awaitingStart && !setup.active ? 'START!' : 'Resume'
+  el('playback-action').textContent = action
+  execute.classList.toggle('awaiting-start', run.awaitingStart)
+  execute.dataset.paused = String(run.paused)
+  document.body.classList.toggle('paused', run.paused)
+  execute.disabled = setup.active && !run.ships.length
+  execute.title = setup.active
+    ? execute.disabled ? 'Add a ship to resume' : 'Resume'
+    : run.paused ? action + ' (Shift+Space or E then Enter)' : 'Pause (Shift+Space)'
+}
 function refresh() {
   if (direct && !channelSender(run, direct)) resetInput()
   updateShipColors(run)
@@ -493,12 +506,7 @@ function refresh() {
   showCommanders(run, watch, toggleControl, spectator)
   const latest = run.events.length > 0
   prepareCrews()
-  const action = !run.paused ? 'Pause' : run.awaitingStart ? 'START!' : 'Resume'
-  el('playback-action').textContent = action
-  execute.classList.toggle('awaiting-start', run.awaitingStart)
-  execute.dataset.paused = String(run.paused)
-  document.body.classList.toggle('paused', run.paused)
-  execute.title = run.paused ? action + ' (Shift+Space or E then Enter)' : 'Pause (Shift+Space)'
+  updatePlayback()
   interpret()
   renderChat(latest)
 }
@@ -761,36 +769,41 @@ input.oninput = (event) => {
   cycle = []
   interpret()
 }
+// Handle Escape before document shortcuts can blur the command field.
+window.addEventListener('keydown', (e) => {
+  if (e.target !== input || input.readOnly || e.key !== 'Escape') return
+  if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return
+  spaceDraft = undefined
+  e.preventDefault()
+  e.stopPropagation()
+  if (e.repeat) return
+  const clear = e.shiftKey || (lastEscape !== undefined && e.timeStamp - lastEscape <= controls.doubleEscapeMs)
+  cycle = []
+  if (clear || picker) {
+    input.value = clear ? '' : picker!.draft
+    picker = undefined
+    inspected = []
+    lastResult = ''
+    input.dispatchEvent(new Event('input'))
+  } else if (input.value) {
+    // Escape edits the recalled order. Enter can still dismiss a legacy history entry.
+    if (commandHistory.browsing) commandHistory.finish()
+    backOneLevel()
+  } else if (inspected.length || lastResult) {
+    lastResult = ''
+    inspected = []
+    interpret()
+  }
+  // Back and picker cancellation dispatch input synchronously, resetting the timestamp.
+  lastEscape = clear ? undefined : e.timeStamp
+}, true)
+
 input.onkeydown = (e) => {
   if (input.readOnly) return
-  if (e.key !== 'Escape') lastEscape = undefined
+  lastEscape = undefined
   if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return
   const previousSpace = spaceDraft
   spaceDraft = undefined
-  if (e.key === 'Escape') {
-    e.preventDefault()
-    if (e.repeat) return
-    const clear = e.shiftKey || (lastEscape !== undefined && e.timeStamp - lastEscape <= controls.doubleEscapeMs)
-    cycle = []
-    if (clear || picker) {
-      input.value = clear ? '' : picker!.draft
-      picker = undefined
-      inspected = []
-      lastResult = ''
-      input.dispatchEvent(new Event('input'))
-    } else if (input.value) {
-      // Escape edits the recalled order. Enter can still dismiss a legacy history entry.
-      if (commandHistory.browsing) commandHistory.finish()
-      backOneLevel()
-    } else if (inspected.length || lastResult) {
-      lastResult = ''
-      inspected = []
-      interpret()
-    }
-    // Back and picker cancellation dispatch input synchronously, resetting the timestamp.
-    lastEscape = clear ? undefined : e.timeStamp
-    return
-  }
   if (picker) {
     if (e.key === 'Tab') {
       e.preventDefault()
@@ -895,7 +908,7 @@ input.form!.onsubmit = (e) => {
   e.preventDefault()
   submit(input.value)
 }
-execute.onclick = () => pause(!run.paused)
+execute.onclick = () => setup.active ? setup.resume() : pause(!run.paused)
 el('restart').onclick = () => {
   setup.dismiss()
   restartPaused(run.layout)

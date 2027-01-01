@@ -41,7 +41,7 @@ export function playerControls(
   current: () => Run,
   pause: () => void,
   edited: () => void,
-  closed: () => void,
+  closed: (resume: boolean) => void,
   paint: () => void,
   toggle: (owner: number) => void,
   replace: (layout: Layout) => void,
@@ -52,7 +52,7 @@ export function playerControls(
   const error = panel.querySelector<HTMLElement>('[role=alert]')!
   const rock = panel.querySelector<HTMLButtonElement>('#asteroids')!
   const board = setupBoard(current, paint, place)
-  const header = document.querySelector('header')!
+  const inactiveControls = document.querySelectorAll<HTMLElement>('header #speed, header .game-actions')
   let owner: number | null | undefined
 
   function update() {
@@ -181,7 +181,7 @@ export function playerControls(
     pause()
     panel.hidden = false
     document.body.classList.add('editing-map')
-    header.inert = true
+    for (const control of inactiveControls) control.inert = true
     button.setAttribute('aria-expanded', 'true')
     owner = undefined
     board.setActive(true)
@@ -192,7 +192,7 @@ export function playerControls(
     panel.focus({ preventScroll: true })
     panel.querySelector('#setup-tools')!.scrollTop = 0
   }
-  function close() {
+  function close(resume = false) {
     if (panel.hidden) return
     const invalid = list.querySelector<HTMLInputElement>('.invalid input[type=text]')
     if (invalid) {
@@ -201,17 +201,16 @@ export function playerControls(
       return
     }
     dismiss()
-    closed()
+    closed(resume)
   }
   function dismiss() {
     board.setActive(false)
     panel.hidden = true
-    header.inert = false
+    for (const control of inactiveControls) control.inert = false
     button.setAttribute('aria-expanded', 'false')
     document.body.classList.remove('editing-map')
   }
   button.onclick = open
-  panel.querySelector<HTMLButtonElement>('#close-setup')!.onclick = close
   window.addEventListener('keydown', (e) => {
     if (!panel.hidden && !document.querySelector('dialog[open]') && e.key === 'Escape' && !e.isComposing) {
       e.preventDefault()
@@ -220,7 +219,7 @@ export function playerControls(
     }
   })
   return {
-    open, dismiss,
+    open, dismiss, resume: () => close(true),
     get preview() { return { ...board.preview(owner), type: scenario.selected.name } },
     get active() {
       return !panel.hidden

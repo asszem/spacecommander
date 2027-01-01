@@ -280,7 +280,7 @@ export async function laserBrowser(page: Page) {
   await page.evaluate(() => Reflect.get(window, 'advanceTime')(60000))
   assert.deepEqual((await state()).ships, frozen.ships)
   assert.equal((await state()).time, frozen.time)
-  await page.click('#close-setup')
+  await page.keyboard.press('Escape')
   await input.press('Shift+Space')
   await page.evaluate(() => Reflect.get(window, 'advanceTime')(18000))
   await input.press('Shift+Space')

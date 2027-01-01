@@ -16,7 +16,8 @@
   min-height: 0;
   height: 100%;
 }
-.editing-map header > :not(.game-actions),
+.editing-map .brand,
+.editing-map #speed,
 .editing-map .game-actions > :not(#players) {
   opacity: .35;
 }
@@ -25,19 +26,6 @@
   border-color: var(--cyan);
   color: var(--cyan);
   box-shadow: 0 0 12px #55e8fd40;
-}
-.setup-actions {
-  display: flex;
-  justify-content: center;
-  padding: 6px 10px;
-  border-bottom: 1px solid var(--line);
-}
-#close-setup {
-  background: var(--cyan);
-  color: #082035;
-  padding: 5px 24px;
-  font-weight: 750;
-  font-size: 15px;
 }
 #setup-tools {
   padding: 6px 10px;
@@ -330,8 +318,6 @@
 }
 @media (max-height: 700px) {
   #setup { --section-gap: 5px; }
-  .setup-actions { padding-block: 3px; }
-  #close-setup { padding-block: 2px; font-size: 13px; }
   #setup-help { padding-block: 3px; }
   #scenario .scenario-row { margin-bottom: 3px; }
   #scenario .scenario-row button { min-height: 25px; padding-block: 2px; }

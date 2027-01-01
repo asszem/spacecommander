@@ -206,3 +206,7 @@ For each trial, record the plan version, setup, exact orders, expected outcome, 
 **0.1.1** · Removed head-on exchanges. Patrols use a passing route or wait for clearance.
 
 **0.1.2** · Recorded the continuous sandbox’s concurrent navigation, turning and single-shot laser rules.
+
+## Future spectator commentary
+
+Consider emitting simulation events for noteworthy captain decisions and developing threats, such as a group focusing fire or a tracking ship nearing enough charge for a lethal shot. Let the commentator select highlights and keep routine command acknowledgments in crew chat.
