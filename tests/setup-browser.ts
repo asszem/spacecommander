@@ -362,6 +362,7 @@ export async function setupBrowser(page: Page) {
   const objectTrail = page.locator('#hint .command-preview .trail-item')
   assert.deepEqual(await objectTrail.allTextContents(), ['Object'])
   await input.press('Tab')
+  await input.press('Space')
   const asteroid = await input.inputValue()
   assert.match(asteroid, /^O\d+$/)
   assert.deepEqual(await objectTrail.allTextContents(), ['Object', asteroid])

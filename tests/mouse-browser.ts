@@ -83,6 +83,8 @@ export async function mouseBrowser(page: Page) {
   await page.evaluate(() => Reflect.get(window, 'advanceTime')(2000))
   const frozen = await image()
   await board.hover({ position: { x: 120, y: 120 } })
+  // Compare the settled grid with the crosshair back at its original hex.
+  await board.hover()
   await page.evaluate(() => Reflect.get(window, 'advanceTime')(2000))
   assert.ok(await image() === frozen, 'paused grid settles after the ripple')
   const paused = await board.evaluate((canvas: HTMLCanvasElement) => {

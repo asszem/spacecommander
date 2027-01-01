@@ -158,6 +158,7 @@ export function showHint(
   } else if (!command.hasChildNodes() && action === 'execute') {
     command.textContent = input.trim() || 'Hex numbers'
   }
+  if (cycle.length) action = undefined
   updateReadyBadge(action === 'execute')
   if (action && action !== 'execute') {
     const hint = document.createElement('span')
@@ -186,7 +187,9 @@ export function showHint(
   if (offset > bottom) chat.style.setProperty('--chat-space', (offset - bottom) + 'px')
   const position = following ? Math.max(offset, bottom) : offset
   if (chat.scrollTop !== position) chat.scrollTop = position
-  if (cycle.length) suggestions.scrollTop = suggestions.scrollHeight
+  const current = suggestions.querySelector<HTMLElement>('[aria-current]')
+  if (current && suggestions.scrollHeight > suggestions.clientHeight)
+    suggestions.scrollTop = current.getBoundingClientRect().top - suggestions.getBoundingClientRect().top - 4
   command.scrollTop = command.scrollHeight
 }
 
@@ -204,6 +207,7 @@ function renderHint(
     })
   }
   function part(kind: string, text?: string, choice?: Choice) {
+    if (cycle.length && !choice && kind !== 'recognized') return
     if (kind === 'note') {
       const queueable = !result && !preview.path?.startsWith('!') &&
         (!preview.policy || preview.policy === 'After group orders') &&
@@ -236,7 +240,7 @@ function renderHint(
     else {
       if (kind === 'recognized' && !choice) {
         const label = text.replace(/(^!?|, )(Ship|Group)(?=\d)/g, (_, prefix, kind) => prefix + kind[0])
-        drawTrail(span, steps ?? simpleTrail(label), highlighted)
+        drawTrail(span, steps ?? simpleTrail(label))
       }
       if (choice) markShortcut(span, text, choice, run.paused)
       if (choice && /^[SGC]\d+/i.test(choice.label)) {
@@ -245,6 +249,7 @@ function renderHint(
         if (/^[SG]/i.test(choice.label)) key.classList.add('id-shortcut')
       } else if (choice || kind !== 'recognized') tintIds(span)
     }
+    if (choice && choice === cycle[index]) span.setAttribute('aria-current', 'true')
     if (kind === 'recognized') rows.command.append(span)
     else if (kind === 'note') rows.details.append(span)
     else rows.suggestions.append(span)
@@ -268,11 +273,22 @@ function renderHint(
   const navigation = result ? undefined : navigationDetails(run, preview)
   const steps = preview.quick?.options ? undefined : previewTrail(run, preview, input)
   const travel = (preview.commit || preview.needsTravelPolicy) && steps?.[2]?.label === 'Travel' && steps[3]?.label === 'Direction'
-  // Tab can keep cycling the parent while the hint shows the selected item’s actions.
-  const selectingOrder = !!cycle.length && (!!travel ||
-    (preview.queueIndex !== undefined && /^(?:(?:s\d+nq)?\d+|next)$/i.test(cycle[index].label)))
-  const path = preview.path ?? ''
-  const highlighted = cycle[index]?.label
+  if (cycle.length) {
+    const current = cycle[index]
+    const note = document.createElement('span')
+    note.className = 'note'
+    const explanation = explainChoice(current.label, preview)
+    chatText(note, 'Press Space to choose ' + current.label + '.' + (explanation ? '\n' + explanation : ''), true)
+    rows.details.append(note)
+    const limit = cycle.length > 16 && !current.topic ? 8 : cycle.length
+    const start = Math.max(0, Math.min(index - 3, cycle.length - limit))
+    for (const option of cycle.slice(start, start + limit))
+      part('missing', option.label, option)
+    const keys = document.createElement('span')
+    keys.className = 'suggestion key-hint'
+    keys.textContent = 'Tab Cycle · Space Accept · Esc Cancel'
+    rows.suggestions.append(keys)
+  }
   if (preview.recognized?.startsWith(':') && preview.completion) {
     part('recognized', preview.recognized)
     part('note', preview.text)
@@ -283,48 +299,20 @@ function renderHint(
     part('note', preview.commit ? 'Press Enter to save this alias.' : preview.text)
     return
   }
-  const trail = highlighted && path.endsWith(' ' + highlighted)
-    ? path.slice(0, -highlighted.length).trimEnd()
-    : path.split(' ').filter((token) => /^[SG]\d+$/i.test(token)).join(' ')
-  const next =
-    cycle.length && !selectingOrder
-      ? {
-          accepted: trail,
-          options: cycle,
-        }
-      : choices(run, input, preview)
-  // Keep the command visible while cycling names or IDs. Preserve the player's spelling.
+  const next = choices(run, input, preview)
   if (preview.quick?.options) part('recognized', aliasLabel)
   else if (steps) part('recognized', steps[0].label)
   else if (preview.contactChoices) part('recognized', 'Contact')
   else if (next.accepted && (next.options.length || !preview.path)) part('recognized', recognizedLabel(next.accepted))
   if (next.options.length) {
-    const count = next.options.length
-    const limit = count > 16 && !next.options[0].topic ? 8 : count
-    const start = cycle.length ? Math.max(0, Math.min(index - 3, count - limit)) : 0
-    next.options.slice(start, start + limit).forEach((choice, i) => {
-      const { label } = choice
-      if (label === preview.asteroidId) return
-      const selected = cycle.length && !selectingOrder && i + start === index
-      if (selected && !steps) {
-        const direction = short.indexOf(label.toLowerCase())
-        const display = choice.color || /^[GS]\d+ '/.test(label)
-          ? label
-          : /^[GS]\d+$/.test(label)
-            ? recognizedLabel(label).replace(/^(?:Group|Ship)\d+/, label)
-            : direction >= 0
-              ? commandCase(headings[direction])
-              : longForm(label)
-        part('recognized', display, choice)
-      } else if (!selected) part('missing', label, choice)
-      if (!preview.report?.weapon && label.toLowerCase() === 'wait') part('suggestion', waitHint)
-    })
-    if (cycle.length) {
-      part('suggestion', 'Tab Cycle, Space Accept')
-      part('note', selectingOrder || preview.asteroidId ? preview.text : explainChoice(cycle[index].label, preview))
-    } else {
-      part('note', result || (preview.quick || preview.asteroidChoices ? preview.text : undefined) || explainMenu(preview, next.accepted, next.options.map((o) => o.label)))
+    if (cycle.length) return
+    const limit = next.options.length > 16 && !next.options[0].topic ? 8 : next.options.length
+    for (const choice of next.options.slice(0, limit)) {
+      if (choice.label === preview.asteroidId) continue
+      part('missing', choice.label, choice)
+      if (!preview.report?.weapon && choice.label.toLowerCase() === 'wait') part('suggestion', waitHint)
     }
+    part('note', result || (preview.quick || preview.asteroidChoices ? preview.text : undefined) || explainMenu(preview, next.accepted, next.options.map(o => o.label)))
     return
   }
   if (!input.trim()) {

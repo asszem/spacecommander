@@ -11,19 +11,36 @@ export async function modeBrowser(page: Page) {
   assert.equal((await state()).phase, 'paused')
   assert.equal((await state()).time, 0)
   const board = page.locator('canvas')
-  const clickHex = async (index: number) => {
+  const pointHex = async (index: number, offset = 0) => {
     const rect = (await board.boundingBox())!
     const scale = Math.min((rect.width - 10) / width, (rect.height - 10) / height)
-    await page.mouse.click(
-      rect.x + rect.width / 2 + (cells[index].x - width / 2) * scale,
+    await page.mouse.move(
+      rect.x + rect.width / 2 + (cells[index].x - width / 2) * scale + offset,
       rect.y + rect.height / 2 + (cells[index].y - height / 2) * scale,
     )
+  }
+  const clickHex = async (index: number) => {
+    await pointHex(index)
+    await page.mouse.down()
+    await page.mouse.up()
   }
   const start = (await state()).cursor
   await clickHex(start + 1)
   assert.equal((await state()).cursor, start + 1)
   await input.pressSequentially('jk')
   assert.equal((await state()).cursor, start + 1)
+  await pointHex(start)
+  assert.equal((await state()).cursor, start)
+  assert.equal((await state()).mode, 'visual')
+  await input.press('l')
+  await pointHex(start, 1)
+  assert.equal((await state()).cursor, start)
+  await pointHex(start + 1)
+  await input.fill('S1')
+  assert.equal((await state()).cursor, start)
+  await pointHex(start + 1, 1)
+  assert.equal((await state()).cursor, start + 1)
+  assert.equal(await input.inputValue(), '')
   await clickHex(start - 1)
   await input.press('i')
   assert.equal((await state()).cursor, start - 1)
@@ -31,6 +48,24 @@ export async function modeBrowser(page: Page) {
   await clickHex(start)
   assert.equal((await state()).mode, 'insert')
   assert.equal(await input.inputValue(), 'S1')
+  await input.fill('S1NT')
+  await input.press('ArrowRight')
+  const plotted = await input.inputValue()
+  await input.pressSequentially('jk')
+  assert.equal((await state()).cursor, start + 1)
+  await input.press('i')
+  assert.equal(await input.inputValue(), plotted)
+  await pointHex(start - 2)
+  await page.mouse.move(0, 0)
+  await input.pressSequentially('jk')
+  assert.equal((await state()).cursor, start - 2)
+  await input.press('i')
+  assert.equal(await input.inputValue(), plotted)
+  await input.fill('S1WFH')
+  await input.press('Numpad6')
+  await input.pressSequentially('jk')
+  assert.equal((await state()).cursor, start + 1)
+  await input.press('i')
   await input.fill('S1NTD')
   await input.press('Escape')
   assert.equal(await input.inputValue(), 'S1NT')

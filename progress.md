@@ -148,3 +148,10 @@ M1 · 006 Phase A
 ## Click navigation and cursor continuity
 - Clicks move the cursor and select ships. Insert mode retains the hex with a faint crosshair. Trial Escape behavior goes up one level before switching on empty input.
 - Verified in Chromium with clicks and repeated Escape. 292 tests, lint, typecheck and build passed. Browser suite passed on retry after a repeated random tagline.
+
+## Palette browsing and shortcut cues
+- Tab and Shift+Tab highlight choices in place. Space or Enter accepts, Escape cancels. Preview shortcuts are marked separately from parameters.
+- 292 tests, browser suite, build, typecheck and lint passed. Reviewed the browsing, destination and ready states in Chromium.
+
+## Insert cursor handoff
+- jk keeps the latest Insert map position from hover, plotting or aiming and preserves the draft. Verified with Chromium, 292 tests, browser suite, build, typecheck and lint. Corrected the browser test to compare consecutive tagline rotations.

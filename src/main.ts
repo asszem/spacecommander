@@ -47,7 +47,6 @@ import { boardEntity, displayedFacing, draw } from './rendering/sandbox'
 import { cells, type Cell } from './board'
 const target = new Target()
 const commandBack = new CommandBack()
-let cycleStart = ''
 let picker: RecipientPicker | undefined
 let spaceDraft: string | undefined
 let lastEscape: number | undefined
@@ -441,7 +440,7 @@ function backOneLevel() {
   input.dispatchEvent(new Event('input'))
 }
 
-function interpret() {
+function interpret(followTarget = false) {
   if (input.readOnly) {
     preview = { text: '' }
     mapped = []
@@ -542,6 +541,14 @@ function interpret() {
       ? orderMap(run, preview.u, true).filter((order) => order.index === preview.queueIndex)
       : run.fleet.filter((ship) => inspected.includes(ship.id)).flatMap((ship) => orderMap(run, ship))
   target.decorate(preview, expanded, run)
+  // Only deliberate edits move the crosshair. Refreshes and the j in jk must
+  // preserve a more recent pointer position, even with an active command.
+  if (mapCursor && followTarget) {
+    const aim = preview.aim
+    const cell = aim?.target.startsWith('H') ? cells[Number(aim.target.slice(1)) - 1]
+      : aim?.key ? run.entity(aim.target, run.active, aim.key) : preview.cursor
+    if (cell) mapCursor.cursor = cell
+  }
   const waiting = delayedResult?.text === lastResult && delayedResult.replies.some(item => pendingReplies.has(item))
   showHint(el('hint'), run, preview, expanded, cycle, index, waiting ? 'Awaiting reply…' : lastResult, enterAction())
   paint()
@@ -862,7 +869,7 @@ input.oninput = (event) => {
   }
   target.clear()
   cycle = []
-  interpret()
+  interpret(event instanceof InputEvent && pendingJ === undefined)
 }
 // Handle Escape before document shortcuts can blur the command field.
 window.addEventListener('keydown', (e) => {
@@ -872,6 +879,11 @@ window.addEventListener('keydown', (e) => {
   e.preventDefault()
   e.stopPropagation()
   if (e.repeat) return
+  if (cycle.length && !e.shiftKey) {
+    cycle = []
+    interpret()
+    return
+  }
   if (insertEnabled && !picker && !e.shiftKey && (visual || !input.value)) {
     changeMode(visual ?? new VisualMode(run, input.value))
     return
@@ -963,13 +975,29 @@ input.onkeydown = (e) => {
   }
   const history = historyCommand(run, input.value, direct)
   const vim = vimCommand(input.value)
-  if (vim && e.key === 'Tab') {
+  if (e.key === 'Tab') {
     e.preventDefault()
-    input.value = vim.label
-    input.dispatchEvent(new Event('input'))
+    if (e.repeat) return
+    if (!cycle.length) {
+      const completion = completions(run, input.value, direct, preview)
+      const value = vim?.label ?? history?.completion ?? completion.address
+      cycle = value ? [{ label: value.trim(), value }] : completion.options
+      if (!cycle.length) return
+      index = e.shiftKey ? cycle.length - 1 : 0
+    } else index = (index + (e.shiftKey ? -1 : 1) + cycle.length) % cycle.length
+    interpret()
     return
   }
-  if (history && (e.key === 'Tab' || (e.key === 'Enter' && !history.ready))) {
+  if (cycle.length && (e.key === ' ' || e.key === 'Enter')) {
+    e.preventDefault()
+    if (!e.repeat) acceptChoice(cycle[index])
+    return
+  }
+  if (cycle.length && e.key !== 'Shift') {
+    cycle = []
+    interpret()
+  }
+  if (history && e.key === 'Enter' && !history.ready) {
     e.preventDefault()
     input.value = history.completion
     input.dispatchEvent(new Event('input'))
@@ -993,14 +1021,6 @@ input.onkeydown = (e) => {
     }
     spaceDraft = input.value
   }
-  if (e.key === ' ' && cycle.length) {
-    e.preventDefault()
-    if (cycle[index].label === 'Ship' && input.value.endsWith('Ship')) input.value += ' '
-    cycle = []
-    interpret()
-    return
-  }
-  if (e.key !== 'Tab' && e.key !== 'Shift') cycle = []
   const vertical = e.key === 'ArrowUp' || e.key === 'ArrowDown'
   const recall = vertical && !e.shiftKey && !e.code.startsWith('Numpad')
   // Recalled movement commands must not capture the next history keystroke.
@@ -1015,7 +1035,7 @@ input.onkeydown = (e) => {
       else {
         if (direct) input.value = withoutAddress(input.value)
         commandBack.remember(before, input.value, run, direct)
-        interpret()
+        interpret(true)
         if (insertEnabled && preview.cursor && preview.cursor !== previousCursor)
           rippleGrid(preview.cursor, !!boardEntity(run, preview.cursor, preview.cursor))
       }
@@ -1037,30 +1057,25 @@ input.onkeydown = (e) => {
     return
   }
   if (e.key === 'Enter' && e.repeat) e.preventDefault()
-  const selectFirst = e.key === 'Enter' && enterAction() === 'select'
-  if (e.key === 'Tab' || selectFirst) {
+  if (e.key === 'Enter' && enterAction() === 'select') {
     e.preventDefault()
     if (e.repeat) return
-    if (!cycle.length) {
-      cycleStart = input.value
-      const completion = completions(run, input.value, direct, preview)
-      if (completion.address) {
-        input.value = completion.address
-        input.dispatchEvent(new Event('input'))
-        return
-      }
-      cycle = completion.options
-      index = e.shiftKey ? cycle.length - 1 : 0
-    } else index = (index + (e.shiftKey ? -1 : 1) + cycle.length) % cycle.length
-    if (!cycle.length) return
-    target.clear()
-    commandHistory.finish()
-    input.value = cycle[index].value
-    commandBack.remember(cycleStart, input.value, run, direct)
-    if (selectFirst || cycle.length === 1) cycle = []
-    input.setSelectionRange(input.value.length, input.value.length)
-    interpret()
+    const { address, options } = completions(run, input.value, direct, preview)
+    if (address) acceptChoice({ label: address.trim(), value: address })
+    else if (options.length) acceptChoice(options[0])
   }
+}
+
+function acceptChoice(choice: Choice) {
+  const before = input.value
+  target.clear()
+  commandHistory.finish()
+  input.value = choice.value
+  if (choice.label === 'Ship' && input.value.endsWith('Ship')) input.value += ' '
+  commandBack.remember(before, input.value, run, direct)
+  cycle = []
+  input.setSelectionRange(input.value.length, input.value.length)
+  interpret()
 }
 input.form!.onsubmit = (e) => {
   e.preventDefault()
@@ -1105,18 +1120,27 @@ function showHoveredShip() {
 }
 
 canvas.onmousemove = (e) => {
-  if (setup.active || e.buttons) return
+  if (setup.active || (e.buttons && !visual)) return
   const p = at(e)
   const point = boardPoint(e)
   if (spectator) spectatorPoint = point
   const hit = p && boardEntity(run, point, p)
   const id = spectator ? hit?.ship?.id : hit?.id
-  if (p === hover && id === hoverId) return
+  // Keyboard movement and searches can move the crosshair within a cached hover.
+  const resync = mapCursor && p && (mapCursor.cursor !== p || (visual && input.value))
+  if (p === hover && id === hoverId && !resync) return
   hover = p
   hoverId = id
   if (p) rippleGrid(p, !!hit)
-  if (spectator) showHoveredShip()
-  else if (id) selectEntity(id)
+  if (mapCursor && p) mapCursor.cursor = p
+  if (visual && p) {
+    input.value = ''
+    interpret()
+  } else if (spectator) showHoveredShip()
+  else {
+    if (id) selectEntity(id)
+    if (resync) paint()
+  }
 }
 canvas.onmouseleave = () => {
   spectatorPoint = undefined
@@ -1379,7 +1403,7 @@ Object.assign(window, {
               held: u.held,
             },
       ),
-      cursor: preview.cursor?.i ?? mapCursor?.cursor.i,
+      cursor: mapCursor?.cursor.i ?? preview.cursor?.i,
       groupRoutes: preview.memberPreviews?.map((member) => member.route?.map((cell) => cell.i)),
       patrolRoute: preview.waypoints && preview.route?.map((cell) => cell.i),
       preview: preview.text,

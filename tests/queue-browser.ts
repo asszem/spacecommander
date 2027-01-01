@@ -33,6 +33,7 @@ export async function queueBrowser(page: Page) {
   await input.fill('S1NQ2Sw')
   assert.deepEqual(await options.allTextContents(), ['1', '3'])
   await input.press('Tab')
+  await input.press('Space')
   assert.equal(await input.inputValue(), 'S1NQ2S1 ')
   assert.deepEqual(await page.locator('.command-preview .trail-item').allTextContents(),
     ['S1', 'Navigation', 'Queue', '2', 'Swap', '1'])

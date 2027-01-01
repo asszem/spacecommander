@@ -214,7 +214,7 @@ export function commandGuide(paused: boolean, topic = '', multiplayer = false): 
     'Up and Down after S1 or G1 recall only that recipient’s orders. Enter on an incomplete command · Go back one command level or restore your draft while browsing history.',
     'Space after a ship or command · Show available aliases. S1 [H]42 travels to hex 42. S1 [F] opens Fire Full Target. S1 [F]C1 fires at contact C1.',
     ':[A]lias · List aliases. S1NTT :alias F saves NTT without issuing it. S1 F uses it. :alias [R]emove F deletes it.',
-    'Tab / Shift+Tab · Cycle choices. Space accepts one.',
+    'Tab / Shift+Tab · Browse without editing. Space or Enter accepts a choice. Escape cancels browsing.',
     'Enter · Execute if ready, then go back one level. Shift+Enter queues an order and clears the input. An idle queue waits for Execute. Use S1NQ1E for navigation or S1WQ1E for weapons. Shift+Escape clears without executing. With Insert mode disabled, double Escape clears.',
     'Double Space · Keep the draft and choose another ship or group. Enter switches. Escape cancels.',
   ])

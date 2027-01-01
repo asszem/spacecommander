@@ -60,8 +60,8 @@ export function explainChoice(label: string, preview: Preview) {
     ? 'Choose a clear target or enter an ID to wait for range or clearance.'
     : 'Travel to the target’s current hex.'
   if (label === 'Hex') return firing
-    ? 'Use the arrow keys or keypad, click a highlighted hex or type its number.'
-    : 'Click a hex or type its number to travel there.'
+    ? 'Then aim with the arrows or keypad, click a highlighted hex or type its number.'
+    : 'Then type a hex number or click a destination on the map.'
   if (label === 'All') return path.endsWith('Discharge')
     ? explanations.Discharge
     : 'Include every live ship in your fleet.'

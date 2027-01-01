@@ -1,10 +1,10 @@
-import { color } from '../rendering/arena'
+import { shortcut } from '../commands/hierarchy'
 import { playerPrefix, renameSuffix } from '../commands/player'
 import { replyTitle } from '../commands/replies'
 import { namedAddition } from '../commands/spacing'
 import type { Preview } from '../commands/sandbox'
 import { headings, hex, type Run } from '../simulation/sandbox'
-import { tint, tintIds } from './tint'
+import { tintIds } from './tint'
 
 type Step = { label: string; parameter?: boolean }
 const keyword = (label: string): Step => ({ label })
@@ -148,7 +148,26 @@ export function simpleTrail(text: string): Step[] {
   return [/\d/.test(label) ? parameter(label) : keyword(label), ...simpleTrail(rest)]
 }
 
-export function drawTrail(span: HTMLElement, steps: Step[], highlighted?: string) {
+// Wrap the letters in place so copying the trail preserves the full command.
+function markKeyword(item: HTMLElement, label: string) {
+  const key = shortcut(label) ?? (label === 'XO' ? 'XO' :
+    /^(Ship|Group|Contact|Object|Alert|Player|Comm|Direction|Target|Hex|Power|Focus|Charge to|Next|Execute|Delete|Top|Bottom|Swap|All|Wait|Create group|Add to group|Remove from group|Transfer to group|Retain orders|Clear orders)$/i.test(label) ? label[0] : '')
+  if (!key) return
+  const text = label.toLowerCase()
+  let offset = 0
+  item.replaceChildren()
+  for (const letter of key.toLowerCase()) {
+    const at = text.indexOf(letter, offset)
+    if (at < 0) break
+    const box = document.createElement('kbd')
+    box.textContent = label[at]
+    item.append(label.slice(offset, at), box)
+    offset = at + 1
+  }
+  item.append(label.slice(offset))
+}
+
+export function drawTrail(span: HTMLElement, steps: Step[]) {
   span.replaceChildren()
   for (const [index, step] of steps.entries()) {
     const item = document.createElement('span')
@@ -156,15 +175,7 @@ export function drawTrail(span: HTMLElement, steps: Step[], highlighted?: string
     item.textContent = step.label
     if (/^!?[SGC]\d+/.test(step.label) && steps[index - 1]?.label !== 'Name') {
       tintIds(item, true)
-      const id = item.firstElementChild
-      if (id?.textContent && highlighted?.split(' ')[0] === id.textContent) {
-        const key = document.createElement('kbd')
-        key.className = 'id-shortcut'
-        key.textContent = id.textContent
-        tint(key, color(id.textContent))
-        id.replaceWith(key)
-      }
-    }
+    } else if (!step.parameter) markKeyword(item, step.label)
     if (index) span.append(' ')
     span.append(item)
   }

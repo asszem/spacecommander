@@ -18,6 +18,7 @@ export async function gameFileBrowser(page: Page) {
   }
   await command.fill(':Qu !')
   await command.press('Tab')
+  await command.press('Space')
   assert.equal(await command.inputValue(), ':quit!')
   await command.press('Enter')
   assert.ok(await page.isVisible('#setup'))
