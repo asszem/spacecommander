@@ -273,6 +273,11 @@ function renderHint(
     (preview.queueIndex !== undefined && /^(?:(?:s\d+nq)?\d+|next)$/i.test(cycle[index].label)))
   const path = preview.path ?? ''
   const highlighted = cycle[index]?.label
+  if (preview.recognized?.startsWith(':') && preview.completion) {
+    part('recognized', preview.recognized)
+    part('note', preview.text)
+    return
+  }
   if (preview.quick?.creation) {
     part('recognized', preview.quick.creation)
     part('note', preview.commit ? 'Press Enter to save this alias.' : preview.text)

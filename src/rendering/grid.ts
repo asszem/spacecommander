@@ -111,12 +111,18 @@ export function rippleGrid(cell: Cell, inward: boolean) {
   ripples.push({ cell, age: 0, inward })
 }
 
-export function advanceGridLights(run: Run, delta: number) {
+export function advanceRipples(delta: number) {
   if (reduced.matches) return false
   const active = ripples.length > 0
   for (const ripple of ripples) ripple.age += delta
   while (ripples.length && ripples[0].age >= rippleMs) ripples.shift()
 
+  return active
+}
+
+export function advanceGridLights(run: Run, delta: number) {
+  if (reduced.matches) return false
+  const active = advanceRipples(delta)
   const route = waves.advance(delta)
   const idle = !route && !active && !run.beams.length && !run.ships.some(u => u.action?.move)
   // Also repaint the first frame after the last light fades.

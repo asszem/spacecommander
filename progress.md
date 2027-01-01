@@ -133,3 +133,7 @@ M1 · 006 Phase A
 - Added world-space targeting, locked bearings, first-contact collisions, motion presets, VC7 and v16 snapshots. Verified three independent moving shooters across frame partition, reload and observer switch.
 - Updated shared controls, commander observations and targeting overlays. Typecheck, lint, 288 tests, build, browser journeys and the live AI smoke test passed. Inspected targeting, commitment and the three-beam volley in Chromium.
 - Seed 42 timed out under the standard limit. See docs/ai-matches.md for the extended regression. Balance tuning and new AI tactics remain separate work.
+
+## Vim file commands and board effects
+- Added :q, :q!, :w and :e with CPA guidance. Paused hover ripples animate independently. Removed asteroid outlines.
+- Build, lint, 289 tests and browser journeys passed. Inspected asteroid rendering in Chromium.

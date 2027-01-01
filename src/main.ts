@@ -3,7 +3,8 @@ import { soundControl } from './ui/sound'
 import { advanceBattle } from './ai/commander'
 import { commitOrders } from './commands/submission'
 import { inspect, showCommanders } from './ui/commanders'
-import { fadingGrid, advanceGridLights, resetGridLights, rippleGrid } from './rendering/grid'
+import { vimCommand } from './ui/vimCommand'
+import { advanceRipples, fadingGrid, advanceGridLights, resetGridLights, rippleGrid } from './rendering/grid'
 import { mouseRedirect } from './ui/mouseRedirect'
 import { revealMessages, stopChatScroll } from './ui/chatScroll'
 import { scheduledOrders } from './simulation/groupOperations'
@@ -231,6 +232,7 @@ function changePlayer(id: number) {
   rosterChanged()
   input.focus()
 }
+let setupNotice: { sender: string; ack: string } | undefined
 const setup = playerControls(() => run, () => pause(true, ''), () => {
   updatePlayback()
   updateShipColors(run)
@@ -241,14 +243,15 @@ const setup = playerControls(() => run, () => pause(true, ''), () => {
   if (direct && !channelSender(run, direct)) resetInput()
   prepareCrews()
   if (resume) return pause(false)
-  run.crew.history.push({
+  setupNotice = {
     sender: firstOfficer,
     ack: !run.ships.length
       ? 'Add at least one ship in Game Setup before starting the game.'
       : run.awaitingStart
-      ? 'The game is paused. Select START! or press Shift+Space to begin.'
-      : 'The game is paused. Select Resume or press Shift+Space to continue.',
-  })
+      ? 'The game is paused. Select START! or press Shift+Space or Numpad Enter to begin.'
+      : 'The game is paused. Select Resume or press Shift+Space or Numpad Enter to continue.',
+  }
+  run.crew.history.push(setupNotice)
   previous = performance.now()
   refresh()
   chat.scrollTop = chat.scrollHeight
@@ -364,16 +367,21 @@ function paint() {
     }
   }
 }
-function readCommand(value: string) {
+function readCommand(value: string): Preview {
+  const vim = vimCommand(value)
+  if (vim) return { text: vim.text, recognized: vim.label, completion: vim.label }
   const history = historyCommand(run, value, direct)
   if (history) {
-    const text = (history.clear ? 'Clear' : 'Show') + ' command history for ' + (history.scope ?? run.player.name) + '.'
+    const text = value.trim() === ':'
+      ? ':history shows orders. :alias lists aliases. :w saves, :e opens a game and :q asks to quit. :q! starts a new game without saving.'
+      : (history.clear ? 'Clear' : 'Show') + ' command history for ' + (history.scope ?? run.player.name) + '.'
     return { text, note: text, recognized: value, commandOptions: { address: '', options: [history.completion.trim()] } }
   }
   return direct ? directPreview(run, direct, value) : parse(run, value)
 }
 function enterAction() {
   if (picker || !input.value.trim() || (preview.contactName && preview.completion)) return
+  if (vimCommand(input.value)) return 'execute'
   const history = historyCommand(run, input.value, direct)
   if (history) return history.ready ? 'execute' : 'select'
   if (preview.quick && !preview.commit && !preview.comm)
@@ -497,7 +505,7 @@ function updatePlayback() {
   execute.disabled = setup.active && !run.ships.length
   execute.title = setup.active
     ? execute.disabled ? 'Add a ship to resume' : 'Resume'
-    : run.paused ? action + ' (Shift+Space or E then Enter)' : 'Pause (Shift+Space)'
+    : run.paused ? action + ' (Shift+Space, Numpad Enter or E then Enter)' : 'Pause (Shift+Space or Numpad Enter)'
 }
 function refresh() {
   if (direct && !channelSender(run, direct)) resetInput()
@@ -538,7 +546,12 @@ function pause(value: boolean, message = value ? 'The simulation paused.' : 'The
   lastResult = message
   cycle = []
   if (value && !run.paused) rotateTagline(el('tagline'))
-  if (!value) run.awaitingStart = false
+  if (!value) {
+    if (setupNotice && run.crew.history.at(-1) === setupNotice)
+      setupNotice.ack = run.awaitingStart ? 'The game has started.' : 'The game has resumed.'
+    setupNotice = undefined
+    run.awaitingStart = false
+  }
   run.paused = value
   saveProgress(run, add)
   previous = performance.now()
@@ -558,7 +571,7 @@ window.addEventListener(
   (event) => {
     if (setup.active || document.querySelector('dialog[open]')) return
     if (event.ctrlKey || event.metaKey || event.isComposing) return
-    if (event.shiftKey && !event.altKey && event.code === 'Space') {
+    if (!event.altKey && (event.shiftKey ? event.code === 'Space' : event.code === 'NumpadEnter')) {
       event.preventDefault()
       event.stopPropagation()
       if (!event.repeat) pause(!run.paused)
@@ -600,6 +613,17 @@ function submit(value: string, clicked = false, queue = false) {
   }
   input.focus()
   cycle = []
+  const vim = !clicked && vimCommand(value)
+  if (vim) {
+    input.value = ''
+    input.dispatchEvent(new Event('input'))
+    if (vim.button) el(vim.button).click()
+    else {
+      lastResult = vim.text
+      interpret()
+    }
+    return
+  }
   const history = !clicked && historyCommand(run, value, direct)
   if (history) {
     if (!history.ready) return
@@ -814,6 +838,13 @@ input.onkeydown = (e) => {
     return
   }
   const history = historyCommand(run, input.value, direct)
+  const vim = vimCommand(input.value)
+  if (vim && e.key === 'Tab') {
+    e.preventDefault()
+    input.value = vim.label
+    input.dispatchEvent(new Event('input'))
+    return
+  }
   if (history && (e.key === 'Tab' || (e.key === 'Enter' && !history.ready))) {
     e.preventDefault()
     input.value = history.completion
@@ -956,7 +987,7 @@ canvas.onmousemove = (e) => {
   if (p === hover && id === hoverId) return
   hover = p
   hoverId = id
-  if (p && !run.paused) rippleGrid(p, !!hit)
+  if (p) rippleGrid(p, !!hit)
   if (spectator) showHoveredShip()
   else if (id) selectEntity(id)
 }
@@ -1080,7 +1111,11 @@ const fileDialogOpen = gameFiles(portraits.length, () => encodeGame(run, {
 })
 
 function advance(delta: number) {
-  if (run.paused || fileDialogOpen()) return
+  if (fileDialogOpen()) return
+  if (run.paused) {
+    if (advanceRipples(delta)) paint()
+    return
+  }
   fraction += (delta * run.laser.tick) / run.layout.ms
   const n = Math.floor(fraction)
   fraction -= n

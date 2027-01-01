@@ -206,6 +206,7 @@ export function commandGuide(paused: boolean, topic = '', multiplayer = false): 
     'S1 [N]avigation [T]ravel [S] 3 · Move south. S1S requests status and S1NTShip3 targets Ship3.',
     '[!] · Replace orders and clear the queue. Separate commands with commas.',
     '[H] S1 · Show hex numbers until you submit or back out of H.',
+    ':w, :e, :q, :q! · :w opens Save game. :e opens Load game. :q warns about unsaved progress. :q! starts a new game without saving.',
     ':history · Browse commands. Use S1 :history or G1 :history for one recipient. Add clear to erase that history.',
     'Up and Down after S1 or G1 recall only that recipient’s orders. Escape or Enter on an incomplete command · Go back one command level or restore your draft while browsing history.',
     'Space after a ship or command · Show available aliases. S1 [H]42 travels to hex 42. S1 [F] opens Fire Full Target. S1 [F]C1 fires at contact C1.',

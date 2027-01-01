@@ -80,10 +80,22 @@ export async function mouseBrowser(page: Page) {
   const image = () => board.evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL())
   await board.hover()
   assert.equal(await input.inputValue(), 'S1')
+  await page.evaluate(() => Reflect.get(window, 'advanceTime')(2000))
   const frozen = await image()
   await board.hover({ position: { x: 120, y: 120 } })
   await page.evaluate(() => Reflect.get(window, 'advanceTime')(2000))
-  assert.ok(await image() === frozen, 'paused grid stays frozen even with pointer motion')
+  assert.ok(await image() === frozen, 'paused grid settles after the ripple')
+  const paused = await board.evaluate((canvas: HTMLCanvasElement) => {
+    const state = Reflect.get(window, 'render_game_to_text')
+    const before = JSON.parse(state()).time
+    const rect = canvas.getBoundingClientRect()
+    canvas.dispatchEvent(new MouseEvent('mousemove', {
+      clientX: rect.left + rect.width * .3, clientY: rect.top + rect.height * .4,
+    }))
+    Reflect.get(window, 'advanceTime')(35)
+    return { frozen: JSON.parse(state()).time === before, image: canvas.toDataURL() }
+  })
+  assert.ok(paused.frozen && paused.image !== frozen, 'hover animates while simulation time stays frozen')
   assert.equal(await pointer.count(), 0)
   await page.mouse.move(0, 0)
   await input.press('Shift+Space')

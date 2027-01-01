@@ -89,7 +89,8 @@ try {
     await click('restart')
     assert.equal((await state()).phase, 'paused')
     assert.equal(await page.innerText('#playback-action'), 'START!')
-    await click('execute')
+    await page.keyboard.press('NumpadEnter')
+    assert.equal((await state()).phase, 'running')
     assert.equal(await page.locator('#execute.awaiting-start').count(), 0)
   }
   await page.goto(url)
@@ -117,6 +118,13 @@ try {
   assert.equal(await tagline(), pausedLine)
   await restartAndResume()
   assert.notEqual(await tagline(), pausedLine)
+  await input.fill('S1 NT E 2')
+  await input.press('NumpadEnter')
+  assert.equal((await state()).phase, 'paused')
+  await input.press('NumpadEnter')
+  assert.equal((await state()).phase, 'running')
+  assert.equal(await input.inputValue(), 'S1 NT E 2')
+  await input.fill('')
   await page.reload()
   const panelLayout = () => page.locator('aside section').evaluate((panel) => [
     panel.getBoundingClientRect().height,

@@ -52,7 +52,7 @@ export function playerControls(
   const error = panel.querySelector<HTMLElement>('[role=alert]')!
   const rock = panel.querySelector<HTMLButtonElement>('#asteroids')!
   const board = setupBoard(current, paint, place)
-  const inactiveControls = document.querySelectorAll<HTMLElement>('header #speed, header .game-actions')
+  const inactiveControls = document.querySelectorAll<HTMLElement>('header #speed, header .game-actions > :not(#players)')
   let owner: number | null | undefined
 
   function update() {
@@ -210,7 +210,7 @@ export function playerControls(
     button.setAttribute('aria-expanded', 'false')
     document.body.classList.remove('editing-map')
   }
-  button.onclick = open
+  button.onclick = () => panel.hidden ? open() : close()
   window.addEventListener('keydown', (e) => {
     if (!panel.hidden && !document.querySelector('dialog[open]') && e.key === 'Escape' && !e.isComposing) {
       e.preventDefault()

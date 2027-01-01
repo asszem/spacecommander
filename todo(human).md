@@ -1,7 +1,27 @@
 # For Human Usage - AI agents do not touch this file
 ANDRÁS DO NOT BASSZ EL MORE TOKEN for UI amíg a gameplay FOS!
 
+vim commands: :source - restart scenario
 
+feat: insert/visual mode
+in insert mode, user can type in commands the usual way. ESC or jk exits insert mode
+visual mode: display a subtle crosshair on map, hjkl moves it, s, c, o, and object names still identiy ship, once ship is locked and enter is pressed, or i, enter insert mode
+the input field placeholder should say insert mode or visual mode
+Add option to game menu to Enable Insert Mode on/off. Default on. If it is off, disable this feature and make input work as before
+
+feat: new colon command :q! to quit game without saving. :q would complain that game is not saved. :w open save dialog, :e open open.  cpa should inform accordingly  when :q! executed start a new game. This is a vim inside joke
+feat(ui): Keep the cool hex animation mouse hover effect during paused state.
+feat(ui): remvoe the cirle around asteroids.
+
+| Phase | Deliverable | Relative effort |
+|---|---|---|
+| 1 | Shared geometric calculations and tests | Medium |
+| 2 | Continuous tracking, firing and collision | High |
+| 3 | Ship characteristics and balance configuration | Medium |
+| 4 | Rendering, overlays and keyboard commands | Medium |
+| 5 | AI compatibility and regression testing | Medium |
+| 6 | Balance experiments | Medium |
+| 7 | Intelligent tactical AI | High |
 
 # ----- After AI improvements ----
 

@@ -6,6 +6,23 @@ import type { Page } from 'playwright'
 export async function gameFileBrowser(page: Page) {
   await page.evaluate(() => localStorage.clear())
   await page.reload()
+  const command = page.locator('#command')
+  await command.fill(':Q')
+  await command.press('Enter')
+  assert.match(await page.innerText('.assistant-briefing'), /E37.*not saved.*:q!/s)
+  for (const [draft, dialog] of [[':wr', '#save-dialog'], [': E', '#load-dialog']]) {
+    await command.fill(draft)
+    await command.press('Enter')
+    assert.ok(await page.isVisible(dialog))
+    await page.keyboard.press('Escape')
+  }
+  await command.fill(':Qu !')
+  await command.press('Tab')
+  assert.equal(await command.inputValue(), ':quit!')
+  await command.press('Enter')
+  assert.ok(await page.isVisible('#setup'))
+  await page.evaluate(() => localStorage.clear())
+  await page.reload()
   await page.click('#execute')
   await page.click('#players')
   await page.click('#preserve-command')

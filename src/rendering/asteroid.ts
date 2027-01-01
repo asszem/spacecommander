@@ -115,9 +115,6 @@ export function asteroid(serial: number, x: number, y: number) {
   ctx.save()
   ctx.beginPath()
   ctx.arc(x,y,rockRadius,0,2*Math.PI)
-  ctx.strokeStyle='#ebba8899'
-  ctx.lineWidth=.035
-  ctx.stroke()
   ctx.clip()
   ctx.drawImage(sprites[(serial - 1) % sprites.length], x - .8, y - .8, 1.6, 1.6)
   ctx.restore()
