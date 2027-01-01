@@ -1,4 +1,4 @@
-import { cells, random } from '../board'
+import { random } from '../board'
 import { view } from '../config'
 import { beamDuration } from '../simulation/lasers'
 import type { Run } from '../simulation/sandbox'
@@ -69,8 +69,7 @@ export function drawMarker(ink: string, loss: number, highlight?: string) {
 const shard = new Path2D('M-1 -.5 L.8 -.8 1 .25 -.5 .65Z')
 
 export function drawWrecks(run: Run) {
-  for (const { i, at, owner } of run.wrecks) {
-    const { x, y } = cells[i]
+  for (const { i, at, owner, x, y } of run.wrecks) {
     const t = reduced.matches ? 1 : Math.min(1, (run.now - at) / beamDuration)
     const spread = 1 - (1 - t) ** 3
     c.save()

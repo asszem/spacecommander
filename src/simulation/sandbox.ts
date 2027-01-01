@@ -1,7 +1,8 @@
 import { reportPowerBlock, systems, speed, accrue, powerDeadline, distribute } from './components'
 import { shipStats } from './startingPower'
-import { ai, ships, type ShipType } from '../config'
-import { beamDuration, prepareWeapons, resolveWeapons, rotate, weaponDeadline, type Beam } from './lasers'
+import { ai, ships, selectedBalance, type Balance, type ShipType } from '../config'
+import { rotate, weaponDeadline, trackingDeadline } from './tracking'
+import { beamDuration, prepareWeapons, resolveWeapons, type Beam } from './lasers'
 import {removeLost} from './destruction'
 import type { Shot, WeaponAlert } from './weaponOrders'
 import { Players, identity, type Roster } from './players'
@@ -56,6 +57,8 @@ export type Pilot = Ship & ReturnType<typeof systems> & {
   weapons: Shot[]
   weaponHeld?: boolean
   awaitingHeading?: boolean
+  tracking?: { order: number; at: number; facing: number; work: number }
+  turnWork?: number
   facing: number
   rotation: number
   owner: number
@@ -93,6 +96,7 @@ export type Report = {
   at: number
 }
 export type Layout = {
+  balance?: Balance
   roster?: Roster
   ships: { owner?: number; id: string; i: number; e: number; charge?: number; maxCharge?: number; maxHull?: number; maxShield?: number; type?: string }[]
   rocks: number[]
@@ -194,7 +198,7 @@ export class Run extends Players {
   nextShot = 1
   // Transient emissions survive advances that expire the visual beams.
   emissions?: { type?: string; hit: boolean; target?: string }[]
-  wrecks: { i: number; at: number; owner: number }[] = []
+  wrecks: { x: number; y: number; i: number; at: number; owner: number }[] = []
   beams: Beam[] = []
   asteroids: Record<number,number> = {}
   rockEnergy(i:number) { return this.asteroids[i] ?? this.laser.asteroid }
@@ -204,9 +208,14 @@ export class Run extends Players {
 
   constructor(layout: Layout) {
     super(layout)
+    layout.balance ??= selectedBalance()
     layout.objectIds = layout.rocks.map((_, i) => layout.objectIds?.[i] ?? 'O' + (i + 1))
     this.ships = layout.ships.map(ship => pilot(ship))
     this.schedule()
+  }
+  mobility(u: { type?: string }) {
+    const rows = this.layout.balance!
+    return u.type && Object.hasOwn(rows, u.type) ? rows[u.type] : rows.default
   }
   alertRevision = 0
   addShip(i: number, owner = this.active, type?: ShipType) {
@@ -628,8 +637,9 @@ export class Run extends Players {
         : u.heading === d || (o.d >= 6 && o.d < 8 && u.vertical === o.d)
           ? 0
           : this.laser.turn
-    const start = this.now + prep,
-      at = start + Math.ceil(this.laser.travel * 100 / speed(u,this.systems)) + (cruise ? 0 : this.laser.decelerate)
+    const start = this.now + prep
+    const travel = Math.ceil((this.laser.travel * 10000) / (speed(u, this.systems) * this.mobility(u).travel))
+    const at = start + travel + (cruise ? 0 : this.laser.decelerate)
     const to = step(u.p, d)
     u.action = {
       kind: 'move',
@@ -675,7 +685,11 @@ export class Run extends Players {
     const end = this.now + Math.floor(delta)
     while (true) {
       const navigation = Math.min(...this.ships.map((u) => u.action?.at ?? Infinity))
-      const next=Math.min(navigation,...this.ships.map(u=>Math.min(weaponDeadline(this,u),powerDeadline(this,u))))
+      const next = Math.min(
+        navigation,
+        trackingDeadline(this),
+        ...this.ships.map((u) => Math.min(weaponDeadline(this, u), powerDeadline(this, u))),
+      )
       if (next > end) break
       accountWait(this.ships, next - this.now, this.layout.ms)
       accrue(this,next-this.now)

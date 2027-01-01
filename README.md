@@ -31,7 +31,7 @@ Enable **Allow Mouse** under **Game Setup → Command panel options** to keep th
 
 In **Fleet composition**, enter a count under **All players** to fill P1–P4, or edit individual player counts. Hover over a colored header to see the player’s name. The shared field is blank while counts differ and returns when they match. Use zero to skip a type. Each player can have 0–15 ships in total. One ship anywhere on the board is enough to start. Starting energy (0–160) and laser capacity (1–40) apply to the entire type. Lasers start full and refill up to their individual limits. Battery capacity is 100 or the starting energy, whichever is higher. Select a ship icon above the player names, select a player and place ships on the map. Edit energy, laser capacity, hull (1–10000) and shield (0–10000) below the selected ship icon. The values apply to new placements and generated fleets. Existing ships keep their stats. Zero disables shields.
 
-Set defaults in `configuration/match.json` under `scenario.types` with `name`, `count`, `energy`, `maxCharge`, `hull` and `shield`. VC6 codes include hull and shield capacities. VC4 codes store shared counts. VC5 codes preserve individual counts in player order. VC3 replays the original Scout, Frigate, Destroyer and Cruiser lineup. VC1 and VC2 codes replay their original fleets with a 20-point laser limit. The editor uses current fleet defaults for those older codes.
+Set defaults in `configuration/match.json` under `scenario.types` with `name`, `count`, `energy`, `maxCharge`, `hull` and `shield`. VC7 codes also snapshot the effective Vector Combat preset. VC1–VC6 use uniform mobility. VC6 codes include hull and shield capacities. VC4 codes store shared counts. VC5 codes preserve individual counts in player order. VC3 replays the original Scout, Frigate, Destroyer and Cruiser lineup. VC1 and VC2 codes replay their original fleets with a 20-point laser limit. The editor uses current fleet defaults for those older codes.
 
 **Clear board** empties the board while keeping player settings. **Copy seed** copies the selected scenario code to the clipboard. Click the generated seed or use **×** to empty just the field. Paste it into **Seed** and press **Enter** or **Load seed** to restore starting positions, counts and generator settings on the same board size. Names, colors and AI modes stay local. **Modified** means manual placements differ from the seed. Use **Save game** to share edits or progress. The green glow moves from **Generate Scenario** to **Resume** when you add a ship or generate a fleet. **Preserve last command** is below the cards.
 
@@ -46,6 +46,8 @@ Reload restores the active player and private channels. Restart keeps the roster
 **Save game** asks for a file name, appends `_sc-save.json` and downloads a JSON snapshot of the sandbox. The `metadata.savedAt` field records the save time in UTC. It includes the starting board, live ships and groups, pending orders, alerts, clock and speed, active player and channel, display preferences, and every player’s chat and command history. Keep the file private if the conversations are private.
 
 **Load game** pauses play while you choose a file. Confirm to replace the current game and local autosave. The saved clock resumes only if it was running when saved. Cancel or choose another file if validation fails. Saves include AI typing progress and human drafts protected during handover. Finish other edits before saving.
+
+Rules 16 saves include physical targeting, active tracking, committed shots and the effective balance settings. Previously supported saves resume under Vector Combat with uniform mobility. Existing step deadlines and committed launch bearings are preserved. Pending orders are rechecked and old cosmetic beams expire. Use the original build to reproduce earlier battle outcomes.
 
 Rules 12 preserves disabled slots and retired ship and asteroid numbers. Version 11 saves remain readable, including extra player cards for older rosters above four.
 
@@ -121,6 +123,7 @@ Edit JSON in `configuration/` and rebuild. Startup and tests use `src/config.ts`
 
 | File | Settings |
 | --- | --- |
+| balance/*.json | Live targeting range, travel and turn speed, and body diameter. Select `differentiated` or `uniform` with `match.json` → `balance`. See [Vector Combat](docs/game-mechanics-plan.md#vector-combat--rules-16). |
 | ships.json | Sandbox hull, battery, laser and shield capacities, production, transfer rates, step cost and damage ratios. See [units and limits](docs/game-mechanics-plan.md#7-laser-combat-in-the-continuous-sandbox). |
 | match.json | Board dimensions (150–200 cells), players 2–6, ships 1–10, energy 1–500, seed of 1–32 letters/digits/underscores/hyphens, 1–5000 ticks, tick length in ms |
 | combat.json | Pierce or Refund, subtick timing, crew bonuses and alert thresholds. See [rules](docs/rules.md). |

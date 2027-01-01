@@ -33,7 +33,7 @@ function check(condition: unknown): asserts condition {
 
 export function decodeGame(raw: string, models: number) {
   const { format, version, settings, histories, game } = JSON.parse(raw)
-  check(format === 'space-commander' && version === 1 && [10,11,14,match.version].includes(game.rules))
+  check(format === 'space-commander' && version === 1 && [10,11,14,15,match.version].includes(game.rules))
   check(settings.allowMouse === undefined || typeof settings.allowMouse === 'boolean')
   check(settings.assistant === undefined || typeof settings.assistant === 'boolean')
   check(typeof settings.preserve === 'boolean' && typeof settings.hexes === 'boolean')

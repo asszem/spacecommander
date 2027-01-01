@@ -1,7 +1,9 @@
 import { components, discharge } from '../simulation/components'
 import { fireSummary } from './firePower'
-import { aim, axes, lane, visibleFireHexes } from '../simulation/lasers'
+import { scene, solution, axes, visibleFireHexes } from '../simulation/geometry'
 import {
+  committed,
+  lockedMessage,
   answerWeapon,
   enqueueShot,
   cancelWeapons,
@@ -76,6 +78,16 @@ function weaponQueue(
   const shot = list[index]
   if (!shot) return { text: 'There is no such weapon order.' }
   const del = match?.[2]?.startsWith('D')
+  const conflict = () =>
+    ships.some((u) => {
+      const active = u.weapons[0]
+      return (
+        active?.fireAt &&
+        u.weapons.some((s) => s.id === shot.id) &&
+        (del ? active.id === shot.id : urgent || !group || active.group === group)
+      )
+    })
+  if (conflict() && (next || match?.[2])) return { text: lockedMessage }
   const text = (del ? 'Delete ' : 'Execute ') + lines[index]
   return {
     text,
@@ -85,6 +97,7 @@ function weaponQueue(
         ? { address: prefix + ' ' + (index + 1), options: ['Execute', 'Delete'] }
         : undefined,
     commit: () => {
+      if (conflict()) return lockedMessage
       const priority = group && !del && index > 0 ? (list[0].priority ?? list[0].id) - 1 : undefined
       for (const u of ships) {
         const current = u.weapons.find((s) => s.id === shot.id)
@@ -175,6 +188,7 @@ export function weaponCommand(
       ...base,
       ...weaponQueue(run, ships, address, group, body.replace(/^Q(?:UEUE)?W(?:EAPON)?/, ''), urgent),
     }
+  if ((urgent || body.startsWith('DISCHARGE')) && committed(ships)) return { ...base, text: lockedMessage }
   const overflow = (u: Pilot, n: number) => Math.max(0, u.e + n - u.battery)
   const refund = (u: Pilot, n: number) => {
     const lost = overflow(u, n)
@@ -212,6 +226,7 @@ export function weaponCommand(
       commandOptions: value ? undefined : options,
       note,
       commit: () => {
+        if (committed(ships)) return lockedMessage
         if (ships.some((u) => amount(u.charge) > u.charge)) return 'The stored charge has changed.'
         if (urgent) cancelWeapons(run, ships, undefined, true)
         const replies = ships.map((u) => {
@@ -296,7 +311,7 @@ export function weaponCommand(
     if (urgent) return immediateCharge.get(u) ?? u.charge
     let stored = u.charge
     for (const shot of u.weapons) {
-      if (group && !shot.group) break
+      if (group && !shot.group && !shot.fireAt) break
       stored = shot.storedOnly
         ? Math.max(0, stored - (shot.amount ?? fireAmount(stored, shot.power)))
         : shot.target
@@ -323,9 +338,8 @@ export function weaponCommand(
     }
   if (charging && ships.some((u) => cost(u) <= 0))
     return { ...base, text: 'There is no energy to store at that level.' }
-  const limited = ships.find(u => cost(u) > u.maxCharge)
-  if (limited)
-    return { ...base, text: 'Laser capacity is ' + limited.maxCharge + ' energy.' }
+  const limited = ships.find((u) => cost(u) > u.maxCharge)
+  if (limited) return { ...base, text: 'Laser capacity is ' + limited.maxCharge + ' energy.' }
   if (ships.some((u) => !u.integrity.Weapons && (!charging || cost(u) > estimate(u))))
     return {
       ...base,
@@ -338,21 +352,17 @@ export function weaponCommand(
         '.',
     }
   if (!charging) base.fireSummary = fireSummary(ships, value, estimate)
+  const world = scene(run)
   const notes = ships.map((u) => {
     const free = freeEnergy(u),
       n = cost(u)
-    const { d } = aim(run, u, spec)
-    const contact = d >= 0 ? lane(run, u, d) : undefined
-    const blocked =
-      contact?.id &&
-      contact.id !== target &&
-      (!target.startsWith('H') || contact.p.i !== Number(target.slice(1)) - 1)
+    const aim = charging ? undefined : solution(world, u, spec)
     const used = n - estimate(u)
     const energy = used === n ? 'energy' : 'additional energy'
     const detail = !charging
       ? n > 0 && n <= estimate(u)
         ? `${u.id} will fire ${n} energy and keep ${estimate(u) - n} stored.`
-        : `${u.id} has ${estimate(u)} stored. Charge the laser or choose an amount between 1 and the stored charge.`
+        : `${u.id} has ${estimate(u)} stored. Charge first with ${u.id}WCMax, then queue Fire, or use an available amount.`
       : used < 0
         ? `${refund(u, -used)}, leaving ${n} stored.`
         : n > free && !u.integrity.Reactor
@@ -363,13 +373,11 @@ export function weaponCommand(
     return (
       detail +
       (focus ? ' Focus on ' + focus + '.' : '') +
-      (charging
-        ? ''
-        : d < 0
-          ? ' There is no firing angle.'
-          : blocked
-            ? ` The shot will hit ${contact.id} first.`
-            : '') +
+      (aim?.reason
+        ? ' ' + aim.reason + '. We will wait for a clear shot.'
+        : aim
+          ? ' Clear to fire' + (aim.contact.id ? ' at ' + aim.contact.id : '') + '.'
+          : '') +
       ((u.weapons.length || pendingCharge.has(u)) && !urgent
         ? ' This is an estimate for a queued order.'
         : '')
@@ -394,6 +402,7 @@ export function weaponCommand(
     note,
     recognized,
     commit: (mode) => {
+      if (urgent && committed(ships)) return lockedMessage
       if (
         ships.some(
           (u) => !run.fleet.includes(u) || (group && !run.groups.get(group)?.members.includes(u.id)),
@@ -412,14 +421,19 @@ export function weaponCommand(
             true,
           )
         for (const u of ships) {
-          enqueueShot(run, u, {
-            ...spec,
-            id,
-            power: value,
-            storedOnly: charging ? undefined : true,
-            group,
-            tracking: !!group,
-          }, mode === 'queue')
+          enqueueShot(
+            run,
+            u,
+            {
+              ...spec,
+              id,
+              power: value,
+              storedOnly: charging ? undefined : true,
+              group,
+              tracking: !!group,
+            },
+            mode === 'queue',
+          )
           if (urgent || u.weapons.length === 1) u.weaponHeld = !urgent && mode === 'queue'
         }
       })
@@ -436,7 +450,7 @@ export function weaponCommand(
                 scope +
                 ' as WQ' +
                 (index + 1) +
-                (members.some(u => u.weaponHeld && u.weapons[0]?.id === id)
+                (members.some((u) => u.weaponHeld && u.weapons[0]?.id === id)
                   ? '. To start the held weapon queue, send ' + (group ?? members[0].id) + 'WQ1E.\n'
                   : '.\n') +
                 list.map(weaponLine).join('\n'),

@@ -46,7 +46,7 @@ export function at(e: MouseEvent) {
   const { x, y } = boardPoint(e)
   return pick(x, y)
 }
-export function line(a: Cell, b: Cell, c: string, w: number) {
+export function line(a: Pick<Cell, 'x' | 'y'>, b: Pick<Cell, 'x' | 'y'>, c: string, w: number) {
   ctx.beginPath()
   ctx.moveTo(a.x, a.y)
   ctx.lineTo(b.x, b.y)
@@ -72,6 +72,7 @@ export function selectionGlow(x: number, y: number, radius: number) {
   ctx.fillRect(x - outer, y - outer, outer * 2, outer * 2)
   ctx.restore()
 }
+let lattice: HTMLCanvasElement
 let sky: HTMLCanvasElement
 function background(w: number, h: number) {
   sky = document.createElement('canvas')
@@ -96,11 +97,21 @@ function background(w: number, h: number) {
     c.fillStyle = 'rgba(194,226,255,' + (0.12 + random(i, 2) * 0.62) + ')'
     c.fillRect(random(i, 3) * w, random(i, 4) * h, size, size)
   }
-  c.translate(ox, oy)
-  c.scale(scale, scale)
-  drawGrid(c, w, h, scale)
+  lattice = document.createElement('canvas')
+  lattice.width = canvas.width
+  lattice.height = canvas.height
+  const grid = lattice.getContext('2d')!
+  grid.setTransform(
+    scale * devicePixelRatio,
+    0,
+    0,
+    scale * devicePixelRatio,
+    ox * devicePixelRatio,
+    oy * devicePixelRatio,
+  )
+  drawGrid(grid, w, h, scale)
 }
-export function base(ships: Unit[], moving: Unit[]) {
+export function base(ships: Unit[], moving: Unit[], opacity = 1) {
   const w = canvas.clientWidth,
     h = canvas.clientHeight,
     d = devicePixelRatio
@@ -114,7 +125,19 @@ export function base(ships: Unit[], moving: Unit[]) {
   }
   ctx.resetTransform()
   ctx.drawImage(sky, 0, 0)
+  if (opacity) {
+    ctx.globalAlpha = opacity
+    ctx.drawImage(lattice, 0, 0)
+    ctx.globalAlpha = 1
+  }
   ctx.setTransform(scale * d, 0, 0, scale * d, ox * d, oy * d)
+  if (opacity < 1) {
+    ctx.save()
+    ctx.strokeStyle = '#92c3f339'
+    ctx.lineWidth = 0.035
+    ctx.strokeRect(0, 0, width, height)
+    ctx.restore()
+  }
   for (const [i, a] of ships.entries())
     for (const [j, b] of ships.entries()) {
       if (i >= j || a.id[0] !== b.id[0] || distance(a.p, b.p) !== 1) continue

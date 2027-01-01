@@ -19,9 +19,13 @@ The live profile in `configuration/ai.json` is snapshotted at launch. Under `com
 
 ## Movement and firing
 
-Under `commander`, `moveChance` (0–1, default 0.7) is the chance an idle, armed ship chooses travel when it also has a clear shot. Without a shot it seeks a new firing lane. `travelLength` (positive integer, default 5) limits the distance in hexes when picking a destination. Ships can shoot while traveling. An occupied travel destination triggers cancellation on a blockage alert so the ship can choose a fresh route. Older profiles use the current defaults for missing movement settings.
+Under `commander`, `moveChance` (0–1, default 0.7) is the chance an idle, armed ship chooses travel when it also has a clear shot. The live commander checks the same physical range and first contact as a player. Its existing destination bonus now applies to positions in targeting range. `travelLength` (positive integer, default 5) limits the distance in hexes when picking a destination. Ships can shoot while traveling. An occupied travel destination triggers cancellation on a blockage alert so the ship can choose a fresh route. Older profiles use the current defaults for missing movement settings.
 
-The runner counts hex changes as `moves` and individual beams as `shots`. Across all four layouts and seeds 42–46, the first 60,000 clock units per game recorded 2,326 moves and 541 shots, compared with 340 moves and 1,376 shots before the change. In the longer four-player scenario, seed 42 ended at 138,940 with player 1 surviving. Of seeds 42–61, one finished, six stalled and thirteen timed out.
+The runner counts hex changes as `moves` and individual beams as `shots`. Under rules 16 the default four-player seed 42 accepted 203 commands with zero rejections, 319 moves, 142 shots and two losses before the 180,000-unit timeout. The longer deterministic regression reached a player 3 victory at 459,926. This fixture uses untyped ships with uniform mobility.
+
+## Earlier movement results before Vector Combat
+
+Across all four layouts and seeds 42–46, the first 60,000 clock units per game recorded 2,326 moves and 541 shots, compared with 340 moves and 1,376 shots before the change. In the longer four-player scenario, seed 42 ended at 138,940 with player 1 surviving. Of seeds 42–61, one finished, six stalled and thirteen timed out.
 
 ## Earlier rules 12 results before the movement change
 

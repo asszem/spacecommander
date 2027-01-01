@@ -25,7 +25,8 @@ function summary(u: Pilot, run: Run) {
     `We are at ${hex(u.p)} with ${u.e} energy.`,
     `Hull: ${u.hull}/${u.maxHull}`,
     `Shield: ${u.shield}/${u.maxShield}`,
-    `Speed: ${speed(u, r)}%`,
+    `Speed: ${speed(u, r) * run.mobility(u).travel / 100}%`,
+    `Targeting range: ${run.mobility(u).range} hexes · Turn speed: ${run.mobility(u).turn}%`,
   ]
   const damage = components.filter((k) => u.integrity[k] < 100)
   if (damage.length)

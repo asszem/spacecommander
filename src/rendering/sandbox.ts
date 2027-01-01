@@ -2,12 +2,13 @@ import { drawWrecks, drawMarker } from './damage'
 import { shipPaths } from './shipPaths'
 import { hexOutline } from './hexOutline'
 import type { VisibleRoute } from './routeWave'
-import { drawRouteWaves, gridLights } from './grid'
+import { gridOpacity, drawRouteWaves, gridLights } from './grid'
 import { asteroid } from './asteroid'
 import { view } from '../config'
 import { drawPortrait, playerSlot, portraits, type Portrait } from './kavics'
-import { aim, lane } from '../simulation/lasers'
-import { drawBeams, drawCharge, drawCrosshair, drawTargetLine } from './laser'
+import { position as pose, puckRadius } from '../simulation/geometry'
+import { drawAim } from './aim'
+import { drawBeams, drawCharge, drawCrosshair } from './laser'
 import { movementProgress } from './movement'
 import { drawOrderLabels, drawOrderRoutes, patrolArrow } from './orderMap'
 import type { MappedOrder } from '../commands/orderMap'
@@ -52,7 +53,9 @@ const movingPositions = new Map<Pilot, Cell>()
 export function boardEntity(run: Run, { x, y }: Pick<Cell, 'x' | 'y'>, cell: Cell) {
   const ship = run.ships.findLast(u => {
     const pos = movingPositions.get(u)
-    return pos ? Math.hypot(x - pos.x, y - pos.y) <= .81 : u.p === cell
+    return pos
+      ? Math.hypot(x - pos.x, y - pos.y) <= (puckRadius * run.mobility(u).diameter) / 100
+      : u.p === cell
   })
   if (ship) return { ship, id: run.label(ship) }
   const rock = run.layout.rocks.indexOf(cell.i)
@@ -71,19 +74,22 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
     shipIcon(ownerColor(owner), heading, classHulls.get(type ?? '') ?? hulls[0], pig, highlight, loss)
     return pig
   }
-  base([], [])
+  const grid = !!(
+    editing ||
+    preview.overlay ||
+    preview.route ||
+    preview.fireHexes ||
+    preview.aim ||
+    preview.path?.match(/Navigation|Travel|Patrol|Weapons Fire/)
+  )
+  base([], [], gridOpacity(grid, spectator && !editing))
   drawWrecks(run)
   movingPositions.clear()
   // Setup hit tests use the occupied hex, even halfway through a committed step.
   const progress = editing ? new Map<Pilot, number>() : movementProgress(run)
   if (!editing) gridLights(c, run, progress)
   const displayedOrders = editing || spectator ? [] : run.fleet
-  function position(u: Pilot) {
-    const to = u.action?.to
-    const f = progress.get(u)
-    if (!to || !f) return u.p
-    return { ...u.p, x: u.p.x + (to.x - u.p.x) * f, y: u.p.y + (to.y - u.p.y) * f }
-  }
+  const position = (u: Pilot) => pose(u, progress)
   const digits = preview.overlay && preview.match?.startsWith('H') ? preview.match.slice(1) : ''
   const dimmed = new Set<number>()
   if (digits || preview.fireHexes || preview.path?.endsWith('Travel Hex') || preview.match === 'H') {
@@ -169,37 +175,7 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
   const marker = targetPosition(preview.aim)
   const crosshairs = new Map<number, Cell>()
   if (marker) crosshairs.set(marker.i, marker)
-  const firing = new Set<Pilot>()
-  for (const u of displayedOrders) {
-    const shot = u.weapons[0]
-    if (shot && run.crew.weaponAlerts.some(({ weapon }) => weapon?.id === shot.id && weapon.amounts[u.id])) {
-      firing.add(u)
-      const target = targetPosition(shot)
-      if (target) {
-        crosshairs.set(target.i, target)
-        drawTargetLine(position(u), target)
-      } else {
-        const { d } = aim(run, u, shot)
-        if (d >= 0) drawTargetLine(position(u), lane(run, u, d).p)
-      }
-    }
-    if (preview.u !== u && !preview.groupMembers?.includes(u.id) && !inspected.has(u.id)) continue
-    if (marker && (preview.u === u || preview.groupMembers?.includes(u.id))) {
-      drawTargetLine(position(u), marker)
-      continue
-    }
-    if (firing.has(u) && !preview.aim) continue
-    const selectedShot = preview.aim ?? shot
-    if (!selectedShot) continue
-    const { d } = aim(run, u, selectedShot)
-    if(d<0)continue
-    const {p,id}=lane(run,u,d)
-    c.save()
-    c.setLineDash([.18,.12])
-    line(u.p,p,'#ffb25b',.06)
-    if(id)dot(p.x,p.y,.85,'#ff814744')
-    c.restore()
-  }
+  const firing = drawAim(run, progress, displayedOrders, preview, inspected, crosshairs)
   const focus = marker ?? preview.cursor
   if (focus) selectionGlow(focus.x, focus.y, 0.91)
   const objects = run.objects
@@ -235,7 +211,16 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
     const highlight = sender ? '#ffe378' : own && (u.report || firing.has(u)) ? '#ff9672'
       : preview.u === u || preview.follow ? '#ffe09b' : undefined
     const heading = Math.PI * displayedFacing(u, run.laser.rotation) / 3
+    const size = run.mobility(u).diameter / 100
+    c.save()
+    c.scale(size, size)
     const pig = icon(u.owner, heading, u.type, highlight, 1 - u.hull / u.maxHull)
+    if (u.weapons[0]?.fireAt) {
+      const x = puckRadius * Math.cos(heading), y = -puckRadius * Math.sin(heading)
+      dot(x, y, 0.23, '#ffb34188')
+      dot(x, y, 0.12, '#fffada')
+    }
+    c.restore()
     if (own) drawCharge(u)
     const groups = own ? [...run.groups].filter(([, g]) => g.members.includes(id)).map(([key]) => key) : []
     drawId(id, pig ? '#ffffff' : backdrop(ink), groups.length > 0, pig ? '#071326' : ink)
@@ -272,7 +257,7 @@ export function draw(run: Run, preview: Preview, hover?: Cell, mapped: MappedOrd
     c.restore()
   }
 
-  if (preview.overlay) {
+  if (preview.overlay && !spectator) {
     // Use whole font sizes so small labels survive browser font rounding.
     c.save()
     c.scale(1 / 32, 1 / 32)

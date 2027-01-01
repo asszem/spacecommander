@@ -1,4 +1,4 @@
-import { cells, distance, type Cell } from '../board'
+import { cells, type Cell } from '../board'
 import { AmbientLights } from './ambient'
 import { hexOutline } from './hexOutline'
 import { RouteWaves, type VisibleRoute } from './routeWave'
@@ -8,6 +8,20 @@ import type { Pilot, Run } from '../simulation/sandbox'
 
 const half = Math.sqrt(3) / 2
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+let until = 0
+let visible = false
+let opacity = 0
+export function gridOpacity(active: boolean, hidden: boolean) {
+  const now = performance.now()
+  if (visible && !active) until = now + 180
+  visible = active && !hidden
+  if (hidden || reduced.matches) until = 0
+  opacity = visible ? 1 : until ? Math.min(1, Math.max(0, 1 - (now - until) / 160)) : 0
+  return opacity
+}
+export function fadingGrid() {
+  return !visible && opacity > 0
+}
 const palette = view.grid
 const waves = new RouteWaves()
 
@@ -150,16 +164,7 @@ export function gridLights(c: CanvasRenderingContext2D, run: Run, progress: Map<
   }
   for (const beam of run.beams) {
     const t = (run.now - beam.at) / beamDuration
-    // Beam endpoints may be interpolated mid-step. Keep sparks on the actual lattice.
-    const from = cells[beam.from.i]
-    const to = cells[beam.to.i]
-    c.save()
-    c.translate(from.x, from.y)
-    c.rotate(-beam.d * Math.PI / 3)
-    const head = (2 * distance(from, to) + 1) * (1 - (1 - t) ** 2)
-    for (const side of [-1, 1]) pulse(c, head, side, palette.fire, .76 * (1 - t * t))
-    c.restore()
-
+    const { to } = beam
     // Only the first beam in a simultaneous hit carries the volley damage.
     if (!beam.damage) continue
     c.save()

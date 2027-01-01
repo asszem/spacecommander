@@ -39,7 +39,7 @@ test('each observer has a stable ship and contact registry including late joiner
     assert.deepEqual(labels(3), ['C1', 'C2', 'S1', 'C3'])
     assert.deepEqual(labels(4), ['C1', 'C2', 'C3', 'C4'])
   }
-  run.wrecks.push({ i: 90, at: 0, owner: 2 })
+  run.wrecks.push({ x: 1, y: 1, i: 90, at: 0, owner: 2 })
   run.removePlayer(2)
   run = restore(run)
   assert.deepEqual(run.wrecks, [])
@@ -269,18 +269,18 @@ test('repeat Fire Target after recharge tracks a contact that moved off axis', (
   assert.equal(shooter.charge, run.systems.laser)
   assert.equal(shooter.weapons.length, 0)
   assert.equal(run.completedOrders, 2)
-  assert.deepEqual(parse(run, 'S1WFFT').commandOptions?.options, [])
+  assert.deepEqual(parse(run, 'S1WFFT').commandOptions?.options, ['C1'])
   for (const command of ['s1wfftc1', 'S1 WF Ful Tar C1', 'S1 Weapons Fire Full Target C1', 'S1 FC1']) {
     const draft = parse(run, command)
     assert.ok(draft.commit, command + ' ' + draft.text)
-    assert.match(draft.text, /no firing angle/)
+    assert.match(draft.text, /Clear to fire/)
   }
   assert.equal(parse(run, 'S1WFFTC2').commit, undefined)
   send(run, 'S1 FC1')
   run.advance(1)
   assert.equal(shooter.charge, run.systems.laser)
   assert.equal(parse(run, 'S1WFFTC1').commit, undefined, 'pending shot already reserves the charge')
-  send(run, 'A1W')
+  assert.equal(run.reports.length, 0)
   run.switchTo(2)
   send(run, 'S1NTSW')
   run.switchTo(1)
@@ -290,7 +290,7 @@ test('repeat Fire Target after recharge tracks a contact that moved off axis', (
   assert.ok(run.ships[1].shield < run.systems.shield)
 })
 
-test('Fire Target still rejects an intervening ship and accepts repeated clear shots', () => {
+test('Fire Target waits behind an intervening ship and accepts repeated clear shots', () => {
   const run = setup()
   run.paused = false
   for (const command of ['s1wfftc1', 's1wfftc1', 's1 fc1']) {
@@ -300,8 +300,9 @@ test('Fire Target still rejects an intervening ship and accepts repeated clear s
   assert.equal(run.completedOrders, 3)
   run.paused = true
   run.addShip(89)
-  assert.equal(parse(run, 'S1WFFTC1').commit, undefined)
-  assert.equal(parse(run, 'S1 FC1').commit, undefined)
+  assert.match(parse(run, 'S1WFFTC1').text, /Blocked by S2/)
+  send(run, 'S1 FC1')
+  assert.equal(run.fleet[0].weapons[0].waiting, 'Blocked by S2')
 })
 
 test('player rename enforces both name length boundaries', () => {

@@ -1,4 +1,4 @@
-import { ships, scenarioLimits } from '../config'
+import { validBalance, ships, scenarioLimits } from '../config'
 import { validateRoster } from '../simulation/players'
 import { decodeRun, encodeRun } from '../simulation/navigationSave'
 import type { Run } from '../simulation/sandbox'
@@ -9,6 +9,7 @@ const legacyKey = 'hex-fleet.navigation.v1'
 export function validateLayout(v: Layout) {
   const indices = [...v.rocks, ...v.ships.map((s) => s.i)]
   if (
+    (v.balance !== undefined && !validBalance(v.balance)) ||
     !Array.isArray(v.rocks) ||
     (!v.roster && !v.ships.length) ||
     !v.ships.every(s => Number.isSafeInteger(s.e) && s.e >= 0 && (!s.type || s.e <= scenarioLimits.energy) &&

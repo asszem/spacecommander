@@ -1,12 +1,12 @@
 import { components } from '../simulation/components'
-import { cancelWeapons } from '../simulation/weaponOrders'
+import { committed, lockedMessage, cancelWeapons } from '../simulation/weaponOrders'
 import { firePower, fireSummary, focusSuffix } from './firePower'
 import { directionPolicy } from './individual'
 import { membershipOrder } from './membership'
 import { isPrefix, prefixLength, queueArgument } from './prefix'
 import { headings, type Run } from '../simulation/sandbox'
 import type { Preview } from './sandbox'
-import { aim, axes, lane, visibleFireHexes } from '../simulation/lasers'
+import { scene, solution, visibleFireHexes } from '../simulation/geometry'
 import { availableActions } from './spacing'
 
 export const levels: Record<string, Record<string, string>> = {
@@ -119,6 +119,7 @@ export function hierarchy(
   // Immediate commands have no queue of their own. Validate first, then cancel
   // the addressed orders only when the complete command is submitted.
   if (urgent && /^[shcm]/i.test(body) && !combine) {
+    if (committed(ships, group ? id : undefined)) return invalid(lockedMessage)
     const cancel = dispatch(address + '!')
     const result = hierarchy(run, groups, address + ' ' + body, dispatch)
     if (result.commandOptions?.address) result.commandOptions.address = '!' + result.commandOptions.address
@@ -131,6 +132,7 @@ export function hierarchy(
       batch: undefined,
       note: 'Clear all orders for ' + address + ' first.',
       commit: () => run.batch(() => {
+        if (committed(ships, group ? id : undefined)) return lockedMessage
         clear()
         return 'I cleared the orders for ' + address + '.\n' + (execute?.() ?? result.text)
       }),
@@ -320,26 +322,24 @@ export function hierarchy(
       fireMode = 'Target'
       args = strip(args.slice(prefixLength(args, fireMode))).replace(/^sh(?:ip?)?\s*/i, 'S').toUpperCase()
       const path = prefix + ' Weapons Fire Target'
-      const visible = ships.map((ship) => new Set(axes.map((_, d) => lane(run, ship, d).id)))
-      const targets = [...run.fleet.map((u) => u.id), ...run.contacts, ...run.objects].filter(
-        (id) => !members.includes(id) && visible.length && visible.every((hits) => hits.has(id)),
+      const world = scene(run)
+      const candidates = [...run.fleet.map((u) => u.id), ...run.contacts, ...run.objects].filter(
+        (id) => !members.includes(id),
+      )
+      const targets = candidates.filter((target) =>
+        ships.some((u) => !solution(world, u, { target, key: run.targetKey(target) }).reason),
       )
       const target = args.match(/^[SCO]\d+/)?.[0]
-      // A moving contact can leave the firing axis between volleys. Keep the
-      // visible menu, but let a personal shot request the usual angle decision.
-      const offAxisContact = target?.startsWith('C') && !group && ships.length === 1 &&
-        run.contacts.includes(target) && run.entity(target) &&
-        aim(run, ships[0], { target, key: run.targetKey(target) }).d < 0
-      if (!target || (!targets.includes(target) && !offAxisContact))
+      if (!target || !candidates.includes(target))
         return {
           ...base,
           path,
           firePower: power,
           follow: true,
           text: !targets.length
-            ? 'No targets are in line of sight.'
+            ? 'No clear targets in range. Enter an ID to wait for a shot.'
             : args && !targets.some((id) => id.startsWith(args))
-              ? 'Choose a target in line of sight.'
+              ? 'Choose a clear target or enter an ID to wait.'
               : 'Choose a target.',
           commandOptions: { address: fire + ' Target', options: targets.filter((id) => id.startsWith(args)) },
         }
@@ -444,6 +444,7 @@ export function hierarchy(
       return {
         ...result, text, note: text, path: prefix + ' ' + system + ' Queue',
         commit: () => run.batch(() => {
+          if (system === 'Weapons' && committed(ships, group ? id : undefined)) return lockedMessage
           if (system === 'Weapons') cancelWeapons(run, ships, group ? id : undefined, true)
           else if (group) run.operations.delete(id)
           else for (const ship of ships) {

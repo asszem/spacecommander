@@ -20,16 +20,11 @@ export function drawCharge(u: Pilot) {
 }
 
 export function drawBeams(run: Run) {
+  // Separate nearby damage labels from successive volleys on a moving target.
+  const labels: { x: number; y: number }[] = []
   for (const b of run.beams) {
     const t = (run.now - b.at) / beamDuration
-    const a = (-Math.PI * b.d) / 3
-    const offset = (length: number) => ({
-      ...b.from,
-      x: b.from.x + length * Math.cos(a),
-      y: b.from.y + length * Math.sin(a),
-    })
-    const from = offset(0.41)
-    const to = b.hit ? b.to : { ...b.to, x: b.to.x + 0.76 * Math.cos(a), y: b.to.y + 0.76 * Math.sin(a) }
+    const { from, to } = b
     c.save()
     c.lineCap = 'round'
     c.globalAlpha = reduced.matches ? 1 : Math.min(1, (1 - t) * 2)
@@ -44,7 +39,12 @@ export function drawBeams(run: Run) {
       c.lineWidth = 0.075
       c.stroke()
       if (b.damage) {
-        c.translate(to.x, to.y + (to.r === 0 ? 1.27 : -1.02))
+        const side = to.y < 3 ? 1 : -1
+        let y = to.y + side * 1.12
+        while (labels.some((label) => Math.abs(label.x - to.x) < 3 && Math.abs(label.y - y) < 0.6))
+          y += side * 0.64
+        labels.push({ x: to.x, y })
+        c.translate(to.x, y)
         c.scale(1 / 32, 1 / 32)
         c.font = 'bold 16px system-ui'
         c.textAlign = 'center'
@@ -52,8 +52,12 @@ export function drawBeams(run: Run) {
         c.lineWidth = 4
         c.strokeStyle = '#130d16'
         c.fillStyle = '#ffba8d'
-        const loss = b.hull === undefined ? '−' + b.damage :
-          [b.absorbed && '−'+b.absorbed+' shield', b.hull && '−'+b.hull+' hull'].filter(Boolean).join(' | ')
+        const loss =
+          b.hull === undefined
+            ? '−' + b.damage
+            : [b.absorbed && '−' + b.absorbed + ' shield', b.hull && '−' + b.hull + ' hull']
+                .filter(Boolean)
+                .join(' | ')
         c.strokeText(loss, 0, 0)
         c.fillText(loss, 0, 0)
       }
@@ -63,21 +67,6 @@ export function drawBeams(run: Run) {
 }
 
 const targetingRed = '#ff394b'
-
-export function drawTargetLine(from: Cell, to: Cell) {
-  const distance = Math.hypot(to.x - from.x, to.y - from.y)
-  if (distance < 0.8) return
-  const end = {
-    ...to,
-    x: to.x + (from.x - to.x) * 0.8 / distance,
-    y: to.y + (from.y - to.y) * 0.8 / distance,
-  }
-  c.save()
-  c.setLineDash([0.24, 0.12])
-  line(from, end, '#160a19', 0.12)
-  line(from, end, targetingRed, 0.075)
-  c.restore()
-}
 
 export function drawCrosshair(target: Cell) {
   c.save()

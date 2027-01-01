@@ -1,5 +1,5 @@
 import { distance, random, rays, type Cell } from '../board'
-import { lane, axes } from '../simulation/lasers'
+import { scene, solution, withinRange } from '../simulation/geometry'
 import { replyLabel } from '../commands/replies'
 import type { Run } from '../simulation/sandbox'
 
@@ -13,21 +13,29 @@ export function observe(run: Run) {
       energy: u.e,
       charge: u.charge,
     }))
-  const fleet = run.fleet.map((u) => ({
-    id: u.id,
-    p: u.p,
-    charge: u.charge,
-    energy: u.e,
-    hull: u.hull,
-    shield: u.shield,
-    systems: { ...u.integrity },
-    pending: u.weapons.map((s) => s.target),
-    route: (u.interrupt ?? u.queue).map((o) => o.follow ?? o.entityId ?? 'travel'),
-    held: u.held,
-    grouped: [...run.groups.values()].some((g) => g.members.includes(u.id)),
-    aligned: contacts.filter((c) => rays[u.p.i].some((ray) => ray.includes(c.p))).map((c) => c.id),
-    clear: axes.map((_, d) => lane(run, u, d).id).filter((id) => id?.startsWith('C')),
-  }))
+  const world = scene(run)
+  const fleet = run.fleet.map((u) => {
+    const targets = contacts.map(({ id }) => ({
+      id,
+      aim: solution(world, u, { target: id, key: run.targetKey(id) }),
+    }))
+    return {
+      id: u.id,
+      range: run.mobility(u).range,
+      p: u.p,
+      charge: u.charge,
+      energy: u.e,
+      hull: u.hull,
+      shield: u.shield,
+      systems: { ...u.integrity },
+      pending: u.weapons.map((s) => s.target),
+      route: (u.interrupt ?? u.queue).map((o) => o.follow ?? o.entityId ?? 'travel'),
+      held: u.held,
+      grouped: [...run.groups.values()].some((g) => g.members.includes(u.id)),
+      inRange: targets.filter((c) => c.aim.inRange).map((c) => c.id),
+      clear: targets.filter((c) => !c.aim.reason).map((c) => c.id),
+    }
+  })
   const alerts = run.reports.map((r) => ({
     ship: r.ship.id,
     ref: r.ref,
@@ -59,17 +67,17 @@ export type Intent = {
   reason: string
 }
 
-// Prefer a full run along an open ray, ending in a new firing lane.
-function maneuver(view: View, from: Cell, target: Cell) {
+// Prefer a full run along an open ray, ending in targeting range.
+function maneuver(view: View, from: Cell, target: Cell, range: number) {
   let best: Cell | undefined
   let score = -Infinity
   for (const ray of rays[from.i]) {
     for (const p of ray.slice(0, view.profile.travelLength)) {
       if (view.occupied.has(p.i)) break
-      const aligned = rays[p.i].some((line) => line.includes(target))
+      const inRange = withinRange(p, target, range)
       const value =
         distance(from, p) +
-        (aligned ? view.profile.travelLength : 0) -
+        (inRange ? view.profile.travelLength : 0) -
         distance(p, target) / 2 +
         random(view.seed, view.now, from.i, p.i)
       if (value > score) {
@@ -114,7 +122,7 @@ export function decide(view: View, cursor: number): Intent | undefined {
     const shot = targets.find((c) => u.clear.includes(c.id))
     const move = !ready || !shot || random(view.seed, view.now, u.p.i, 'move') < view.profile.moveChance
     if (move && u.systems.Engines && u.systems.Weapons && (!u.route.length || u.held)) {
-      const destination = maneuver(view, u.p, targets[0].p)
+      const destination = maneuver(view, u.p, targets[0].p, u.range)
       if (destination)
         return {
           ship: u.id,
@@ -136,7 +144,7 @@ export function decide(view: View, cursor: number): Intent | undefined {
     const target = targets[0].id
     return {
       ship: u.id,
-      action: ready && !u.aligned.includes(target) ? 'pursue' : 'follow',
+      action: ready && !u.inRange.includes(target) ? 'pursue' : 'follow',
       target,
       reason: target + ' is the nearest contact to ' + u.id + '.',
     }
@@ -165,7 +173,7 @@ export function viable(view: View, intent: Intent) {
     u.systems.Engines &&
     (!u.route.length || u.held) &&
     (intent.action === 'follow' ||
-      ((!u.aligned.includes(intent.target) || u.clear.includes(intent.target)) &&
+      ((!u.inRange.includes(intent.target) || u.clear.includes(intent.target)) &&
         u.charge &&
         u.systems.Weapons &&
         !u.pending.length))

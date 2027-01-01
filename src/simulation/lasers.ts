@@ -1,10 +1,10 @@
 import { damageShip, discharge, type Impact } from './components'
 import { identity } from './players'
-import { movementProgress } from './movement'
-import { cells, rays, type Cell } from '../board'
+import { orient } from './tracking'
+import { cast, scene, solution, type Scene, type Point } from './geometry'
 
 import type { Run, Pilot } from './sandbox'
-import { fireAmount, powerFor, requestWeapon, removeShot, retire, type Shot } from './weaponOrders'
+import { fireAmount, powerFor, requestWeapon, removeShot, retire } from './weaponOrders'
 
 const failure = {
   Engines: 'Our engines are disabled. We cannot start another step.',
@@ -20,60 +20,21 @@ const impaired = {
 }
 
 export const beamDuration = 500
-export const axes = ['E', 'NE', 'NW', 'W', 'SW', 'SE']
-export type Beam = {
+export type Beam = Readonly<{
   at: number
-  from: Cell
-  to: Cell
-  d: number
+  from: Point
+  to: Point
+  bearing: number
+  source: string
+  target: string
+  struck?: string
   power: number
   absorbed?: number
   hull?: number
   damage: number
   hit?: string
   killed: boolean
-}
-
-export function aim(run: Run, u: Pilot, shot: Pick<Shot, 'target' | 'key'>) {
-  const { target, key } = shot
-  const p = key
-    ? run.entity(target, u.owner, key)
-    : target.startsWith('H')
-      ? cells[Number(target.slice(1)) - 1]
-      : undefined
-  const d = p ? rays[u.p.i].findIndex((ray) => ray.includes(p)) : axes.indexOf(target)
-  const angle = d >= 0 ? d : p && p !== u.p ? (Math.atan2(u.p.y - p.y, p.x - u.p.x) * 3) / Math.PI : undefined
-  return { d, angle }
-}
-
-export function lane(run: Run, u: Pilot, d: number) {
-  const ray = rays[u.p.i][d]
-  for (const p of ray) {
-    const ship = run.ships.find((v) => v.p === p)
-    if (ship) return { p, ship, id: run.label(ship, u.owner) }
-    const i = run.layout.rocks.indexOf(p.i)
-    if (i >= 0 && run.rockEnergy(p.i)) return { p, id: run.layout.objectIds![i] }
-  }
-  return { p: ray.at(-1) ?? u.p }
-}
-
-// The first occupied hex can be hit, but nothing behind it can.
-export function visibleFireHexes(run: Run, ships: Pilot[]) {
-  const visible = new Set<number>()
-  for (const [index, ship] of ships.entries()) {
-    const hits = new Set<number>()
-    for (const [d, ray] of rays[ship.p.i].entries()) {
-      const end = lane(run, ship, d).p
-      for (const cell of ray) {
-        hits.add(cell.i)
-        if (cell === end) break
-      }
-    }
-    if (!index) for (const i of hits) visible.add(i)
-    else for (const i of visible) if (!hits.has(i)) visible.delete(i)
-  }
-  return visible
-}
+}>
 
 export function tacticalOfficer(u: Pilot) {
   return u.id + ' Tactical Officer'
@@ -83,40 +44,22 @@ function tell(run: Run, u: Pilot, ack: string) {
   run.crews.get(u.owner)!.events.push({ sender: u.id + ' Captain', ack })
 }
 
-// One angular unit is one unit of turning time. Integer rotation is independent of frame partitioning.
-function orient(run: Run, u: Pilot, angle?: number) {
-  const turn = run.laser.rotation
-  const desired = angle ?? u.action?.move?.d
-  // The placement pose is cosmetic. Keep first-shot turning time unchanged.
-  if (desired !== undefined) u.awaitingHeading = false
-  const delta =
-    desired === undefined ? 0 : ((Math.round(desired * turn) - u.facing + 9 * turn) % (6 * turn)) - 3 * turn
-  u.rotation = delta
-}
-export function rotate(run: Run, delta: number) {
-  const circle = run.laser.rotation * 6
-  for (const u of run.ships) {
-    const step = Math.sign(u.rotation) * Math.min(Math.abs(u.rotation), delta)
-    u.facing = (u.facing + step + circle) % circle
-    u.rotation -= step
-  }
-}
-export function weaponDeadline(run: Run, u: Pilot) {
-  const shot = u.weapons[0]
-  return Math.min(
-    shot?.fireAt ?? Infinity,
-    shot?.ready && u.rotation ? run.now + Math.abs(u.rotation) : Infinity,
-  )
-}
 export function busy(u: Pilot) {
   const shot = u.weapons[0]
   return !!(shot?.fireAt || (u.chargeTarget && u.charge < u.chargeTarget))
 }
 
-function prepare(run: Run, u: Pilot) {
+function prepare(run: Run, u: Pilot, world: Scene) {
   const rules = run.laser
   const crew = run.crews.get(u.owner)!
+  const active = u.weapons[0]
+  if (active?.fireAt && !u.integrity.Weapons) {
+    active.fireAt = undefined
+    active.ready = false
+    active.bearing = undefined
+  }
   for (const s of u.weapons.slice()) {
+    if (s.fireAt) continue
     if (
       (s.group && !crew.groups.get(s.group)?.members.includes(u.id)) ||
       (s.key && !run.entity(s.target, u.owner, s.key))
@@ -127,8 +70,11 @@ function prepare(run: Run, u: Pilot) {
   }
   while (u.weapons.length && !u.weaponHeld) {
     const shot = u.weapons[0]
-    const { d, angle } = aim(run, u, shot)
-    orient(run, u, angle)
+    if (shot.fireAt) return
+    const next = shot.target ? shot : u.weapons[1]
+    const aim = next?.target && u.integrity.Weapons ? solution(world, u, next) : undefined
+    orient(run, u, aim?.inRange ? aim.bearing : undefined, aim?.inRange ? next.id : undefined)
+    shot.waiting = aim?.reason
     if (!shot.target) {
       const amount = (shot.amount ??= powerFor(u.maxCharge, shot.power))
       u.chargeTarget = amount
@@ -155,40 +101,41 @@ function prepare(run: Run, u: Pilot) {
     }
     shot.amount = amount
     const card = crew.weaponAlerts.find((r) => r.weapon?.id === shot.id && r.weapon.amounts[u.id])
-    if (shot.target && d < 0 && !shot.group && !shot.tracking && !card) requestWeapon(run, u, shot, amount)
-    if (d >= 0 && card) {
-      retire(run, card, 'Firing angle acquired')
+    if (aim?.reason && !shot.group && !shot.tracking && !card) requestWeapon(run, u, shot, amount)
+    if (!aim?.reason && card) {
+      retire(run, card, 'Clear shot acquired')
       shot.tracking = true
     }
     shot.ready = true
-    if (d < 0 || u.rotation) shot.fireAt = undefined
-    else shot.fireAt ??= run.now + rules.launch
+    if (aim && !aim.reason && !u.rotation) {
+      shot.fireAt = run.now + rules.launch
+      shot.bearing = u.facing
+      u.tracking = undefined
+    }
     return
   }
   orient(run, u)
 }
 
 export function prepareWeapons(run: Run) {
-  for (const u of run.ships) prepare(run, u)
+  if (!run.ships.some((u) => u.weapons.length)) {
+    for (const u of run.ships) orient(run, u)
+    return
+  }
+  const world = scene(run)
+  for (const u of run.ships) prepare(run, u, world)
 }
 
 export function resolveWeapons(run: Run) {
-  prepareWeapons(run)
-  const shots = run.ships.flatMap((u) => {
+  const due = run.ships.filter((u) => u.weapons[0]?.fireAt === run.now)
+  if (!due.length) return false
+  const world = scene(run)
+  const shots = due.map((u) => {
     const shot = u.weapons[0]
-    if (shot?.fireAt !== run.now) return []
-    const { d } = aim(run, u, shot)
-    return [{ u, shot, d, contact: lane(run, u, d) }]
+    return { u, shot, contact: cast(world, u, shot.bearing!) }
   })
-  if (!shots.length) return
   for (const { u, contact } of shots)
     run.emissions?.push({ type: u.type, hit: Boolean(contact.id), target: contact.ship?.type })
-  const progress = movementProgress(run)
-  const pose = (u: Pilot) => {
-    const f = progress.get(u) ?? 0
-    const to = u.action?.to ?? u.p
-    return { ...u.p, x: u.p.x + f * (to.x - u.p.x), y: u.p.y + f * (to.y - u.p.y) }
-  }
   const hits = new Map<Pilot | number, number>()
   const damage = new Map<Pilot, ReturnType<typeof damageShip>>()
   const losses = new Map<Pilot | number, number>()
@@ -197,8 +144,8 @@ export function resolveWeapons(run: Run) {
     u.charge -= power
     removeShot(run, u, shot)
     run.completedOrders++
-    if (contact.id) {
-      const key = contact.ship ?? contact.p.i
+    if (contact.body) {
+      const key = contact.ship ?? contact.body.center.i
       hits.set(key, (hits.get(key) ?? 0) + power)
     }
   }
@@ -255,11 +202,11 @@ export function resolveWeapons(run: Run) {
     }
   }
   const notified = new Set<string>()
-  for (const { u, d, contact, shot } of shots) {
-    const left = contact.ship?.hull ?? run.rockEnergy(contact.p.i)
-    const killed = !!contact.id && !left
-    const key = contact.ship ?? contact.p.i
-    const lost = losses.get(key) ?? 0
+  for (const { u, contact, shot } of shots) {
+    const index = contact.body?.center.i
+    const left = contact.ship?.hull ?? (index === undefined ? undefined : run.rockEnergy(index))
+    const killed = left === 0
+    const lost = index === undefined ? 0 : (losses.get(contact.ship ?? index) ?? 0)
     const loss = contact.ship && damage.get(contact.ship)
     const observer = u.owner + '-' + contact.id
     // Damage is shared by simultaneous shots. Report the volley total once
@@ -274,21 +221,26 @@ export function resolveWeapons(run: Run) {
       }
       if (contact.ship?.owner !== u.owner && !notified.has(observer)) {
         notified.add(observer)
-        report.push(loss
-          ? `${contact.id} lost ${loss.absorbed} shield and ${loss.hull} hull in this volley.`
-          : `${contact.id} lost ${lost} energy.`)
+        report.push(
+          loss
+            ? `${contact.id} lost ${loss.absorbed} shield and ${loss.hull} hull in this volley.`
+            : `${contact.id} lost ${lost} energy.`,
+        )
         if (killed) report.push('It was destroyed.')
         else if (!contact.ship) report.push(left + ' remains.')
       } else if (contact.id === shot.target) report.push('We hit the target.')
     }
     report.push(`We have ${u.charge} stored.`)
     run.crews.get(u.owner)!.events.push({ sender: tacticalOfficer(u), ack: report.join(' ') })
-    const first = !run.beams.some((b) => b.at === run.now && b.to.i === contact.p.i && b.hit)
+    const first = !run.beams.some((b) => b.at === run.now && b.struck === contact.body?.key && b.hit)
     run.beams.push({
       at: run.now,
-      from: pose(u),
-      to: contact.ship ? pose(contact.ship) : contact.p,
-      d,
+      from: contact.from,
+      to: contact.p,
+      bearing: shot.bearing!,
+      source: identity(u),
+      target: shot.key ?? shot.target,
+      struck: contact.body?.key,
       power: shot.amount!,
       damage: first ? lost : 0,
       absorbed: first ? loss?.absorbed : undefined,

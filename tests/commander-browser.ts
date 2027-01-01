@@ -5,6 +5,8 @@ import { encodeRun } from '../src/simulation/navigationSave'
 
 export async function commanderBrowser(page: Page, url: string) {
   const run = battle('42')
+  // Start damaged so the spectator flow reaches victory within the browser playback window.
+  for (const ship of run.ships) ship.hull = 10
   run.paused = true
   for (const p of run.players) delete p.control
   await page.goto(url)
@@ -140,7 +142,7 @@ export async function commanderBrowser(page: Page, url: string) {
   assert.equal(await page.innerText('#orders'), '')
   const final = await state()
   assert.equal(final.phase, 'paused')
-  assert.equal(final.time, 138940)
+  assert.equal(final.time, 56459)
   assert.equal(final.ships.length, 1)
   assert.match(await page.innerText('#outcome'), /Bram wins/)
   const commentary = cards.filter({ hasText: /’s S\d+/ })

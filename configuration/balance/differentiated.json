@@ -1,0 +1,6 @@
+{
+  "Scout":     { "range": 3, "travel": 130, "turn": 175, "diameter": 60 },
+  "Fighter":   { "range": 4, "travel": 115, "turn": 140, "diameter": 75 },
+  "Frigate":   { "range": 5, "travel": 100, "turn": 100, "diameter": 90 },
+  "Destroyer": { "range": 6, "travel": 80, "turn": 60, "diameter": 100 }
+}

@@ -1,6 +1,6 @@
 import { queuedReply } from './queue'
 import { isPrefix } from './prefix'
-import {cancelWeapons} from '../simulation/weaponOrders'
+import { committed, lockedMessage, cancelWeapons } from '../simulation/weaponOrders'
 import { combineOperations, enqueueGroup } from '../simulation/groupOperations'
 import { groupQueue, groupSummary } from './groupQueue'
 import { guideText, selectionHelp } from './help'
@@ -61,9 +61,10 @@ export function combineGroups(run: Run, groups: Run['groups'], input: string, ur
     recognized,
     text: recognized + ' · ' + (live.length ? idList(live) : 'No live ships'),
     commit: () => {
+      const ships = run.fleet.filter(u => live.includes(u.id))
+      if (cancel && committed(ships)) return lockedMessage
       run.groups.set(into, combined)
       for (const id of sources) run.groups.delete(id)
-      const ships=run.fleet.filter(u=>live.includes(u.id))
       if(cancel)cancelWeapons(run,ships)
       else for(const u of ships)for(const shot of u.weapons)if(shot.group&&sources.includes(shot.group))shot.group=into
       combineOperations(run, into, sources, cancel)

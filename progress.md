@@ -128,3 +128,8 @@ M1 · 006 Phase A
 
 - Added progressive hull cracks, destruction bursts and saved debris. Checked all damage stages and wrecks together in Chromium.
 - Moved wear behind icons onto shaded markers with progressive fractures and edge loss. Inspected seven hull levels for Scouts and Destroyers, including selection.
+
+## 014 · Vector Combat
+- Added world-space targeting, locked bearings, first-contact collisions, motion presets, VC7 and v16 snapshots. Verified three independent moving shooters across frame partition, reload and observer switch.
+- Updated shared controls, commander observations and targeting overlays. Typecheck, lint, 288 tests, build, browser journeys and the live AI smoke test passed. Inspected targeting, commitment and the three-beam volley in Chromium.
+- Seed 42 timed out under the standard limit. See docs/ai-matches.md for the extended regression. Balance tuning and new AI tactics remain separate work.

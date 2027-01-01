@@ -1,3 +1,5 @@
+import differentiated from '../configuration/balance/differentiated.json'
+import uniform from '../configuration/balance/uniform.json'
 import shipRules from '../configuration/ships.json'
 export { shipRules as ships }
 import match from '../configuration/match.json'
@@ -42,7 +44,7 @@ export function validate(s: Setup) {
   ] as const)
     check('match', key, Number.isInteger(n) && n >= min && n <= max)
   check('match', 'seed', typeof s.seed === 'string' && /^[\w-]{1,32}$/.test(s.seed))
-  check('match', 'version', s.version === 15)
+  check('match', 'version', s.version === 16)
   check('ai', 'fire', policies.includes(s.fire))
   for (const [key, value] of Object.entries(s.doctrineFire))
     check('ai', 'doctrineFire', doctrines.includes(key as Doctrine) && policies.includes(value))
@@ -96,6 +98,38 @@ export function validateCommander(profile: typeof ai.commander) {
   check('ai', 'commander spelling', profile.compact + profile.mixed <= 1)
 }
 
+export type Mobility = typeof uniform
+export type Balance = Record<string, Mobility>
+export function uniformBalance(): Balance {
+  return Object.fromEntries(
+    ['default', ...match.scenario.types.map((t) => t.name)].map((name) => [name, { ...uniform }]),
+  )
+}
+export function validBalance(rows: Balance) {
+  const keys = ['default', ...match.scenario.types.map((t) => t.name)]
+  return (
+    !!rows &&
+    Object.keys(rows).length === keys.length &&
+    keys.every((name) => {
+      const row = rows[name]
+      return (
+        !!row &&
+        (['range', 'travel', 'turn', 'diameter'] as const).every(
+          (k) =>
+            Number.isSafeInteger(row[k]) &&
+            row[k] > 0 &&
+            row[k] <= (k === 'turn' || k === 'travel' ? 400 : 100),
+        )
+      )
+    })
+  )
+}
+export function selectedBalance(): Balance {
+  return match.balance === 'uniform'
+    ? uniformBalance()
+    : structuredClone({ default: uniform, ...differentiated })
+}
+
 type ScenarioDefaults = typeof match.scenario
 export type ShipType = Omit<ScenarioDefaults['types'][number], 'count'> & { count: number | number[] }
 export type ScenarioSettings = Omit<ScenarioDefaults, 'types'> & { types: ShipType[] }
@@ -134,6 +168,8 @@ export function validScenario(s: ScenarioSettings) {
 
 export function validateConfig(m = match, a = ai, c = controls, v = view) {
   check('match', 'scenario', validScenario(m.scenario))
+  check('match', 'balance', ['uniform', 'differentiated'].includes(m.balance))
+  check('balance', 'settings', validBalance({ default: uniform, ...differentiated }))
   validateCommander(a.commander)
   for (const key of ['developmentPlayback', 'enemySchedule'] as const)
     check('presentation', key, typeof v[key] === 'boolean')

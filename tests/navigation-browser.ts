@@ -1,3 +1,4 @@
+import { vectorBrowser } from './vector-browser'
 import { soundBrowser } from './sound-browser'
 import { commanderBrowser } from './commander-browser'
 import { submitLive } from './submit-browser'
@@ -59,6 +60,10 @@ try {
   audio.on('pageerror', err => errors.push(err.message))
   await soundBrowser(audio, url)
   await audio.close()
+  const encounter = await browser.newPage()
+  encounter.on('pageerror', err => errors.push(err.message))
+  await vectorBrowser(encounter,url)
+  await encounter.close()
   const spectator = await browser.newPage()
   spectator.on('pageerror', err => errors.push(err.message))
   await commanderBrowser(spectator, url)
@@ -335,7 +340,10 @@ try {
     await page.innerText('#chat article:first-child'),
     /All systems are nominal.*ready to go.*XO Help/s,
   )
-  const mapImage = () => page.locator('canvas').evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL())
+  const mapImage = async () => {
+    await page.waitForFunction(() => !JSON.parse(Reflect.get(window, 'render_game_to_text')()).fadingGrid)
+    return page.locator('canvas').evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL())
+  }
   const ships = await mapImage()
   await click('kavics')
   assert.equal(await page.getAttribute('#kavics', 'aria-pressed'), 'true')

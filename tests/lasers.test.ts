@@ -1,3 +1,4 @@
+import { cells } from '../src/board'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { parse } from '../src/commands/sandbox'
@@ -120,7 +121,7 @@ test('no idle work is banked and partial discharge cancels only active work, hol
 })
 
 test('Full uses current store, exact and rounded shots leave the rest and preserve the refill setting', () => {
-  const r = scenario(),
+  const r = scenario(56),
     u = r.ships[0]
   send(r, 'S1WC50%')
   assert.deepEqual([u.charge, u.chargeTarget, u.e], [10, 10, 100])
@@ -141,20 +142,20 @@ test('Full uses current store, exact and rounded shots leave the rest and preser
   assert.equal(u.charge, 20)
 })
 
-test('movement on the launch timestamp interrupts aim and keeps charge until angle returns', () => {
+test('movement on the launch timestamp cannot recall a committed bearing', () => {
   const r = scenario()
   send(r, 'S2NTNE')
-  r.advance(820)
+  // Use a long launch delay so the target can finish one whole step.
+  r.laser.launch = r.ships[1].action!.at
   send(r, 'S1WFS2FE')
-  r.advance(80)
-  assert.equal(r.beams.length, 0)
-  assert.equal(r.ships[0].charge, 20)
+  const s = r.fleet[0].weapons[0]
+  assert.equal(s.bearing, 0)
+  assert.equal(s.fireAt, r.ships[1].action!.at)
   const copy = reload(r)
-  send(copy, 'A1W')
-  send(copy, 'S2NTSW')
-  copy.advance(1150)
-  assert.equal(copy.beams[0].power, 20)
-  assert.equal(copy.reports.length, 0)
+  copy.advance(r.laser.launch)
+  assert.equal(copy.beams[0].bearing, 0)
+  assert.equal(copy.beams[0].hit, undefined)
+  assert.equal(copy.fleet[0].charge, 0)
 })
 
 test('group and direct Focus forms accept prefixes, preserve Full, direction, target and power boundaries', () => {
@@ -278,26 +279,47 @@ test('mutual destruction, or only one beam when the other is one unit late', () 
   }
 })
 
-test('focused fire resolves general damage on friendly or asteroid intercepts and never pierces', () => {
+test('a friendly or asteroid already blocking a focused shot makes it wait', () => {
   const r = scenario()
   r.paused = true
   r.addShip(89)
   r.paused = false
-  const blocker = r.ships[2]
-  blocker.shield = 0
   send(r, 'S1WFS2FR')
   r.advance(80)
-  assert.deepEqual([blocker.hull, blocker.integrity.Reactor], [80, 100])
-  assert.match(JSON.stringify(r.events), /Watch your fire/)
+  assert.equal(r.fleet[0].weapons[0].waiting, 'Blocked by S3')
+  assert.equal(r.fleet[0].charge, 20)
+  send(r, 'A1C')
   r.layout.rocks.push(88)
   r.layout.objectIds!.push('O1')
+  send(r, 'S1WFS2FR')
+  assert.equal(r.fleet[0].weapons[0].waiting, 'Blocked by O1')
+  send(r, r.reports[0].ref + 'C')
   for (let i = 0; i < 5; i++) {
     r.advance(4000)
-    send(r, 'S1WFS2FR')
+    send(r, 'S1WFO1')
     r.advance(80)
   }
   assert.equal(reload(r).rockEnergy(88), 0)
   assert.equal(new Run(r.layout).rockEnergy(88), 100)
+  assert.equal(r.ships[1].shield, 40)
+})
+
+test('crossing after commitment intercepts with general damage and no piercing', () => {
+  const r = scenario()
+  r.paused = true
+  r.addShip(73)
+  r.paused = false
+  r.ships[2].shield = r.ships[2].maxShield = 0
+  send(r, 'S3NTSE')
+  r.advance(460)
+  send(r, 'S1WFS2FR')
+  assert.equal(r.fleet[0].weapons[0].fireAt, 540)
+  r.advance(80)
+  const blocker = r.ships[2]
+  assert.equal(r.beams[0].hit, 'S3')
+  assert.equal(blocker.hull, 80)
+  assert.ok(blocker.integrity.Reactor === 100)
+  assert.match(JSON.stringify(r.events), /Watch your fire/)
   assert.equal(r.ships[1].shield, 40)
 })
 
@@ -371,8 +393,9 @@ test('paused focused preparation, impaired travel and transfers replay across fr
 })
 
 test('overlapping groups take turns with the emitter and restore its personal backlog', () => {
-  const r = scenario(),
+  const r = scenario(55),
     u = r.ships[0]
+  u.facing = 10
   send(r, 'S1WFEP5')
   send(r, 'G1MAS1,G2MAS1')
   send(r, 'G1WFEP3')
@@ -381,11 +404,11 @@ test('overlapping groups take turns with the emitter and restore its personal ba
     u.weapons.map((s) => s.power),
     ['3', '4', '5'],
   )
-  r.advance(80)
+  r.advance(90)
   assert.equal(u.weapons[0].group, 'G2')
-  send(r, 'G2!')
-  r.advance(80)
-  assert.equal(u.charge, 12)
+  assert.match(send(r, 'G2!'), /committed/)
+  r.advance(160)
+  assert.equal(u.charge, 8)
 })
 
 test('group queue edits and unavailable angles preserve independent stores', () => {
@@ -394,13 +417,16 @@ test('group queue edits and unavailable angles preserve independent stores', () 
   r.addShip(90)
   r.paused = false
   send(r, 'G1MAS1S2')
+  r.ships[0].facing = 10
   send(r, 'G1WFS3P3,G1WFS3P4,G1WFS3P5FR')
   send(r, 'G1WQ3')
   assert.match(send(r, 'G1WQ'), /WQ1 Fire S3 Focus Reactor P5/)
-  r.advance(80)
+  r.advance(90)
   assert.equal(r.reports.length, 0)
   assert.equal(r.ships[0].charge, 15)
   assert.equal(r.ships[1].charge, 20)
+  assert.match(parse(r, 'G1WD').text, /committed/)
+  r.advance(1000)
   send(r, 'G1WD')
   assert.ok(r.groups.has('G1'))
 })
@@ -418,7 +444,7 @@ test('destroyed target releases pursuers, retains stored power and keeps locatio
   const resumed = reload(r)
   resumed.advance(600)
   assert.equal(resumed.beams.length, 0)
-  assert.deepEqual(resumed.wrecks, [{ i: 91, at: 80, owner: 1 }])
+  assert.deepEqual(resumed.wrecks, [{ x: cells[91].x, y: cells[91].y, i: 91, at: 80, owner: 1 }])
   const u = reload(r).ships[1]
   assert.equal(u.queue[0].goal?.i, 91)
   assert.equal(u.weapons.length, 0)

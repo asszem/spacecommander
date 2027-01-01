@@ -1,10 +1,14 @@
+import { position } from './geometry'
+import { movementProgress } from './movement'
 import { retire } from './weaponOrders'
 import type { Run, Order } from './sandbox'
 
 export function removeLost(run: Run, combat: boolean) {
   const dead = run.ships.filter((u) => !u.hull)
+  const progress=movementProgress(run)
   for (const u of dead) {
-    if (combat) run.wrecks.push({ i: u.p.i, at: run.now, owner: u.owner })
+    const {x,y}=position(u,progress)
+    if (combat) run.wrecks.push({ x,y,i: u.p.i, at: run.now, owner: u.owner })
     run.resolveReport(u, combat ? 'Ship lost' : 'Removed in Game Setup')
     const crew = run.crews.get(u.owner)!
     for (const r of crew.weaponAlerts) if (r.weapon?.amounts[u.id]) retire(run, r, combat ? 'Ship lost' : 'Removed in Game Setup')

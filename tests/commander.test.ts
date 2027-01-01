@@ -43,10 +43,10 @@ test('live deathmatch reproduces commands, damage and victory across observation
     advanceBattle(run, 755, hooks)
     assert.ok(run.crew.commander?.draft)
     if (reload) run = decodeRun(encodeRun(run), structuredClone(run.layout))
-    while (run.now < 150000 && !run.paused) advanceBattle(run, frame, hooks)
+    while (run.now < 500000 && !run.paused) advanceBattle(run, frame, hooks)
     assert.equal(run.active, owner)
-    assert.equal(outcome(run), 1)
-    assert.equal(run.now, 138940)
+    assert.equal(outcome(run), 3)
+    assert.equal(run.now, 459926)
     for (const u of run.ships) assert.ok([u.e, u.charge, u.shield, u.hull].every(Number.isInteger))
     return events
   }

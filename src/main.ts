@@ -3,7 +3,7 @@ import { soundControl } from './ui/sound'
 import { advanceBattle } from './ai/commander'
 import { commitOrders } from './commands/submission'
 import { inspect, showCommanders } from './ui/commanders'
-import { advanceGridLights, resetGridLights, rippleGrid } from './rendering/grid'
+import { fadingGrid, advanceGridLights, resetGridLights, rippleGrid } from './rendering/grid'
 import { mouseRedirect } from './ui/mouseRedirect'
 import { revealMessages, stopChatScroll } from './ui/chatScroll'
 import { scheduledOrders } from './simulation/groupOperations'
@@ -1136,6 +1136,7 @@ function frame(now: number) {
   const delta = now - previous
   previous = now
   if (!document.hidden && delta > 0 && delta < 500) advance(delta)
+  if (!document.hidden && fadingGrid()) paint()
   sound.update(run, fileDialogOpen())
   requestAnimationFrame(frame)
 }
@@ -1166,6 +1167,7 @@ Object.assign(window, {
   },
   render_game_to_text: () =>
     JSON.stringify({
+      fadingGrid: fadingGrid(),
       phase: run.paused ? 'paused' : 'running',
       time: run.now,
       mapped: mapped.map(({ ship, label, targets }) => ({ ship, label, targets: targets.map((p) => p.i) })),

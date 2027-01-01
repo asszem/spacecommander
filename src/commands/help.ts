@@ -19,7 +19,7 @@ const examples: Record<string, string[]> = {
   patrol: ['[P]atrol H12 H34 · Repeat a route. With one waypoint, return to the start.'],
   follow: ['[F]ollow S2 · Stay beside a ship or asteroid.'],
   fire: [
-    '[F]ire [P]ower 10 [T]arget C1 · Choose power first, then a visible target. A single ship can also accept a contact ID off its firing axis and ask for instructions. Press Enter to fire.',
+    '[F]ire [P]ower 10 [T]arget C1 · Track any bearing. Enter an ID to wait for range or a clear shot. Once committed, the bearing is locked. Use S1WCMax,S1WFC1 to track during recharge.',
     '[F]ire 50% [H]ex 42 · Use the arrows, keypad or a click to aim. Choose [F]ull for all stored charge, a percentage of it or an exact stored amount.',
   ],
   discharge: ['[D]ischarge [A]ll · Disable automatic charging and return all stored energy, a percentage (50%) or an amount (10). Cancel the active weapon order and hold the rest.'],

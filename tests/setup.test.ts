@@ -133,6 +133,7 @@ test('deleting a weapon target clears its pending shots, without a combat loss r
   toggleSlot(run, 1)
   run.addShip(88)
   run.addShip(90, 2)
+  run.ships[0].facing=300 // Still turning, before commitment.
   parse(run, 'S1WF5TC1').commit!()
   assert.equal(run.ships[0].weapons[0].target, 'C1')
   editHex(run, 90, 2, true)

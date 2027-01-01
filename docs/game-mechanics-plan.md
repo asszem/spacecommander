@@ -149,13 +149,21 @@ If no reply arrives, keep the blocked order suspended. **Trial.** Avoid repeatin
 
 ## 7. Laser combat in the continuous sandbox
 
-[010 Phase A](../prompts/010-ship-components.md) keeps the continuous clock and independent navigation and weapon queues. [Commands](commands.md#lasers-and-the-weapon-queue) cover targeting, charge and discharge. Human players order each shot.
+[Vector Combat](../prompts/014-vector-combat.md) keeps the continuous clock and independent navigation and weapon queues. [Commands](commands.md#lasers-and-the-weapon-queue) cover targeting, charge and discharge. Human players order each shot.
+
+### Vector Combat · rules 16
+
+Movement keeps its single-hex routes. Firing uses the interpolated centers of moving ships, including acceleration and traffic constraints. Range is Euclidean, measured in adjacent-center spacings (√3 board units). The boundary is inclusive. A full-size ship has radius 0.81 and an asteroid has radius 0.76. The muzzle starts at the body rim. The instantaneous ray stops at the nearest circular contact or the arena boundary. Tangencies and origin contact count. Calculations use a tolerance of 10⁻⁹ and stable entity keys break distance ties.
+
+Aiming works independently of travel. With a moving participant or blocker, active trackers check positions at multiples of 10 simulation units and at other simulation deadlines. A ship turns along the shortest arc, clockwise on a half-turn tie. Each 60° sector has `combat.rules.rotation` angular units, 200 by default (0.3° precision). Fractional turn work carries while turning. A ship that reaches alignment banks no further work. Launch locks the world bearing for 80 units by default. Motion continues and may change the first contact. See [weapon orders](commands.md#lasers-and-the-weapon-queue).
+
+Set `balance` in `configuration/match.json` to `differentiated` (default) or `uniform`. Edit the matching JSON under `configuration/balance/`. Differentiated needs a row per class. Uniform defines the fallback for untyped ships. Use positive integers for `range` (1–100 spacings), `travel` and `turn` (1–400 percent), and `diameter` (1–100 percent). Travel multiplies the engine integrity factor. Acceleration, route turn cost, braking, recharge and regeneration remain shared. Presets are experimental.
 
 ### Power and timing
 
-New ships start full. `configuration/ships.json` sets hull (100 HP), shield (40 HP), battery (100 energy), laser (20 energy), movement (2 energy per successful hex), production (5 energy per tick), charging (5 points per tick) and recovery (3 shield HP per tick). Each laser or shield point costs one battery energy. Values are integers from 1 to 10000, except shield may be zero and movement cannot exceed battery capacity. Percent settings range from 1 to 100. The run snapshots settings. The clock uses 1000 integer units per tick, rotation takes 200 per 60°, launch takes 80 after alignment, and asteroids start at 100 HP (`combat.json`). Historical charge timing and reserve are unused.
+New ships start full. `configuration/ships.json` sets hull (100 HP), shield (40 HP), battery (100 energy), laser (20 energy), movement (2 energy per successful hex), production (5 energy per tick), charging (5 points per tick) and recovery (3 shield HP per tick). Each laser or shield point costs one battery energy. Values are integers from 1 to 10000, except shield may be zero and movement cannot exceed battery capacity. Percent settings range from 1 to 100. The run snapshots settings. The clock uses 1000 integer units per tick, baseline rotation takes 200 per 60°, launch takes 80 after alignment, and asteroids start at 100 HP (`combat.json`). Historical charge timing and reserve are unused.
 
-Each unit of time earns rate × integrity work. A point requires tick length × 100 work. Carry the remainder across deadlines, cap waiting work at one ready transfer and discard unused production at capacity. Reserve a step first, then alternate when both transfers are ready, starting with the laser. A lone ready consumer can use all available power. A pause freezes work. A full laser takes four healthy ticks from empty.
+Each unit of time earns rate × integrity work. A point requires tick length × 100 work. Carry the remainder across deadlines, cap waiting work at one ready transfer and discard unused production at capacity. Reserve a step first, then alternate when both transfers are ready, starting with the laser. A lone ready consumer can use all available power. A pause freezes work. A 20-point laser takes four healthy ticks from empty.
 
 ### Damage and failures
 
@@ -210,3 +218,11 @@ For each trial, record the plan version, setup, exact orders, expected outcome, 
 ## Future spectator commentary
 
 Consider emitting simulation events for noteworthy captain decisions and developing threats, such as a group focusing fire or a tracking ship nearing enough charge for a lethal shot. Let the commentator select highlights and keep routine command acknowledgments in crew chat.
+
+## Planned combat and controls milestones
+
+1. Implement continuous aiming and geometric laser collisions.
+2. Differentiate ship mobility, size and targeting range.
+3. Update shared controls before balance experiments. Preserve keyboard interaction, command hierarchy, shortcuts and prefix rules. Adapt targeting previews, orders and alerts, then verify equivalent human and live AI orders through the same parser. Keep help and docs/commands.md in sync.
+4. Compare balance presets using the updated controls.
+5. Develop tactical AI, then fleet coordination. Consider spectator commentary later.

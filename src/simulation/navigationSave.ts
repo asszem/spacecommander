@@ -1,6 +1,9 @@
 import { systems, components } from './components'
 import { validCommander } from '../ai/commander'
-import { validateCommander, validateShips } from '../config'
+import { prepareWeapons } from './lasers'
+import { retire } from './weaponOrders'
+import { validBeam, validTracking, onField } from './vectorSave'
+import { validBalance, uniformBalance, validateCommander, validateShips } from '../config'
 import { identity, initialRoster, type Crew, type Message } from './players'
 import { attachReport } from './groupAlerts'
 import { cells, type Cell } from '../board'
@@ -191,6 +194,11 @@ export function decodeRun(raw: string, layout: Layout) {
     return value
   })
   if (!data.layout.roster) data.layout.roster = initialRoster()
+  if (data.rules < 16) {
+    data.layout.balance = uniformBalance()
+    layout = { ...layout, balance: uniformBalance() }
+  }
+  check(layout.balance && validBalance(layout.balance))
   const run = new Run(layout)
   // Earlier runs stored all orders on ships. Keep them there, and retain the
   // first listed membership when a ship used to belong to overlapping groups.
@@ -204,7 +212,13 @@ export function decodeRun(raw: string, layout: Layout) {
       data.rules === 6 ||
       data.rules === 7 ||
       data.rules === 8 ||
-      data.rules === 9 || data.rules === 10 || data.rules === 11 || data.rules === 12 || data.rules === 13 || data.rules === 14 ||
+      data.rules === 9 ||
+      data.rules === 10 ||
+      data.rules === 11 ||
+      data.rules === 12 ||
+      data.rules === 13 ||
+      data.rules === 14 ||
+      data.rules === 15 ||
       data.rules === match.version) &&
       JSON.stringify(data.layout) === JSON.stringify(layout),
   )
@@ -233,24 +247,16 @@ export function decodeRun(raw: string, layout: Layout) {
     check(Array.isArray(data.beams) && data.beams.length <= 256)
     if (data.wrecks !== undefined) {
       check(Array.isArray(data.wrecks) && data.wrecks.length <= layout.ships.length)
-      for (const { i, at, owner } of data.wrecks) {
+      for (const wreck of data.wrecks) {
+        const { i, at, owner } = wreck
         check(time(i) && cells[i] && time(at) && at <= run.now && run.crews.has(owner))
-        run.wrecks.push({ i, at, owner })
+        const { x, y } = data.rules < 16 ? cells[i] : wreck
+        check(onField({ x, y }))
+        run.wrecks.push({ x, y, i, at, owner })
       }
     }
-    run.beams = data.beams
-    for (const beam of run.beams) {
-      check(
-        time(beam.at) &&
-          beam.at <= run.now &&
-          time(beam.d) &&
-          beam.d < 6 &&
-          time(beam.power) &&
-          time(beam.damage),
-      )
-      for (const point of [beam.from, beam.to])
-        check(cells[point.i] && Number.isFinite(point.x) && Number.isFinite(point.y))
-    }
+    run.beams = data.rules < 16 ? [] : data.beams
+    for (const beam of run.beams) check(validBeam(run, beam))
     for (const [key, n] of Object.entries(data.asteroids)) {
       check(layout.rocks.includes(Number(key)) && typeof n === 'number' && time(n) && n <= run.laser.asteroid)
       run.asteroids[Number(key)] = n
@@ -344,6 +350,15 @@ export function decodeRun(raw: string, layout: Layout) {
         check(s.ready && time(s.fireAt) && s.fireAt > run.now && ship.integrity.Weapons)
       if (s.ready) check(s.amount && s.storedOnly && s.amount <= ship.charge)
     }
+    if (data.rules < 16) {
+      ship.tracking = undefined
+      ship.turnWork = 0
+      for (const s of ship.weapons) {
+        s.bearing = s.fireAt ? ship.facing : undefined
+        s.waiting = undefined
+      }
+    }
+    check(validTracking(run, ship))
     const active = reports.get(ship.owner)
     check(active && ids.delete(identity(ship)) && onBoard(ship.p) && !occupied.has(ship.p.i))
     if (ship.powerBlock !== undefined) check(typeof ship.powerBlock === 'string')
@@ -409,7 +424,14 @@ export function decodeRun(raw: string, layout: Layout) {
     check(state)
     for (const { shipId, ...card } of state.weaponAlerts ?? []) {
       const ship = run.ships.find((u) => u.owner === owner && u.id === shipId)
-      check(ship && card.weapon && !card.weapon.lethal && card.weapon.id === ship.weapons[0]?.id && /^A\d+$/.test(card.ref))
+      check(
+        ship &&
+          !ship.weapons[0]?.fireAt &&
+          card.weapon &&
+          !card.weapon.lethal &&
+          card.weapon.id === ship.weapons[0]?.id &&
+          /^A\d+$/.test(card.ref),
+      )
       check(
         time(card.at) && card.at <= run.now && typeof card.text === 'string' && Array.isArray(card.choices),
       )
@@ -441,10 +463,19 @@ export function decodeRun(raw: string, layout: Layout) {
     restoreGroups(run, owner, crew, state, legacy)
     for (const u of run.ships.filter((u) => u.owner === owner)) {
       for (const s of u.weapons) {
+        if (s.fireAt) {
+          check(s.key !== identity(u))
+          continue
+        }
         if (s.group) check(crew.groups.get(s.group)?.members.includes(u.id))
         if (s.key) check(run.entity(s.target, owner, s.key) && s.key !== identity(u))
       }
     }
+  }
+  if (data.rules < 16) {
+    for (const crew of run.crews.values())
+      for (const card of crew.weaponAlerts.slice()) retire(run, card, 'Targeting rules updated')
+    prepareWeapons(run)
   }
   return run
 }

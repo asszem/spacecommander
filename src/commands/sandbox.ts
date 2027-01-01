@@ -1,7 +1,7 @@
 import { quickOrder, type Quick } from './quick'
 import { hierarchy } from './hierarchy'
 import { weaponCommand } from './weapon'
-import { cancelWeapons } from '../simulation/weaponOrders'
+import { committed, lockedMessage, cancelWeapons } from '../simulation/weaponOrders'
 import { contactCommand, playerCommand } from './player'
 import { individual, policySuffix } from './individual'
 import { enqueueGroup } from '../simulation/groupOperations'
@@ -442,6 +442,7 @@ function interpret(run: Run, input: string): Preview {
       text,
       recognized: id + ' cancel all orders',
       commit: () => {
+        if (committed([u])) return lockedMessage
         cancelWeapons(run, [u])
         if (u.personal) u.personal.queue.length = 0
         run.issue(u, [], 'replaceAll')

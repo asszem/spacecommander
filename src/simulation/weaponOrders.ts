@@ -16,6 +16,8 @@ export type Shot = {
   storedOnly?: boolean
   amount?: number
   fireAt?: number
+  bearing?: number
+  waiting?: string
   ready?: boolean
 }
 export type WeaponAlert = {
@@ -57,7 +59,7 @@ export function weaponStatus(u: Pilot) {
   const state = u.weaponHeld
     ? 'On hold'
     : shot.fireAt
-      ? 'Firing'
+      ? 'Committed'
       : shot.ready
         ? 'Charged'
         : u.e
@@ -67,7 +69,9 @@ export function weaponStatus(u: Pilot) {
             : 'Pending'
   return (
     state +
-    (u.rotation ? ' · Aiming' : '') +
+    (u.tracking && !shot.waiting ? ' · Tracking ' + (shot.target || u.weapons[1]?.target) : '') +
+    (u.rotation && u.tracking ? ' · Aiming' : '') +
+    (shot.waiting ? ' · ' + shot.waiting : '') +
     ' · ' +
     u.charge +
     '/' +
@@ -89,8 +93,9 @@ export function requestWeapon(run: Run, u: Pilot, shot: Shot, amount: number) {
   const crew = run.crews.get(u.owner)!
   const amounts = { [u.id]: amount }
   const text =
-    "I can't get a firing angle on " +
-    shot.target +
+    (shot.waiting === 'Out of range'
+      ? 'We are out of range of ' + shot.target
+      : 'We cannot fire at ' + shot.target + '. ' + shot.waiting) +
     '. Our shot needs ' +
     amount +
     ' energy. How should we proceed?'
@@ -164,7 +169,7 @@ export function enqueueShot(run: Run, u: Pilot, shot: Shot, append = false) {
     u.weapons.push(shot)
     return
   }
-  const index = u.weapons.findIndex((s) => !s.group)
+  const index = u.weapons.findIndex((s) => !s.group && !s.fireAt)
   if (index < 0) {
     u.weapons.push(shot)
     return
@@ -179,7 +184,14 @@ export function enqueueShot(run: Run, u: Pilot, shot: Shot, append = false) {
   u.weapons.splice(index, 0, shot)
 }
 
+export const lockedMessage =
+  'We have committed to firing. Please wait for the shot before changing that order.'
+export function committed(ships: Pilot[], group?: string) {
+  return ships.some((u) => u.weapons[0]?.fireAt && (!group || u.weapons[0].group === group))
+}
+
 export function cancelWeapons(run: Run, ships: Pilot[], group?: string, keepTarget = false) {
+  if (committed(ships, group)) return
   for (const u of ships)
     if (run.fleet.includes(u)) {
       if (!group && !keepTarget) {

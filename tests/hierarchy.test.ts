@@ -102,7 +102,7 @@ test('partial charge, queued stored shot and navigation survive reload independe
   send(run, 'S1WQ3D')
   const r = decodeRun(encodeRun(run), run.layout)
   assert.equal(r.ships[0].charge, 5)
-  r.advance(3000 + 3 * r.laser.rotation + r.laser.launch)
+  r.advance(3000 + r.laser.launch)
   assert.equal(r.beams[0].power, 20)
   assert.ok(r.ships[0].queue[0].patrol)
   assert.equal(r.ships[0].weapons.length, 0)
@@ -117,7 +117,7 @@ test('008 shots above capacity cannot be reinterpreted', () => {
 test('group charge and dependent Fire validate as one batch and fire once per member', () => {
   const r = new Run(fresh())
   r.paused = true
-  r.addShip(91)
+  r.addShip(75)
   r.paused = false
   send(r,'S1S2WD')
   send(r, 'G1MAA,G1WCP10,G1WFE')
@@ -148,9 +148,9 @@ test('Fire Target filters blocked shots and Fire Hex accepts a map selection', (
   assert.deepEqual(menu.map((o) => o.label), ['Target', 'Hex'])
   assert.deepEqual(parse(run, menu[0].value).commandOptions?.options, ['S3', 'O1'])
   assert.equal(parse(run, menu[1].value).overlay, true)
-  assert.equal(parse(run, 'S1WF10TS2').commit, undefined)
+  assert.match(parse(run, 'S1WF10TS2').text, /Blocked by O1/)
   assert.ok(parse(run, 'S1WF10TS3').commit)
-  assert.equal(parse(run, 'S1WFTS2P10').commit, undefined)
+  assert.ok(parse(run, 'S1WFTS2P10').commit)
   assert.ok(parse(run, 'S1WFTO1P10').commit)
   for (const mode of ['t', 'ta', 'tar', 'targ', 'targe', 'target']) {
     assert.ok(parse(run, 'S1WF' + mode + 'S3P10').commit, mode)

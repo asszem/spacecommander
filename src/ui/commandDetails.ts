@@ -57,7 +57,7 @@ export function explainChoice(label: string, preview: Preview) {
   if (label === 'Weapons' && path.includes('Focus')) return 'Slow laser charging or disable firing.'
   const firing = path.includes('Fire')
   if (label === 'Target') return firing
-    ? 'Choose a ship, contact or object in line of sight.'
+    ? 'Choose a clear target or enter an ID to wait for range or clearance.'
     : 'Travel to the target’s current hex.'
   if (label === 'Hex') return firing
     ? 'Use the arrow keys or keypad, click a highlighted hex or type its number.'

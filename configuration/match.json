@@ -1,5 +1,6 @@
 {
-  "version": 15,
+  "version": 16,
+  "balance": "differentiated",
   "columns": 16,
   "rows": 11,
   "players": 4,
